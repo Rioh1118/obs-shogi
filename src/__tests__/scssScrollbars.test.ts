@@ -7,9 +7,7 @@ import { SRC, scssFiles } from "@/__tests__/walk";
 const MAY_SHOW_SCROLLBAR = new Set([
   // 内容が長い場合にスクロールするモーダルである。続きがあることを、他の方法で示していない。
   "shared/ui/Modal.scss",
-  "features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel.scss",
-  "features/create-file/ui/SfenKifuCreateModal.scss",
-  "features/study-positions-manager/ui/PositionDetail.scss",
+  "features/settings/ui/engine-preset-dialog/PresetEditPanel.scss",
   // モーダルの中でスクロールする、失敗の詳細の領域である。
   "entities/file-tree/ui/FsErrorView.scss",
   // 棋譜を開いていない場合の画面を表示する領域である。

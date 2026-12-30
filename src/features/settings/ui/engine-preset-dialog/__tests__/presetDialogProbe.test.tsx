@@ -146,8 +146,8 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: EnginePresetEditDialogPanel } =
-  await import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel");
+const { PresetEditPanel } =
+  await import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel");
 
 const DEFS: ProbeOutcome["definitions"] = [
   {
@@ -213,7 +213,9 @@ const saveButton = () => screen.getByRole("button", { name: "保存" }) as HTMLB
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 async function open(): Promise<ReturnType<typeof render>> {
-  const view = render(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+  const view = render(
+    <PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />,
+  );
   await waitFor(() => expect(engineSelect().disabled).toBe(false), {
     timeout: 5000,
   });
@@ -329,7 +331,7 @@ describe("読み込み", () => {
     const view = await open();
     fireEvent.change(engineSelect(), { target: { value: ENGINE_A } });
     presets.current = { ...PRESET };
-    view.rerender(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    view.rerender(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
     await tick();
     expect(saveButton().disabled).toBe(true);
   }, 20000);

@@ -1,13 +1,13 @@
-import type { AppConfig } from "@/entities/app-config/model/types";
+import type { AppConfig, AppConfigFailure } from "@/entities/app-config/model/types";
 
 export type ConfigState = {
   config: AppConfig | null;
   isLoading: boolean;
   /**
-   * 起動の画面に表示する失敗の文。`app.json` を読み込めなかった場合、`chooseRootDir` が失敗した場合、
+   * 起動の画面に表示する失敗。`app.json` を読み込めなかった場合、`chooseRootDir` が失敗した場合、
    * `setLastPresetId` が失敗した場合だけ設定する
    */
-  error: string | null;
+  error: AppConfigFailure | null;
 };
 
 export type ConfigAction =
@@ -17,7 +17,7 @@ export type ConfigAction =
   | { type: "settled" }
   // TODO(#249): `chooseRootDir` と `setLastPresetId` の失敗を、`error` に設定しないで呼び出し側に
   // 返す
-  | { type: "error"; payload: string };
+  | { type: "error"; payload: AppConfigFailure };
 
 export const initialState: ConfigState = {
   config: null,

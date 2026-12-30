@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 
@@ -22,10 +23,23 @@ const game = vi.hoisted(() => ({
   goToEnd: vi.fn(),
 }));
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
+  const mocked = {
+    useAppConfig: (() => ({
+      config: null,
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
+});
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const mocked = {
     ...actual,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => <>{children}</>,
     useGame: (() => game) as unknown as typeof actual.useGame,
     useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
   };
@@ -40,6 +54,10 @@ vi.mock(
 vi.mock(
   "@/widgets/game-clock/ui/StandClock",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
+);
+vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
 );
 vi.mock("@/pages/AppModalLayer", () => empty satisfies typeof import("@/pages/AppModalLayer"));
 vi.mock("@/pages/WelcomeScreen", () => empty satisfies typeof import("@/pages/WelcomeScreen"));

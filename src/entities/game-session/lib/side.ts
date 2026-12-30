@@ -19,6 +19,10 @@ export function sideLabel(side: Side): string {
   return side === "black" ? SENTE_LABEL : GOTE_LABEL;
 }
 
+export function oppositeSide(side: Side): Side {
+  return side === "black" ? "white" : "black";
+}
+
 export function playerNameOf(game: { blackName: string; whiteName: string }, side: Side): string {
   return side === "black" ? game.blackName : game.whiteName;
 }

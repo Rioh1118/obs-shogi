@@ -2,36 +2,23 @@
 
 .hand-header {
   width: max-content;
+  min-width: 100%;
   max-width: calc(100% + var(--free));
-  min-width: 0;
   display: flex;
   flex-direction: column;
 
   font-size: index.$font-body;
-  line-height: 1.8rem;
+  line-height: index.$line-body;
   color: index.$color-text-primary;
-
-  &--sente {
-    flex-direction: column-reverse;
-  }
 
   &--counterRotate {
     transform: rotate(180deg);
-    flex-direction: column-reverse;
-  }
-
-  &--sente.hand-header--counterRotate {
-    flex-direction: column;
   }
 
   &__who {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: index.$space-2;
-  }
-
-  &__symbol {
-    font-family: "Noto Sans Symbols2", "Segoe UI Symbol", "Apple Symbols", index.$font-sans;
+    column-gap: index.$space-1;
   }
 
   &__name {
@@ -45,17 +32,11 @@
   }
 
   &__turn {
-    padding-left: index.$space-7;
-    font-size: index.$font-aux;
-    color: index.$color-accent-text;
-  }
-
-  &--turn &__symbol {
-    color: index.$color-accent-text;
+    flex: none;
+    color: index.$color-text-muted;
   }
 
   &--turn &__name {
-    color: index.$color-text-strong;
     font-weight: index.$weight-strong;
   }
 }

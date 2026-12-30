@@ -9,9 +9,9 @@ import { REFUSAL_TEXT } from "@/widgets/game-start/lib/notices";
 import type { RecordedStart } from "@/widgets/game-start/lib/startRequest";
 
 /**
- * 対局を開始する操作を返す。モーダルを閉じるのは、開始を拒否されなかった場合だけである。
+ * 対局を開始する操作を返す。パネルを閉じるのは、開始を拒否されなかった場合だけである。
  *
- * 開始を中止した理由は `failure` に設定する。設定の保存の失敗と、モーダルを閉じた後の失敗は、通知で表示する。
+ * 開始を中止した理由は `failure` に設定する。設定の保存の失敗と、パネルを閉じた後の失敗は、通知で表示する。
  */
 export function useStartGame(): {
   busy: boolean;

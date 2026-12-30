@@ -112,7 +112,7 @@ test("10個のときは打てず、1つ外すと打てる（AC-M33）", () => {
   fireEvent.click(screen.getByRole("button", { name: "t3を削除" }));
 
   expect(input.readOnly).toBe(false);
-  expect(input.placeholder).toBe("戦法や戦型を入力…");
+  expect(input.placeholder).toBe("");
 });
 
 test("上限に達しても、焦点はタグの欄に残る", () => {

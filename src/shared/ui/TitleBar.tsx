@@ -1,7 +1,7 @@
 import { Copy, Maximize2, Minimize2, Minus, Square, X, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type Ref } from "react";
+import { useEffect, useState, type ReactNode, type Ref } from "react";
 import { watchMaximized } from "@/shared/api/window/appWindow";
-import { useIsModalOpen } from "@/shared/lib/openModals";
+import { useIsModalOpen, useIsTitleBarHeld } from "@/shared/lib/openModals";
 import { useWindowActions, type WindowAction } from "@/shared/lib/useWindowActions";
 import { windowControlsKind, type WindowControlsKind } from "@/shared/ui/windowControls";
 import "@/shared/ui/TitleBar.scss";
@@ -61,16 +61,19 @@ function useWindowMaximized(): boolean {
 type Props = {
   /** `TitleBarContent` の内容を表示する要素の ref */
   slotRef?: Ref<HTMLDivElement>;
+  /** `TitleBarContent` を使用しない画面で、タイトルバーに表示する内容 */
+  children?: ReactNode;
   /** ボタンと同じ操作に割り当てたキー。ボタンの説明に表示する */
   keys?: Partial<Record<WindowButton, string | null>>;
 };
 
-function TitleBar({ slotRef, keys = {} }: Props) {
+function TitleBar({ slotRef, children, keys = {} }: Props) {
   const kind = windowControlsKind();
   const { order, icons, restoreIcon } = LAYOUTS[kind];
   const maximized = useWindowMaximized();
   const actions = useWindowActions();
   const behindModal = useIsModalOpen();
+  const isHeld = useIsTitleBarHeld();
 
   const buttons = (
     <div className="titlebar__buttons" data-tauri-drag-region="false">
@@ -100,7 +103,10 @@ function TitleBar({ slotRef, keys = {} }: Props) {
       <div
         className={behindModal ? "titlebar__slot titlebar__slot--behind-modal" : "titlebar__slot"}
         ref={slotRef}
-      />
+        inert={isHeld}
+      >
+        {children}
+      </div>
       {kind === "flat" && buttons}
     </div>
   );

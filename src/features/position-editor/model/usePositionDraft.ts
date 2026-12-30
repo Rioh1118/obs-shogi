@@ -1,4 +1,3 @@
-import { oppositeColor } from "@/shared/lib/shogi/board";
 import type { Color } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useState } from "react";
 import type { JKFState } from "@/entities/kifu/model/jkf";
@@ -69,11 +68,8 @@ export function usePositionDraft(makeSeed: () => JKFState) {
     });
   }, []);
 
-  const toggleTurn = useCallback(() => {
-    setDraft((prev) => ({
-      ...prev,
-      state: setTurn(prev.state, oppositeColor(prev.state.color)),
-    }));
+  const changeTurn = useCallback((color: Color) => {
+    setDraft((prev) => ({ ...prev, state: setTurn(prev.state, color) }));
   }, []);
 
   const loadSeed = useCallback((next: JKFState) => {
@@ -86,7 +82,7 @@ export function usePositionDraft(makeSeed: () => JKFState) {
     pressSquare,
     pressStand,
     flipSquare,
-    toggleTurn,
+    changeTurn,
     release,
     loadSeed,
     isDirty,

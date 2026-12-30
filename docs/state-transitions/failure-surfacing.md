@@ -34,7 +34,7 @@
 - 通知の種類は、アイコンと、読み上げの役割を決定する（`src/shared/ui/notification/tiers.ts`）。`info` と `warning` は `status`、`danger` と `fatal` は `alert` である。4つの背景の色の差は小さいので、種類は、アイコンと文で区別する
 - 表示の形式は、通知の種類と別に、通知するコードが指定する。形式は3つである（`toast`、`banner`、`modal`）。形式ごとの表示の位置と、同時に表示する数は、`docs/spec/screens/system-dialogs.md` の「通知の表示」に記載している
 - 自動で閉じる通知には、ボタンを指定できない。`banner` には、ボタンを1つ以上指定する。どちらも、`NotifyRequest` の型で強制している
-- 通知が残る期間は、形式で異なる。自動で閉じる通知は、6秒で閉じる。通知のバーは、利用者が閉じるまで、または通知したコードが取り消すまで残る（`dismissByKey`）。モーダルの通知は、利用者が閉じるまで残る
+- 通知が残る期間は、形式で異なる。自動で閉じる通知は、6秒で閉じる。ポインタが上にある間は閉じない。通知のバーは、利用者が閉じるまで、または通知したコードが取り消すまで残る（`dismissByKey`）。モーダルの通知は、利用者が閉じるまで残る
 - 同じ失敗が繰り返し発生する通知は、`dedupeKey` を指定して、1つにまとめて件数を表示する
 - 画面の中の通知（`InlineNotice`）は、位置を、配置するコンポーネントが決定する。通知の種類とボタンの表示は、アプリの全体の通知と同じコンポーネント（`Notice`）を使用する
 - `dedupeKey` でまとめた通知は、本文と種類が最後の通知の値になる。位置は変わらない。最後の通知に操作の指定がない場合は、前の操作を残す。復帰の操作がない表示になることを防ぐためである。操作を削除する場合は、`actions` に空の配列を指定する。通知のコードが後から取り消す通知には、件数を加算しない `dismissKey` を指定する
@@ -49,7 +49,7 @@
 
 - F-1: 設定の読み込みの失敗。通知の仕組みを使用しない。`RequireRootDir` が起動の画面に戻して、起動の画面（`StartScreen`）が理由を表示する（`docs/spec/screens/boot.md` の「エラーの表示」）
 - F-38: 設定の書き込みの失敗（`chooseRootDir`、`setLastPresetId`）。通知の仕組みを使用しない。`app-config` の `error` に保持して、F-1 と同じ表示になる。作業画面を表示している場合も、起動の画面に戻る。`setRootDir` と `chooseEngineRoot` の失敗は、`error` に保持しないで、呼び出すコードが表示する
-- F-49: 対局を開始するモーダルで、対局の設定を保存できない。`warning`。通知のバー。対局は開始する（`docs/spec/features/game-play.md` の「対局を開始するモーダル」）
+- F-49: 対局を開始するパネルで、対局の設定を保存できない。`warning`。通知のバー。対局は開始する（`docs/spec/features/game-play.md` の「対局を開始するパネル」）
   - テスト: `src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「設定を保存できなくても始め、通知で知らせる（F-49）」
 - F-50: 詰み探索の設定、または表示の設定を保存できない。`warning`。設定のタブの中の `InlineNotice`（`MateSearchSection`、`DisplayTab`）
 
@@ -88,13 +88,13 @@
 - F-14: 名前の変更と、フォルダの作成で、名前が不正である。通知の仕組みを使用しない。名前の入力欄の下に表示して、入力を残す（`docs/state-transitions/inline-name-editor.md`）
 - F-31: 棋譜を盤に表示できない。`danger`（`kifuLoadFailureTier`）。モーダルの通知（`GameFileTreeBridge`）。ボタンは配置しない。押して復帰する操作がないためである。盤と指し手の一覧は、前の棋譜のままである。`dedupeKey` はパスである（`docs/spec/screens/app-layout.md` の「棋譜を盤に表示できなかった場合」）
   - テスト: `gameFileTreeBridge.test.tsx` の「盤に載せられなければ、どのファイルかを添えて出す」「押しても直らないので、動作は付けない」「同じ棋譜で重複をまとめる鍵を持つ」
-- F-40: ワークスペースの監視を作成できない、監視がエラーを返した、監視のスレッドが停止した。`info`。通知のバー（`WorkspaceWatchBridge`）。設定の画面の「状態」と、局面検索のステータスバーにも表示する（`docs/spec/screens/file-tree.md` の「監視が動作していない場合」）
+- F-40: ワークスペースの監視を作成できない、監視がエラーを返した、監視のスレッドが停止した。`info`。通知のバー（`WorkspaceWatchBridge`）。設定の画面の「状態」と、局面検索のパネルにも表示する（`docs/spec/screens/file-tree.md` の「監視が動作していない場合」）
   - テスト: `workspaceWatchBridge.test.tsx` の「`lost` なら、外の変更がいつ出るかと、直し方を info のトーストで伝える」
-- F-51: 棋譜検索で選択した棋譜を開けない。`danger`。棋譜検索のモーダルの中の `InlineNotice`（`docs/spec/screens/file-search.md` の「エラーの表示」）
-- F-52: 「インポート」のタブに貼り付けたテキストを、棋譜として読み取れない。`danger`。フォームの中の `InlineNotice`（`docs/spec/screens/create-file.md` の「エラーの表示」）
+- F-51: 棋譜検索で選択した棋譜を開けない。`danger`。棋譜検索の入力欄の下の文（`docs/spec/screens/file-search.md` の「エラーの表示」）
+- F-52: 「テキストから取り込む」のタブに貼り付けたテキストを、棋譜として読み取れない。フォームの「読み取った内容」に表示する（`docs/spec/screens/create-file.md` の「「テキストから取り込む」のタブ」）
 - F-53: 開始局面の作成で、規則に違反する配置がある。`danger`。盤の右の `InlineNotice`（`EditorNotice`）。同じ操作を繰り返しても解決しないので、`danger` にする。押して解決する操作がないので、ボタンは配置しない。「作成」は押せる（`docs/state-transitions/position-editor.md`）
 - G-1: 棋譜を開けない。通知の仕組みを使用しない。モーダル（`KifuReadErrorDialog`）で表示する（`docs/spec/screens/file-tree.md` の「開けない棋譜」）
-- G-2: 同じ名前のファイルがある。通知の仕組みを使用しない。ダイアログ（`FileConflictDialog`）で表示して、名前を変更して続行できる
+- G-2: 同じ名前のファイルがある。通知の仕組みを使用しない。ファイルツリーの操作はダイアログ（`FileConflictDialog`）で、棋譜の作成は名前の入力欄の下に表示して、名前を変更して続行できる
 
 ### 盤と指し手の一覧
 
@@ -105,16 +105,16 @@
 
 ### 課題局面
 
-- F-10: 課題局面の一覧の詳細での、削除の失敗。表示しない（`console.error` だけ）
-- F-11: 課題局面のファイルの読み込みの失敗。表示しない。一覧は空になる。`state.error` を読み取るコンポーネントがない（`docs/spec/screens/study-positions.md` の「実装していない動作」）
-- G-4: 課題局面を保存するモーダルでの、保存と削除の失敗。通知の仕組みを使用しない。モーダルの中に表示する（`docs/spec/screens/study-positions.md` の「エラーの表示」）
+- F-10: 課題局面の一覧での、削除の失敗。通知の仕組みを使用しない。削除の確認の中に表示する。編集の失敗は、入力欄の上に表示する
+- F-11: 課題局面のファイルの読み込みの失敗。通知の仕組みを使用しない。課題局面の一覧に、理由を表示する。一覧を開くまでは表示しない
+- G-4: 課題局面を保存するパネルでの、保存と削除の失敗。通知の仕組みを使用しない。パネルの中に表示する（`docs/spec/screens/study-positions.md` の「エラーの表示」）
 
 ### 局面検索
 
 - F-16: 検索の取り消し（`cancelSearch`）の失敗。`silent`。表示しない（`console.error` だけ）
 - F-17: 局面検索がワークスペースを開く処理の失敗。走査の失敗は、索引の状態と警告で表示する（G-10）。`openError` を読み取るコンポーネントはない
 - F-32: 局面検索のヒットを開けない。ファイルツリーを読み込めていない場合は `warning`、その他は `danger`。モーダルを閉じないで、一覧の上の `InlineNotice` に表示する（`docs/spec/screens/position-search.md` の「エラーの表示」）
-- G-5: 検索の開始の失敗。通知の仕組みを使用しない。局面検索のステータスバーに表示する
+- G-5: 検索の開始の失敗。通知の仕組みを使用しない。局面検索のパネルに表示する
 - G-9: 1つの棋譜の読み取りの警告。通知の仕組みを使用しない。設定の画面の「状態」に、件数と、5件までを表示する（`IndexStatusSection`）
 - G-10: 走査の失敗。通知の仕組みを使用しない。設定の画面の「状態」に「更新できていません」と表示する。次の走査まで残る
 - G-11: 一部の場所を読み取れない。通知の仕組みを使用しない。設定の画面の「状態」に「一部を読めていません」と表示する。次の走査まで残る
@@ -132,12 +132,12 @@
 - F-20: 対局中に、現在の時刻を取得できない。表示しない（`warn` のログだけ。`CLOCK_WARN_INTERVAL` で頻度を制限する）
 - F-21: 探索の停止を確認できないまま、対局を閉じた。表示しない（`warn` のログだけ）。その対局のエンジンを終了させる
 - F-22: 終局を `gameover` でエンジンに送れない。表示しない（`warn` のログだけ）
-- F-23: エンジンの異常による終局。通知の仕組みを使用しない。終局のモーダルが、終局の理由を表示する（`docs/spec/features/game-play.md` の「終局のモーダル」）
-- F-24: 対局を閉じられない。通知の仕組みを使用しない。対局を開始するモーダルの中に、前の対局のエンジンを終了できなかったことを表示する。閉じる処理をもう一度呼び出して成功しうるのは、他の操作が対局を使用中であった場合だけである
+- F-23: エンジンの異常による終局。通知の仕組みを使用しない。対局のビューが、終局の理由を表示する（`docs/spec/features/game-play.md` の「終局の結果」）
+- F-24: 対局を閉じられない。通知の仕組みを使用しない。対局を開始するパネルの中に、前の対局のエンジンを終了できなかったことを表示する。閉じる処理をもう一度呼び出して成功しうるのは、他の操作が対局を使用中であった場合だけである
 - F-25: アプリの終了の時点で、エンジンを終了させられない。表示しない（ログだけ）。終了の操作の後、最大で `CLOSE_TIMEOUT` と `SWEEP_TIMEOUT` の合計の時間（`src-tauri/src/lib.rs`）、ウィンドウは応答しない
 - F-27: 対局を開始できない。モーダルを開いている間は、通知の仕組みを使用しないで、モーダルの中に表示する。モーダルを閉じた後に拒否された場合は、`danger` の通知のバーを表示する（`docs/spec/features/game-play.md` の「開始できなかった場合」）。Rust が返す文のうち、起動の時間切れの文は、`TIMED_OUT` の文字列で開始する。時間切れは、設定を修正しても解決しない失敗であり、文の先頭で区別するためである。文の途中に一致する文字列があるかどうかでは判定しない（`src-tauri/tests/source_checks/timeout_marker.rs` の `every_timeout_carries_the_marker`）
   - テスト: `src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「閉じた後に断られたら、通知で理由と、残った棋譜のパスを知らせる」「閉じた後に記録先の棋譜を組めなかったら、通知で知らせる（F-27）」
-- F-28: 投了と中断の拒否。`warning`。通知のバー（`PlayActions`）。拒否の理由が、対局が終局済みであること（`ALREADY_OVER`）の場合は、表示しない。終局のモーダルが結果を表示するためである（`docs/spec/features/game-play.md` の「対局の操作」）。Rust は、対局の操作の拒否を `warn` のログに出力して、操作と対局の組ごとに `REJECTION_WARN_INTERVAL` で頻度を制限する。この間隔は、イベントの発行の失敗のログの間隔（`EMIT_WARN_INTERVAL`）より短い。拒否は利用者の操作で発生するので、操作ごとの最初の拒否を記録するためである
+- F-28: 投了と中断の拒否。`warning`。通知のバー（`PlayActions`）。拒否の理由が、対局が終局済みであること（`ALREADY_OVER`）の場合は、表示しない。対局のビューが結果を表示するためである（`docs/spec/features/game-play.md` の「対局の操作」）。Rust は、対局の操作の拒否を `warn` のログに出力して、操作と対局の組ごとに `REJECTION_WARN_INTERVAL` で頻度を制限する。この間隔は、イベントの発行の失敗のログの間隔（`EMIT_WARN_INTERVAL`）より短い。拒否は利用者の操作で発生するので、操作ごとの最初の拒否を記録するためである
 - 対局を閉じる操作の拒否は、`Games` でログに出力しない。フロントエンドが短い間隔で呼び出すと、前のログが削除されるためである。間隔を制限した1行を、`log_rejection` が出力する
 - 終局のイベント（`Over`）の発行の失敗は、間隔を制限しないで、`error` のログに出力する。他のイベントと異なり、後のイベントと監視では検出できないためである
 - 対局の操作の拒否のログの行は、Tauri コマンドの名前で開始する（例: `submit_game_move rejected`）。操作の名前でログを検索できるようにするためである
@@ -152,7 +152,7 @@
 - F-48: 公式サイトをブラウザで開けない。`info`。通知のバー。ボタンは「URL をコピー」である（`docs/spec/screens/settings.md` の「エラーの表示」）
 - G-3: レンダー中のエラー。通知の仕組みを使用しない。エラーバウンダリが、エラーが発生した範囲だけを、代わりの表示にする（`docs/spec/screens/app-layout.md` の「代わりの表示と、復帰の操作」）
 - G-6: エンジンの起動の失敗。F-9 と同じである
-- G-7: エンジンのフォルダの読み取りの失敗。通知の仕組みを使用しない。「エンジン管理」のタブの節の中に表示する。読み込み直す操作がある
+- G-7: エンジンのフォルダの読み取りの失敗。通知の仕組みを使用しない。「エンジン」のタブの節の中に表示する。読み込み直す操作がある
 - G-8: アプリの更新の失敗。更新の通知（`UpdaterScreen`）が表示する。取得の失敗は `warning`、適用の失敗は `fatal` である（`docs/state-transitions/updater.md`）
 
 ## 通知の仕組みを使用する失敗
@@ -167,14 +167,14 @@
 - `GameFileTreeBridge`: F-31
 - `WorkspaceWatchBridge`: F-40
 - `KifuCommentNote`: F-12a のうち、付箋が閉じた後の保存の失敗
-- `useStartGame`（対局を開始するモーダル）: F-27 のうち、モーダルを閉じた後の拒否と、F-49
+- `useStartGame`（対局を開始するパネル）: F-27 のうち、モーダルを閉じた後の拒否と、F-49
 - `PlayActions`: F-28
 - `useEngineFiles`、`useEngineFilesIndex`、`useOpenKeybindingsFolder`、`RowMenu`: F-13
 - `useEngineFiles`: F-37
 - `useWindowActions` と `CloseGuard`: F-45、F-46
 - `useCopyText`: F-47
 - `useOpenOfficialSite`: F-48
-- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`KifuImportForm`（F-52）、`EditorNotice`（F-53）、`PositionSearchModal`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
+- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchPanel`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
 
 失敗ではない結果を通知するコードは、2つある。`KeybindingsTab` は、「初期値に戻す」で他の操作から削除した割り当てを、`info` の自動で閉じる通知で表示する。`PresetsFileBridge` は、プリセットのファイルを移動したことを、`info` の自動で閉じる通知で表示する。
 
@@ -186,24 +186,25 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - ファイルの操作の失敗のモーダルと、ファイルツリーを読み込めない場合の、ファイルツリーの位置の表示（`FileTreeErrorNotice`）: F-3
 - 棋譜を開けなかった場合のモーダル（`KifuReadErrorDialog`）: G-1
 - 同じ名前のファイルのダイアログ（`FileConflictDialog`）: G-2
-- 棋譜を作成する3つのフォームの中の表示（`KifuImportForm`、`SfenKifuCreateDialog`、`EditorCreateForm`）。3つとも `NewKifuForm` が表示する
+- 棋譜を作成する2つのフォームの中の表示（`KifuImportForm`、`EditorCreateForm`）。2つとも `NewKifuForm` が表示する
 - 名前の入力欄の下の表示（`InlineNameEditor`）: F-14
 - コメントの付箋の中の表示、変化の削除の確認のダイアログの中の表示、棋譜の情報のモーダルの中の表示（`KifuHeaderDialog`）: F-12a
 - 検討のビューのエンジンの状態の表示: F-7 のうち、利用者が検討を中断した場合
-- キーを記録するダイアログと、「すべて初期値に戻す」の確認のダイアログの中の表示（`RecordKeyDialog`、`ResetAllDialog`）: F-43
-- 課題局面を保存するモーダルの中の表示（`StudyPositionSaveModal`）: G-4
-- 局面検索のステータスバー（`PositionSearchStatusBar`）: G-5、F-40
-- 設定の画面の「状態」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
-- 「エンジン管理」のタブの節の中の表示（`EngineFolderSections`）: G-7
+- キーを記録する欄と、「すべて初期値に戻す」の確認のダイアログの中の表示（`RecordKeyRow`、`ResetAllDialog`）: F-43
+- 課題局面を保存するパネルの中の表示（`OpenedStudyPositionSave`）: G-4
+- 課題局面の一覧の中の表示（`StudyPositionsManager`）: F-10、F-11
+- 局面検索のパネル（`PositionSearchNotes`、`PositionSearchHitList`）: G-5、F-40
+- 設定の画面の「局面検索の索引」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
+- 「エンジン」のタブの節の中の表示（`FolderNextStep`、`EngineFolderSection`）: G-7
 - 定跡のビューの操作の行（`BookControls`）: F-35
-- 対局を開始するモーダルの中の表示（`GameStartDialog`）: F-24、F-27
-- 終局のモーダル（`GameOverDialog`）: F-19、F-23
+- 対局を開始するパネルの中の表示（`GameStartPanel`）: F-24、F-27
+- 終局の結果（`GameResult`）: F-19、F-23
 - 更新の通知（`UpdaterScreen`）: G-8
 - エラーバウンダリの代わりの表示（`AppErrorBoundary`、`RootErrorFallback`）: G-3
 
 ID がない失敗を表示する場所が、他に2つある。「エンジン」のタブ（`EngineTab`）は、プリセットの `state.error` を表示する。フォルダを選択する入力欄（`FolderField`）は、選択したフォルダを使用できない理由を、入力欄の下に表示する。
 
-ファイルの失敗を表示する3つのコンポーネント（`KifuReadErrorDialog`、`FileTreeErrorNotice`、棋譜を作成する3つのフォームが使用する `NewKifuForm`）は、`src/entities/file-tree/ui/FsErrorView.tsx` を共有する。
+ファイルの失敗を表示する3つのコンポーネント（`KifuReadErrorDialog`、`FileTreeErrorNotice`、棋譜を作成する2つのフォームが使用する `NewKifuForm`）は、`src/entities/file-tree/ui/FsErrorView.tsx` を共有する。
 
 ## 利用者に表示していない失敗
 
@@ -236,7 +237,8 @@ F-17 の走査の失敗は、G-10 として表示する。F-19 は、発行の�
   - `engine` の `state.error`: `EngineFailureBridge` が読み取って、F-9 を表示する
   - `analysis` の `state.error`: `AnalysisRefusalBridge` が読み取って、F-2、F-4、F-6 を表示する
   - `app-config` の `error`: `BootRoute` が読み取って、F-1 と F-38 を表示する
-  - `study-positions` の `error`、`search` の `openError`: 読み取るコンポーネントがない。`search` の `openError` は、ワークスペースを開き直すと `null` に戻る
+  - `study-positions` の `error`: `StudyPositionsManager` が読み取って、F-11 を表示する
+  - `search` の `openError`: 読み取るコンポーネントがない。ワークスペースを開き直すと `null` に戻る
 - `file-tree` の `state.error` に保持する操作と、保持しない操作は、`docs/state-transitions/file-tree.md` に記載している
 
 ## 不変条件
@@ -270,6 +272,5 @@ F-17 の走査の失敗は、G-10 として表示する。F-19 は、発行の�
 ### 決定する
 
 - F-12a と F-12b: 指し手を追加した後の保存の失敗と、棋譜の操作の失敗を、利用者に表示するかどうかを決定する。推奨する選択肢は、指し手を追加した後の保存の失敗を、`danger` の通知のバーで表示することである。現在は、保存できていないことを、利用者が確認できない
-- F-10 と F-11: 課題局面の削除の失敗と、読み込みの失敗を、利用者に表示するかどうかを決定する。推奨する選択肢は、どちらも `warning` の通知で表示して、「もう一度読み込む」を表示することである。現在は、読み込みが失敗すると、一覧が空になり、課題局面がない状態と区別できない
 - F-7 と F-8: アプリの処理が送った検討の停止の失敗と、エンジンの停止の失敗を、利用者に表示するかどうかを決定する。エンジンのプロセスが残る可能性がある
 - 通知するコードの位置（呼び出すコードが通知するか、state を読み取る1つのコンポーネントが通知するか）を、1つの形式に統一するかどうかを決定する。決定済みであるのは、`state.error` をスライスごとに残すことと、通知を閉じても `state.error` を削除しないことだけである

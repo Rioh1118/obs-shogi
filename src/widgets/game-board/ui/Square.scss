@@ -1,4 +1,5 @@
-@use "../../../index.scss" as index;
+@use "@/index.scss" as index;
+@use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
 .square {
   position: relative;
@@ -13,7 +14,7 @@
   }
 
   &__last-move {
-    background-color: rgba(index.$color-secondary-dark, 0.5);
+    background-color: geo.$last-move-color;
   }
 
   &.square--selected {
@@ -36,18 +37,18 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: rgba(index.$color-primary-black, 0.5);
+      background: rgba(index.$color-primary-dark, 0.5);
       pointer-events: none;
     }
   }
 
   &.square--takes {
-    outline: 2px solid index.$color-warning;
+    outline: 2px solid index.$color-danger;
     outline-offset: -2px;
   }
 
   &.square--swaps {
-    outline: 2px solid index.$color-info;
+    outline: 2px solid index.$color-text-muted;
     outline-offset: -2px;
   }
 

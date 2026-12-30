@@ -48,5 +48,5 @@ export function deletionTitle({ query, label }: BranchDeletion): string {
 export function deletionWarning({ label, firstMove, moveCount }: BranchDeletion): string {
   const what = firstMove ? `${firstMove} から先` : label;
   const size = moveCount === null ? "手数は数えられませんでした" : `${moveCount}手`;
-  return `${what}（${size}）が削除されます。この操作は取り消せません。棋譜ファイルもすぐ書き換わります。`;
+  return `${what}（${size}）を削除して、棋譜のファイルに保存します。元に戻せません。`;
 }

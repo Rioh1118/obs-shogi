@@ -93,6 +93,11 @@ export function useSearchSession(queryKey: string | null) {
 
   useEffect(() => discardSearch, [discardSearch]);
 
+  const retry = () => {
+    searchedKeyRef.current = null;
+    setRelaunchNonce((n) => n + 1);
+  };
+
   const requestId = launch.status === "started" ? launch.requestId : null;
   const session = getSessionByRequestId(requestId);
   const isSearching = launch.status === "launching" || isSearchingRequest(requestId);
@@ -103,5 +108,7 @@ export function useSearchSession(queryKey: string | null) {
     isDone: !!session?.isDone && !isSearching,
     error: launch.status === "failed" ? launch.error : (session?.error ?? null),
     isStale: !!session?.stale,
+    /** 同じ局面を、もう一度検索する */
+    retry,
   };
 }

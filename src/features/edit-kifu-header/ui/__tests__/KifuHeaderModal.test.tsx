@@ -111,7 +111,7 @@ describe("開く", () => {
   test("題とファイル名を出し、各欄に棋譜の値を入れ、最初の欄に焦点を入れる（AC-M1、AC-M4）", () => {
     render(<KifuHeaderModal />);
 
-    expect(screen.getByRole("heading", { name: "棋譜の情報を編集" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "棋譜の情報" })).toBeTruthy();
     expect(screen.getByText("対局.kif")).toBeTruthy();
     expect(field("先手").value).toBe("先手の人");
     expect(field("棋戦").value).toBe("竜王戦");
@@ -130,19 +130,19 @@ describe("開く", () => {
     expect(screen.queryByLabelText("先手")).toBeNull();
   });
 
-  test("欄に無いヘッダの欄を、そのほかの欄に読むだけで出す（AC-M6）", () => {
+  test("欄に無いヘッダの欄を、その他の欄に読むだけで出す（AC-M6）", () => {
     game.jkf = { header: { 備考: "研究会の記録", tags: "研究" }, moves: [{}] };
     render(<KifuHeaderModal />);
 
-    const others = screen.getByRole("region", { name: /そのほかの欄/ });
+    const others = screen.getByRole("region", { name: /その他の欄/ });
     expect(others.textContent).toContain("研究会の記録");
     expect(others.querySelector("input")).toBeNull();
     expect(screen.queryByText("保存すると残りません")).toBeNull();
   });
 
-  test("そのほかの欄が無ければ、見出しごと出さない", () => {
+  test("その他の欄が無ければ、見出しごと出さない", () => {
     render(<KifuHeaderModal />);
-    expect(screen.queryByText("そのほかの欄")).toBeNull();
+    expect(screen.queryByText(/その他の欄/)).toBeNull();
   });
 });
 
@@ -223,14 +223,14 @@ describe("保存", () => {
     expect(field("終了日時").getAttribute("aria-invalid")).toBe("true");
   });
 
-  test("書き終わるまで、欄と押すものは無効で、保存は「保存中…」になり、Esc で閉じない（AC-M14）", async () => {
+  test("書き終わるまで、欄と押すものは無効で、保存は「保存しています」になり、Esc で閉じない（AC-M14）", async () => {
     game.rewriteHeader = () => new Promise(() => {});
     render(<KifuHeaderModal />);
 
     type("棋戦", "名人戦");
     await save();
 
-    expect(saveButton().textContent).toBe("保存中…");
+    expect(saveButton().textContent).toBe("保存しています");
     expect(saveButton().disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "キャンセル" }).disabled).toBe(
       true,
@@ -265,7 +265,7 @@ describe("保存", () => {
     type("開始日時", "8月31日");
     await save();
 
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/棋譜の情報を保存できませんでした/)).toBeNull();
   });
 
   test("書いている間に既定のキーを押しても、2本目を書かない", async () => {
@@ -371,7 +371,7 @@ describe("CSA の棋譜", () => {
     expect(field("表題").disabled).toBe(true);
     expect(field("表題").value).toBe("残っていた値");
     expect(field("棋戦").disabled).toBe(false);
-    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません")).toBeTruthy();
+    expect(screen.getByText("CSA の棋譜には、省略名、表題、タグを保存できません。")).toBeTruthy();
   });
 
   test("形の合わない持ち時間を断り、06:00+60 の形なら書く（AC-M17）", async () => {
@@ -387,7 +387,7 @@ describe("CSA の棋譜", () => {
     expect(written[0]["持ち時間"]).toBe("06:00+60");
   });
 
-  test("そのほかの欄の見出しの横に「保存すると残りません」を出す（AC-M18）", () => {
+  test("その他の欄の見出しの横に「保存すると残りません」を出す（AC-M18）", () => {
     game.jkf = { header: { 備考: "メモ" }, moves: [{}] };
     render(<KifuHeaderModal />);
 
@@ -399,7 +399,7 @@ describe("CSA の棋譜", () => {
     render(<KifuHeaderModal />);
 
     expect(field("表題").disabled).toBe(false);
-    expect(screen.queryByText("CSA の棋譜には、省略名・表題・タグを保存できません")).toBeNull();
+    expect(screen.queryByText("CSA の棋譜には、省略名、表題、タグを保存できません。")).toBeNull();
   });
 });
 
@@ -415,12 +415,11 @@ describe("タグ", () => {
     game.jkf = { header: { 先手: "先手の人", tags: "研究,角換わり" }, moves: [{}] };
   });
 
-  test("ファイルの `tags` をタグの欄に出し、名前の下に数を出す。そのほかの欄には出さない（AC-M26）", () => {
+  test("ファイルの `tags` をタグの欄に出す。その他の欄には出さない（AC-M26）", () => {
     game.jkf = { header: { 先手: "先手の人", tags: "研究,角換わり", 備考: "メモ" }, moves: [{}] };
     render(<KifuHeaderModal />);
 
     expect(shownTags()).toEqual(["研究", "角換わり"]);
-    expect(screen.getByText("2/10")).toBeTruthy();
     expect(screen.getByText("備考")).toBeTruthy();
     expect(screen.queryByText("tags")).toBeNull();
     expect(screen.queryByText("研究,角換わり")).toBeNull();
@@ -509,7 +508,7 @@ describe("タグ", () => {
     render(<KifuHeaderModal />);
 
     expect(tagsInput().disabled).toBe(true);
-    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません")).toBeTruthy();
+    expect(screen.getByText("CSA の棋譜には、省略名、表題、タグを保存できません。")).toBeTruthy();
   });
 
   test("タグが10個あれば打てず、1つ外すと打てる（AC-M33）", () => {

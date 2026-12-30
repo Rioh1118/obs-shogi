@@ -54,13 +54,15 @@ const stack = (color: Color, kind: string): HTMLElement => {
 };
 
 const hasPiece = (x: number, y: number): boolean => square(x, y).querySelector(".piece") !== null;
+const countIn = (el: Element | null): number =>
+  el === null ? 0 : Number(el.querySelector(".pos-editor__count")?.textContent ?? 1);
+
 const stackCount = (color: Color, kind: string): number =>
-  stand(color).querySelectorAll(`.pos-editor__stack[data-kind="${kind}"] .pos-editor__stack-piece`)
-    .length;
+  countIn(stand(color).querySelector(`.pos-editor__stack[data-kind="${kind}"]`));
 
 const totalPieces = (): number =>
   document.querySelectorAll(".pos-editor__square .piece").length +
-  document.querySelectorAll(".pos-editor__stack-piece").length;
+  [...document.querySelectorAll(".pos-editor__stack")].reduce((sum, el) => sum + countIn(el), 0);
 
 const isHeld = (el: HTMLElement): boolean =>
   el.classList.contains("pos-editor__square--from") ||
@@ -117,7 +119,7 @@ describe("盤の駒を掴んで置く", () => {
     fireEvent.click(square(2, 8));
     fireEvent.click(square(5, 1));
     expect(totalPieces()).toBe(40);
-    expect(document.querySelectorAll(".pos-editor__stack-piece")).toHaveLength(0);
+    expect(document.querySelectorAll(".pos-editor__stack")).toHaveLength(0);
     expect(hasPiece(2, 8)).toBe(true);
     expect(hasPiece(5, 1)).toBe(true);
   });

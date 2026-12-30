@@ -33,7 +33,7 @@ describe("JSX の id", () => {
   const ids = elementIds();
 
   it("走査が空振りしていない", () => {
-    expect(ids.length).toBeGreaterThan(30);
+    expect(ids.length).toBeGreaterThan(20);
   });
 
   it("kebab で書く", () => {

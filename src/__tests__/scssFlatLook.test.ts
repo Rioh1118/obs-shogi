@@ -81,7 +81,7 @@ describe("SCSS の形", () => {
       found,
       [
         "画面は、見出し・行・線だけで組む（design-system/decisions/0005）。",
-        "選んだものは灰青と太字、局面の「いま」は左の銅の線2px、浮くものは $shadow-overlay。",
+        "選んだものは $surface-selected、現在の手の行は左の銅の線2px、浮くものは $shadow-overlay。",
         "角は $radius-row / control / surface / modal / circle から役割で選ぶ。",
       ].join("\n"),
     ).toEqual([]);

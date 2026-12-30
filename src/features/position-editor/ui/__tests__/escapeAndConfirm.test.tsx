@@ -60,7 +60,7 @@ const square = (x: number, y: number): HTMLElement => {
 };
 
 const editor = (): HTMLElement => document.querySelector<HTMLElement>(".pos-editor")!;
-const confirm = (): HTMLElement | null => document.querySelector(".confirm-dialog");
+const confirm = (): HTMLElement | null => document.querySelector(".dialog-content");
 const onBoardFace = (): boolean =>
   document.querySelector(".pos-editor__main:not([hidden]) .pos-editor__board") !== null;
 
@@ -94,7 +94,7 @@ describe("Esc の優先順", () => {
 
   test("優先順3: 課題局面のパネルから盤へ戻る", () => {
     render(<EditorInModal studyPositions={[STUDY]} />);
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
     expect(onBoardFace()).toBe(false);
 
     expect(pressEscape(document.querySelector<HTMLElement>(".pos-editor__picker-rows")!)).toBe(
@@ -108,7 +108,7 @@ describe("Esc の優先順", () => {
     makeDirty();
 
     expect(pressEscape()).toBe(true);
-    expect(screen.getByText("組んだ局面は保存されません。")).toBeTruthy();
+    expect(screen.getByText("作成を中止しますか？")).toBeTruthy();
   });
 
   test("優先順5: 組みかけでなければモーダルが閉じる", () => {
@@ -128,16 +128,6 @@ describe("Esc の優先順", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  test("覆いを押しても確認を通る", () => {
-    onClose.mockClear();
-    render(<EditorInModal onClose={onClose} />);
-    makeDirty();
-    fireEvent.click(document.querySelector<HTMLElement>(".modal__overlay")!);
-
-    expect(confirm()).not.toBeNull();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
   test("「キャンセル」を押しても確認を通る", () => {
     onClose.mockClear();
     render(<EditorInModal onClose={onClose} />);
@@ -148,10 +138,10 @@ describe("Esc の優先順", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  test("作成中は閉じない。覆いを押しても消えない", () => {
+  test("作成中は閉じない", () => {
     render(<EditorInModal onClose={onClose} />);
     fireEvent.change(screen.getByLabelText("ファイル名"), { target: { value: "a" } });
-    fireEvent.click(screen.getByRole("button", { name: "作成" }));
+    fireEvent.click(screen.getByRole("button", { name: "作成して開く" }));
 
     onClose.mockClear();
     fireEvent.click(document.querySelector<HTMLElement>(".modal__overlay")!);
@@ -168,7 +158,7 @@ describe("Esc の優先順", () => {
     render(<EditorInModal />);
     makeDirty();
     fireEvent.change(screen.getByLabelText("ファイル名"), { target: { value: "a" } });
-    fireEvent.click(screen.getByRole("button", { name: "作成" }));
+    fireEvent.click(screen.getByRole("button", { name: "作成して開く" }));
 
     expect(pressEscape()).toBe(true);
     expect(confirm()).toBeNull();
@@ -188,7 +178,7 @@ describe("Esc の優先順", () => {
     render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     fireEvent.change(screen.getByLabelText("ファイル名"), { target: { value: "a" } });
-    fireEvent.click(screen.getByRole("button", { name: "作成" }));
+    fireEvent.click(screen.getByRole("button", { name: "作成して開く" }));
 
     expect(pressEscape()).toBe(true);
     expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
@@ -214,7 +204,7 @@ describe("Esc の優先順", () => {
   test("課題局面のパネルへ移ると、掴んでいる駒は離れる", () => {
     render(<EditorInModal studyPositions={[STUDY]} />);
     fireEvent.click(square(7, 7));
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
 
     expect(pressEscape(document.querySelector<HTMLElement>(".pos-editor__picker")!)).toBe(true);
     expect(onBoardFace()).toBe(true);
@@ -244,12 +234,12 @@ describe("Esc の優先順", () => {
 
   test("課題局面のパネルでもコンテナが焦点を持てる", () => {
     render(<EditorInModal studyPositions={[STUDY]} />);
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
     expect(editor().tabIndex).toBe(-1);
   });
 });
 
-describe("捨てる確認", () => {
+describe("編集した局面の確認", () => {
   test("組みかけでなければ出さない", () => {
     render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-handicap")!);
@@ -259,91 +249,81 @@ describe("捨てる確認", () => {
     expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(38);
   });
 
-  test("「閉じない」で組みかけが残る", () => {
+  test("「作成を続ける」で組みかけが残る", () => {
     render(<EditorInModal />);
     makeDirty();
     pressEscape();
 
-    fireEvent.click(screen.getByRole("button", { name: "閉じない" }));
+    fireEvent.click(screen.getByRole("button", { name: "作成を続ける" }));
     expect(confirm()).toBeNull();
     expect(square(7, 7).querySelector(".piece")).toBeNull();
   });
 
-  test("「捨てる」で保留した操作が走る", () => {
+  test("「中止」で保留した操作が走る", () => {
     render(<EditorInModal onClose={onClose} />);
     makeDirty();
     pressEscape();
 
-    fireEvent.click(screen.getByRole("button", { name: "捨てる" }));
+    fireEvent.click(screen.getByRole("button", { name: "中止" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test("種を選び直すときも同じ確認を通る", () => {
+  test("開始局面を変更する場合も確認する", () => {
     render(<EditorInModal studyPositions={[STUDY]} />);
     makeDirty();
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
     const row = document.querySelector<HTMLElement>(".pos-editor__picker-row")!;
     fireEvent.click(row);
     fireEvent.click(row, { detail: 2 });
 
-    expect(screen.getByText("組んだ局面は保存されません。")).toBeTruthy();
+    expect(screen.getByText("組んだ局面を置き換えますか？")).toBeTruthy();
     expect(onBoardFace()).toBe(false);
   });
 
-  test("課題局面を「捨てる」で載せると盤へ戻る", () => {
+  test("課題局面を「置き換える」で載せると盤へ戻る", () => {
     render(<EditorInModal studyPositions={[STUDY]} />);
     makeDirty();
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
     const row = document.querySelector<HTMLElement>(".pos-editor__picker-row")!;
     fireEvent.click(row);
     fireEvent.click(row, { detail: 2 });
-    fireEvent.click(screen.getByRole("button", { name: "捨てる" }));
+    fireEvent.click(screen.getByRole("button", { name: "置き換える" }));
 
     expect(onBoardFace()).toBe(true);
     expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(2);
-  });
-
-  test("実行する側は「捨てる」。用途を決めつけない文言にする", () => {
-    render(<EditorInModal />);
-    makeDirty();
-    pressEscape();
-
-    expect(screen.getByRole("button", { name: "捨てる" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
-    expect(screen.getByRole("button", { name: "閉じない" })).toBeTruthy();
   });
 });
 
 describe("元にする局面を変更する確認", () => {
   const openStudyConfirm = () => {
     makeDirty();
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
     const row = document.querySelector<HTMLElement>(".pos-editor__picker-row")!;
     fireEvent.click(row);
     fireEvent.click(row, { detail: 2 });
   };
 
-  test("別の手合割では、手合割を配置すると局面を削除することを示し、「捨てる」で確認を閉じて配置する", () => {
+  test("別の手合割では、置き換える手合割の名前を示し、「置き換える」で確認を閉じて配置する", () => {
     render(<EditorInModal />);
     makeDirty();
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-handicap")!);
     fireEvent.click(screen.getByRole("option", { name: "二枚落ち" }));
 
     expect(
-      screen.getByText("別の手合割を載せると、いま組んでいる局面は削除されます。"),
+      screen.getByText("動かした駒の配置がなくなり、「二枚落ち」の局面になります。"),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "捨てる" }));
+    fireEvent.click(screen.getByRole("button", { name: "置き換える" }));
 
     expect(confirm()).toBeNull();
     expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(38);
   });
 
-  test("課題局面では、課題局面を配置すると局面を削除することを示す", () => {
+  test("課題局面では、置き換える課題局面の名前を示す", () => {
     render(<EditorInModal studyPositions={[STUDY]} />);
     openStudyConfirm();
 
     expect(
-      screen.getByText("この課題局面を載せると、いま組んでいる局面は削除されます。"),
+      screen.getByText(/動かした駒の配置がなくなり、「課題局面: .+」の局面になります。/),
     ).toBeTruthy();
   });
 
@@ -361,7 +341,7 @@ describe("元にする局面を変更する確認", () => {
 test("課題局面の一覧の Escape では、モーダルを閉じない", () => {
   onClose.mockClear();
   render(<EditorInModal onClose={onClose} studyPositions={[STUDY]} />);
-  fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+  fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
 
   pressEscape(document.querySelector<HTMLElement>(".pos-editor__picker")!);
 

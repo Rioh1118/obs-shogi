@@ -6,11 +6,9 @@ import type { Notification } from "@/shared/lib/notification/types";
 import Notice from "@/shared/ui/notification/Notice";
 import { NoticeBands } from "@/shared/ui/notification/NoticeBands";
 import { noticePropsOf } from "@/shared/ui/notification/noticeProps";
-import { PassingLine } from "@/shared/ui/notification/PassingLine";
-import { usePassingRoom } from "@/shared/ui/notification/usePassingRoom";
+import { useAlignToNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
+import { PassingToast } from "@/shared/ui/notification/PassingToast";
 import "@/shared/ui/notification/NotificationLayer.scss";
-
-const PASSING_PARTS = { textClass: "notice-line__text", titleClass: "notice-line__title" };
 
 const isLasting = (n: Notification) =>
   n.presentation === "banner" || (n.presentation === "toast" && !n.autoDismiss);
@@ -22,16 +20,15 @@ function announcementOf(newest: Notification | undefined): string {
 /**
  * `useNotifications` の通知を全部表示する。
  *
- * `banner` と、`autoDismiss` が偽の `toast` は、新しい順に通知のバーに表示する。`autoDismiss` が真の `toast` は、
- * タイトルバーの中に1件ずつ表示して、幅が不足する場合は通知のバーに表示する。`modal` は1件ずつ表示する。
+ * `banner` と、`autoDismiss` が偽の `toast` は、画面の下端の通知のバーに、新しい順に表示する。`autoDismiss` が真の
+ * `toast` は、その上に1件ずつ重ねて表示する。`modal` は1件ずつ表示する。
  */
 export default function NotificationLayer() {
-  const { notifications, dismiss } = useNotifications();
+  const { notifications, dismiss, holdAutoDismiss } = useNotifications();
 
   const passingRef = useRef<HTMLDivElement>(null);
   const passing = notifications.find((n) => n.presentation === "toast" && n.autoDismiss);
-  const isPassingBanded = usePassingRoom(passingRef, passing?.id, PASSING_PARTS);
-  const bandedPassing = isPassingBanded ? passing : undefined;
+  useAlignToNoticeAnchor(passingRef, passing !== undefined);
   const modal = notifications.find((n) => n.presentation === "modal");
 
   return (
@@ -41,18 +38,16 @@ export default function NotificationLayer() {
           <p className="notice-layer__announce" aria-live="polite">
             {announcementOf(notifications[notifications.length - 1])}
           </p>
-          <NoticeBands
-            lasting={notifications.filter(isLasting).reverse()}
-            passing={bandedPassing}
-            onDismiss={dismiss}
-          />
-          {passing && !isPassingBanded && (
-            <PassingLine
-              key={passing.id}
-              lineRef={passingRef}
-              {...noticePropsOf(passing)}
-              onDismiss={() => dismiss(passing.id)}
-            />
+          <NoticeBands lasting={notifications.filter(isLasting).reverse()} onDismiss={dismiss} />
+          {passing && (
+            <div className="notice-layer__passing" ref={passingRef}>
+              <PassingToast
+                key={passing.id}
+                {...noticePropsOf(passing)}
+                onDismiss={() => dismiss(passing.id)}
+                onHold={holdAutoDismiss}
+              />
+            </div>
           )}
         </div>,
         document.getElementById("modal-root") ?? document.body,

@@ -1,6 +1,6 @@
-import { useMemo, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { useAppConfig } from "@/entities/app-config";
-import { resolveDockTabs, resolveDockView } from "@/entities/dock";
+import { useDockView } from "@/features/dock-view";
 import { useURLParams, type DockViewType } from "@/shared/lib/router/useURLParams";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
@@ -12,19 +12,10 @@ import "@/widgets/dock/ui/Dock.scss";
 
 /** ドック。`actions` は全部のタブで表示する操作で、ビューとは別のエラーバウンダリで囲む。 */
 function Dock({ views, actions: Actions }: { views: DockViewBindings; actions: ComponentType }) {
-  const { params, updateParams } = useURLParams();
-  const { config, setDisplayConfig } = useAppConfig();
-
-  const tabs = useMemo(
-    () => resolveDockTabs(config?.dock_tabs, config?.dock_tabs_known),
-    [config?.dock_tabs, config?.dock_tabs_known],
-  );
-  const active = resolveDockView(tabs, {
-    fromUrl: params.dock,
-    startupTab: config?.dock_startup_tab,
-    lastTab: config?.dock_last_tab,
-  });
-  const { Body, Controls, Meta, boundary, fallbackHint } = views[active];
+  const { updateParams } = useURLParams();
+  const { setDisplayConfig } = useAppConfig();
+  const { tabs, active } = useDockView();
+  const { Body, Controls, boundary, fallbackHint } = views[active];
 
   const selectTab = (key: DockViewType) => {
     updateParams({ dock: key }, { replace: true });
@@ -53,11 +44,6 @@ function Dock({ views, actions: Actions }: { views: DockViewBindings; actions: C
         >
           <Body />
         </div>
-        {Meta && (
-          <div className="dock__meta">
-            <Meta />
-          </div>
-        )}
       </AppErrorBoundary>
 
       <AppErrorBoundary
@@ -67,7 +53,6 @@ function Dock({ views, actions: Actions }: { views: DockViewBindings; actions: C
         )}
       >
         <div className="dock__actions">
-          <span className="dock__divider" aria-hidden="true" />
           <Actions />
         </div>
       </AppErrorBoundary>

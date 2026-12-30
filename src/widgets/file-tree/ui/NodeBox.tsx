@@ -27,7 +27,7 @@ function NodeBox({
       {...(nodePath !== null && nodePathMarker(nodePath))}
       className={`node-box ${isSelected ? "node-box__selected" : ""} ${className ?? ""}`}
       style={{
-        paddingLeft: `${1 + level * 1.4}rem`,
+        paddingLeft: `${1.6 + level * 1.4}rem`,
         ...style,
       }}
       {...rest}

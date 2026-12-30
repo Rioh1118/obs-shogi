@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { AppConfigFailure } from "@/entities/app-config";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
@@ -15,7 +16,7 @@ afterEach(() => {
 const state = {
   config: null as { root_dir: string | null } | null,
   isLoading: false,
-  error: null as string | null,
+  error: null as AppConfigFailure | null,
 };
 const chooseRootDir = vi.fn<(opts: { force: boolean }) => Promise<string | null>>();
 
@@ -107,8 +108,8 @@ describe("起動の画面", () => {
     state.config = { root_dir: null };
     mountApp("/");
 
-    expect(screen.getByText("あなたの定跡を整理するノートアプリへようこそ")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "フォルダを選択" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: /棋譜を保存するフォルダを/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "フォルダを選択…" })).toBeTruthy();
     expect(at.pathname).toBe("/");
   });
 
@@ -126,7 +127,7 @@ describe("起動の画面", () => {
     mountApp("/");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択" }));
+      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択…" }));
     });
 
     expect(chooseRootDir).toHaveBeenCalledWith({ force: true });
@@ -139,19 +140,19 @@ describe("起動の画面", () => {
     mountApp("/");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択" }));
+      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択…" }));
     });
 
     expect(at.pathname).toBe("/");
   });
 
   test("設定が読めなかった画面でも、選べたら作業画面へ移る", async () => {
-    state.error = "設定の読み込みに失敗しました";
+    state.error = { title: "設定の読み込みに失敗しました", hint: "選び直す", detail: "読めない" };
     chooseRootDir.mockResolvedValue("/ws");
     mountApp("/");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択" }));
+      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択…" }));
     });
 
     expect(at).toEqual({ pathname: "/app/panel/filetree", navigationType: "REPLACE" });
@@ -209,7 +210,7 @@ describe("作業画面の前の検査", () => {
 
   test("ルートがあっても、失敗が立っていれば最初の画面へ戻す", () => {
     state.config = { root_dir: "/ws" };
-    state.error = "設定の保存に失敗しました";
+    state.error = { title: "設定の保存に失敗しました", hint: "選び直す", detail: "読めない" };
     mountGuard();
 
     expect(at).toEqual({ pathname: "/", navigationType: "REPLACE" });

@@ -2,14 +2,27 @@
 
 .candidate-table {
   --th-h: #{index.$table-head-height};
-  --row-h: #{index.$row-height};
+  --best-h: #{index.$candidate-best-height};
+  --row-h: #{index.$candidate-row-height};
 
-  height: calc(var(--th-h) + round(down, 100% - var(--th-h), var(--row-h)));
+  height: calc(
+    var(--th-h) + var(--best-h) + round(down, 100% - var(--th-h) - var(--best-h), var(--row-h))
+  );
   min-height: 0;
   overflow-y: auto;
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
+
+  @media (max-height: 800px) {
+    --best-h: #{index.$candidate-best-height-low};
+    --row-h: #{index.$row-height-low};
+  }
+
+  .analysis-pane--wide-board & {
+    --best-h: #{index.$candidate-best-height-tall};
+    --row-h: #{index.$row-height-low};
+  }
 
   &__grid {
     width: 100%;
@@ -23,24 +36,22 @@
   th {
     position: sticky;
     top: 0;
+    z-index: 1;
     height: var(--th-h);
 
-    padding: 0 index.$space-4;
+    padding: 0 index.$space-2;
     text-align: left;
-    font-family: index.$font-mono;
-    font-weight: index.$weight-strong;
-    font-size: index.$font-hint;
-    letter-spacing: 0.09em;
-    color: index.$color-text-label;
+    font-family: index.$font-sans;
+    font-weight: index.$weight-regular;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
 
-    background: index.$surface-dock;
-    border-bottom: 1px solid index.$stroke-weak;
+    background: index.$color-primary-dark;
   }
 
   td {
     height: var(--row-h);
-    padding: 0 index.$space-4;
-    border-bottom: 1px solid index.$stroke-weak;
+    padding: 0 index.$space-2;
 
     white-space: nowrap;
     overflow: hidden;
@@ -49,20 +60,28 @@
 
   th:first-child,
   td:first-child {
-    padding-left: var(--pane-px, #{index.$space-7});
+    padding-left: var(--pane-px, #{index.$space-3});
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: index.$space-3;
+    white-space: nowrap;
   }
 
   &__th--move {
-    width: 10.4rem;
+    width: 11.2rem;
   }
 
   &__th--score {
-    width: 7.6rem;
+    width: 7.2rem;
   }
 
   th.candidate-table__th--score,
   td.candidate-table__score {
-    padding-right: index.$space-9;
+    padding-right: index.$space-1;
     text-align: right;
   }
 
@@ -74,50 +93,72 @@
     }
   }
 
-  &__row--best td {
-    background: index.$surface-now;
-    color: index.$color-text-strong;
-    font-weight: index.$weight-strong;
+  &__row--best {
+    td {
+      height: var(--best-h);
+    }
 
-    &:first-child {
-      box-shadow: index.$marker-bar;
+    .candidate-table__move,
+    .candidate-table__score {
+      font-size: index.$font-section;
+      font-weight: index.$weight-strong;
+    }
+
+    .candidate-table__pv {
+      color: index.$color-text-primary;
     }
   }
 
-  &__row--selected td {
-    background: index.$surface-selected;
-    color: index.$color-text-strong;
-
-    &:last-child {
-      box-shadow: index.$marker-bar-end;
-    }
-  }
-
-  &__row--best:hover td {
-    background: index.$surface-now;
-  }
-
+  &__row--selected td,
   &__row--selected:hover td {
     background: index.$surface-selected;
   }
 
   &__book {
-    margin-left: index.$space-3;
-    font-size: index.$font-hint;
+    margin-left: index.$space-2;
+    font-size: index.$font-body;
     font-weight: index.$weight-regular;
   }
 
   &__score {
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
   }
 
-  &__pv span {
-    display: inline-block;
-    margin-right: index.$space-3;
+  &__pv {
+    color: index.$color-text-muted;
+
+    span {
+      display: inline-block;
+      margin-right: index.$space-2;
+    }
+  }
+
+  &__line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .analysis-pane--wide-board &__row--best {
+    td {
+      padding-top: index.$space-1;
+      vertical-align: top;
+      line-height: index.$line-body;
+    }
+
+    .candidate-table__pv {
+      white-space: normal;
+    }
+
+    .candidate-table__line {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
+    }
   }
 
   &__empty {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 }

@@ -312,7 +312,7 @@ const AI_INDEX_EMPTY = {
 const at = (ply) => sfens[String(ply)];
 const study = (id, ply, label, state, tags, description, updatedAt) => ({
   id,
-  sfen: at(ply),
+  sfen: at(ply).replace(/\d+$/, String(ply)),
   label,
   description,
   state,
@@ -422,6 +422,31 @@ const WARN = (i) => ({
   message: '棋譜として読み取れませんでした',
 });
 
+const header = (date, sente, gote, event, opening, time, tags) =>
+  Object.entries({ 開始日時: date, 先手: sente, 後手: gote, 棋戦: event, 戦型: opening, 持ち時間: time, tags }).filter(
+    ([, value]) => value,
+  );
+/** パスごとの、棋譜の情報。`null` は、読み取りに失敗する棋譜である */
+const HEADERS = {
+  [`${ROOT}/実戦/2026-09/2026-09-12 相掛かり.kif`]: header('2026/09/12', '田中 九段', '佐藤 七段', '第84期 名人戦 第4局', '相掛かり', '各9時間', ''),
+  [`${ROOT}/実戦/2026-09/2026-09-27 矢倉.kif`]: header('2026/09/27', '高橋 六段', '鈴木 八段', '第37期 竜王戦 3組', '矢倉', '各5時間', ''),
+  [`${ROOT}/実戦/2026-10/2026-10-03 角換わり.kif`]: header('2026/10/03', '佐藤 七段', '鈴木 八段', '第84期 名人戦 第5局', '角換わり腰掛け銀', '各9時間', '研究中,後手番'),
+  [`${ROOT}/実戦/2026-10/2026-10-18 雁木.kif`]: header('2026/10/18', '佐藤 七段', '高橋 六段', '第37期 竜王戦 3組', '雁木', '各5時間', ''),
+  [`${ROOT}/将棋ウォーズ/wars_0412.kif`]: header('2026/04/12', '佐藤', '山本', '', '', '10分切れ負け', ''),
+  [`${ROOT}/将棋ウォーズ/wars_0413.kif`]: header('2026/04/13', '伊藤', '佐藤', '', '', '10分切れ負け', ''),
+};
+const HEADERS_LONG = {
+  [`${ROOT}/${LONG_JA}.kif`]: header(
+    '2026/10/31',
+    '東日本ブロック代表 佐藤（全国アマチュア将棋選手権大会 前回準優勝）',
+    '西日本ブロック代表 鈴木（全国アマチュア将棋選手権大会 前回優勝）',
+    LONG_JA,
+    '角換わり腰掛け銀同型から後手が先に仕掛ける変化',
+    '各90分、切れた後は1手60秒の秒読み',
+    'tag-without-any-spaces-that-never-wraps-by-itself-in-the-list,研究中,後手番',
+  ),
+};
+
 const base = {
   root: ROOT,
   config: config(),
@@ -432,6 +457,7 @@ const base = {
     [`${ROOT}/戦法研究/角換わり/腰掛け銀/角換わり基本形.kif`]: KIF.main,
   },
   kifuDefault: KIF.plain,
+  headers: HEADERS,
   presets: { presets: PRESETS_NORMAL, revision: 'r1', writable: true, unreadableCount: 0, loadNotice: null },
   aiIndex: AI_INDEX,
   study: { positions: STUDY_NORMAL },
@@ -451,6 +477,13 @@ const base = {
 };
 
 /** 状態の名前ごとの、フィクスチャのデータ。ブラウザのページに渡すので、JSON に変換できる値だけにする。 */
+const NAME_TAKEN = {
+  code: 'already_exists',
+  message: '同じ名前のものがあります',
+  path: `${ROOT}/角換わり.kif`,
+  existingPath: `${ROOT}/角換わり.kif`,
+};
+
 export const FIXTURES = {
   normal: base,
 
@@ -459,6 +492,7 @@ export const FIXTURES = {
     tree: treeLong,
     kifu: { [`${ROOT}/${LONG_JA}.kif`]: KIF.long },
     kifuDefault: KIF.long,
+    headers: HEADERS_LONG,
     presets: { ...base.presets, presets: PRESETS_LONG },
     study: { positions: STUDY_LONG },
     search: { ...hits(SEARCH_FILES_LONG), error: null },
@@ -532,6 +566,10 @@ export const FIXTURES = {
     },
   },
 
+  studyLoading: { ...base, hang: ['load_study_positions'] },
+  studyBroken: { ...base, fail: { load_study_positions: 'Permission denied (os error 13)' } },
+  studySaveBroken: { ...base, fail: { save_study_positions: 'Permission denied (os error 13)' } },
+
   watchLost: { ...base, watchStatus: 'lost' },
   saveBroken: { ...base, fail: { write_kifu_to_file: 'Permission denied (os error 13)' } },
   watchLostIndexBroken: { ...base, watchStatus: 'lost', index: { ...INDEX_READY, indexedFiles: 598, scanFailed: true } },
@@ -572,15 +610,25 @@ export const FIXTURES = {
     update: { version: '0.2.0' },
     fail: { 'plugin:updater|download_and_install': 'error sending request for url (https://example.com/obs-shogi/latest.json)' },
   },
-  conflict: {
+  notices: {
+    ...base,
+    startFailure: START_FAILURE,
+    watchStatus: 'lost',
+    keybindings: { stage: 'invalidJson', line: 7, column: 12 },
+  },
+  noticesUpdate: { ...base, watchStatus: 'lost', update: { version: '0.2.0' } },
+  conflict: { ...base, fail: { create_kifu_file: NAME_TAKEN, rename_kifu_file: NAME_TAKEN } },
+  csa: {
+    ...base,
+    tree: root(F('練習対局.csa')),
+    kifu: {
+      [`${ROOT}/練習対局.csa`]: ['V2.2', 'N+佐藤', 'N-鈴木', '$EVENT:研究会', 'PI', '+', '+7776FU', '-3334FU', '%TORYO', ''].join('\n'),
+    },
+  },
+  createBroken: {
     ...base,
     fail: {
-      create_kifu_file: {
-        code: 'already_exists',
-        message: '同じ名前のものがあります',
-        path: `${ROOT}/角換わり.kif`,
-        existingPath: `${ROOT}/角換わり.kif`,
-      },
+      create_kifu_file: { code: 'permission_denied', message: 'Permission denied (os error 13)', path: ROOT },
     },
   },
   rows: { ...base, config: config({ analysis_display_mode: 'rows', show_evaluation_bar: true }) },
@@ -617,3 +665,27 @@ export const FIXTURES = {
 const REVEAL_DENIED = { 'plugin:opener|reveal_item_in_dir': 'denied' };
 FIXTURES.revealBroken = { ...FIXTURES.normal, fail: REVEAL_DENIED };
 FIXTURES.revealBrokenLong = { ...FIXTURES.long, fail: { ...FIXTURES.long.fail, ...REVEAL_DENIED } };
+
+FIXTURES.headersLoading = { ...FIXTURES.normal, hang: ['read_kifu_headers'] };
+FIXTURES.headersPartial = {
+  ...FIXTURES.normal,
+  headers: {
+    ...FIXTURES.normal.headers,
+    [`${ROOT}/戦法研究/角換わり/早繰り銀.kif`]: null,
+    [`${ROOT}/将棋ウォーズ/wars_0413.kif`]: null,
+  },
+};
+FIXTURES.headersBroken = { ...FIXTURES.normal, fail: { read_kifu_headers: { code: 'io', message: 'x' } } };
+FIXTURES.searchNone = { ...FIXTURES.normal, search: { files: [], hits: [], error: null } };
+FIXTURES.searchBroken = {
+  ...FIXTURES.normal,
+  search: { ...FIXTURES.normal.search, error: '索引を読めませんでした（権限がありません）' },
+};
+
+for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard', 'notices', 'bookTabLong']) {
+  const fixture = FIXTURES[name];
+  FIXTURES[`${name}WideBoard`] = {
+    ...fixture,
+    config: { ...fixture.config, workspace_layout: 'wide-board' },
+  };
+}

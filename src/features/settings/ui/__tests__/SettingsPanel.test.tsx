@@ -49,12 +49,21 @@ vi.mock(
       default: () => <p>中身:keybindings</p>,
     }) satisfies typeof import("@/features/settings/ui/keybindings-tab/KeybindingsTab"),
 );
+vi.mock(
+  "@/features/settings/ui/update-tab/AppUpdateSection",
+  () =>
+    ({
+      default: () => <p>中身:update</p>,
+    }) satisfies typeof import("@/features/settings/ui/update-tab/AppUpdateSection"),
+);
 vi.mock("@/features/settings/model/useSetupNeeds", () => {
   const mocked = { useSetupNeeds: () => world.needs };
   return mocked satisfies typeof import("@/features/settings/model/useSetupNeeds");
 });
 
 const { default: SettingsPanel } = await import("@/features/settings/ui/SettingsPanel");
+const { SettingsLeaveProvider } = await import("@/features/settings/ui/SettingsLeaveProvider");
+const { useUnsavedPreset } = await import("@/features/settings/model/settingsLeave");
 
 const tabButton = (name: RegExp) => screen.getByRole("button", { name });
 
@@ -72,9 +81,10 @@ describe("設定のパネル", () => {
     ["engine", "中身:engine"],
     ["display", "中身:display"],
     ["keybindings", "中身:keybindings"],
+    ["update", "中身:update"],
   ])("`tab=%s` の中身を出す", (tab, text) => {
     world.tab = tab;
-    render(<SettingsPanel />);
+    render(<SettingsPanel onClose={() => {}} />);
 
     expect(screen.getByText(text)).toBeTruthy();
   });
@@ -83,14 +93,14 @@ describe("設定のパネル", () => {
     "知らない綴り %s は既定のタブへ落ちる",
     (tab) => {
       world.tab = tab;
-      render(<SettingsPanel />);
+      render(<SettingsPanel onClose={() => {}} />);
 
-      expect(screen.getByText("中身:workspace")).toBeTruthy();
+      expect(screen.getByText("中身:engine")).toBeTruthy();
     },
   );
 
   test("タブを押すと履歴を積まずに URL を書き換える", () => {
-    render(<SettingsPanel />);
+    render(<SettingsPanel onClose={() => {}} />);
 
     fireEvent.click(tabButton(/^表示/));
 
@@ -99,40 +109,75 @@ describe("設定のパネル", () => {
 
   test("いまのタブだけを印す", () => {
     world.tab = "engine";
-    render(<SettingsPanel />);
+    render(<SettingsPanel onClose={() => {}} />);
 
-    expect(tabButton(/^エンジン管理/).getAttribute("aria-current")).toBe("page");
+    expect(tabButton(/^エンジン/).getAttribute("aria-current")).toBe("page");
     expect(tabButton(/^表示/).getAttribute("aria-current")).toBeNull();
-    expect(tabButton(/^エンジン管理/).hasAttribute("data-initial-focus")).toBe(true);
+    expect(tabButton(/^エンジン/).hasAttribute("data-initial-focus")).toBe(true);
     expect(tabButton(/^表示/).hasAttribute("data-initial-focus")).toBe(false);
-    expect(tabButton(/^エンジン管理/).className).toContain("stab--active");
+    expect(tabButton(/^エンジン/).className).toContain("stab--active");
     expect(tabButton(/^表示/).className).not.toContain("stab--active");
   });
 
   test("設定が要るタブにだけ、名前の右に記号を付ける", () => {
     world.needs = new Set(["engine"]);
-    render(<SettingsPanel />);
+    render(<SettingsPanel onClose={() => {}} />);
 
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "ワークスペース",
-      "エンジン管理",
+    const nav = screen.getByRole("navigation", { name: "設定のタブ" });
+    expect([...nav.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "エンジン",
       "表示",
       "キーの割り当て",
+      "ワークスペース",
+      "アプリの更新",
     ]);
     expect(screen.getAllByRole("img", { name: "設定が要ります" })).toHaveLength(1);
-    expect(tabButton(/^エンジン管理/).querySelector('[role="img"]')).not.toBeNull();
+    expect(tabButton(/^エンジン/).querySelector('[role="img"]')).not.toBeNull();
   });
 
   test("要らなければ何も付けない", () => {
-    render(<SettingsPanel />);
+    render(<SettingsPanel onClose={() => {}} />);
 
     expect(screen.queryByRole("img", { name: "設定が要ります" })).toBeNull();
   });
 
   test("いまのタブを、送り方の目印に出す", () => {
     world.tab = "engine";
-    const { container } = render(<SettingsPanel />);
+    const { container } = render(<SettingsPanel onClose={() => {}} />);
 
     expect(container.querySelector<HTMLElement>(".settings__main")?.dataset.tab).toBe("engine");
+  });
+
+  test("「作業画面に戻る」で閉じる", () => {
+    const onClose = vi.fn();
+    render(<SettingsPanel onClose={onClose} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "作業画面に戻る" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("保存していない変更がある間は、確認で選択するまでタブを切り替えない", () => {
+    world.tab = "engine";
+    function Unsaved() {
+      useUnsavedPreset("研究用");
+      return null;
+    }
+    render(
+      <SettingsLeaveProvider>
+        <Unsaved />
+        <SettingsPanel onClose={() => {}} />
+      </SettingsLeaveProvider>,
+    );
+
+    fireEvent.click(tabButton(/^表示/));
+    expect(world.updateParams).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "編集に戻る" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(world.updateParams).not.toHaveBeenCalled();
+
+    fireEvent.click(tabButton(/^表示/));
+    fireEvent.click(screen.getByRole("button", { name: "保存しないで続ける" }));
+    expect(world.updateParams).toHaveBeenCalledWith({ tab: "display" }, { replace: true });
   });
 });

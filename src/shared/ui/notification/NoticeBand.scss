@@ -1,20 +1,51 @@
 @use "@/index.scss" as index;
 
 .notice-band {
-  display: grid;
-  grid-template-columns: auto fit-content(44vw) minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: index.$space-5;
-  min-height: 3.4rem;
-  padding: 0 index.$space-4 0 index.$space-7;
-  border-bottom: 1px solid index.$stroke-weak;
-  background: index.$surface-danger;
+  container-type: inline-size;
+  border-top: 1px solid index.$color-danger;
+  background: index.$surface-raised;
   color: index.$color-text-primary;
   font-size: index.$font-body;
   user-select: text;
 
+  &--info {
+    border-top-color: index.$stroke-strong;
+  }
+
+  &__row {
+    display: grid;
+    grid-template:
+      "icon title text actions close" 4rem / auto fit-content(60%) minmax(0, 1fr)
+      auto auto;
+    align-items: center;
+    column-gap: index.$space-2;
+    padding: 0 index.$space-2 0 index.$space-3;
+
+    @container (max-width: 700px) {
+      grid-template:
+        "icon title close" 3.6rem
+        ". text text" auto
+        ". actions actions" auto / auto minmax(0, 1fr) auto;
+      row-gap: index.$space-1;
+      padding-bottom: index.$space-2;
+    }
+
+    // 通知と更新のバーを同時に表示する間は、ドックの操作を隠さないように、1行にする
+    @container (min-width: 560px) and (max-width: 700px) {
+      [data-bottom-bands="2"] & {
+        grid-template: "icon title actions close" 4rem / auto minmax(0, 1fr) auto auto;
+        padding-bottom: 0;
+      }
+    }
+  }
+
   &__icon {
-    flex: none;
+    grid-area: icon;
+    color: index.$color-danger;
+  }
+
+  &--info &__icon {
+    color: index.$color-text-muted;
   }
 
   &__title,
@@ -26,53 +57,59 @@
   }
 
   &__title {
-    color: index.$color-text-strong;
+    grid-area: title;
     font-weight: index.$weight-strong;
   }
 
   &__text {
+    grid-area: text;
     color: index.$color-text-muted;
-    font-size: index.$font-aux;
+
+    @container (max-width: 700px) {
+      display: -webkit-box;
+      padding-right: index.$space-2;
+      white-space: normal;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+
+      &:empty,
+      [data-bottom-bands="2"] & {
+        display: none;
+      }
+    }
   }
 
   &__actions {
+    grid-area: actions;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__count {
     color: index.$color-text-muted;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-variant-numeric: tabular-nums;
   }
 
   &__action {
     display: inline-flex;
     align-items: center;
-    gap: index.$space-2;
-    height: 2.4rem;
-    padding: 0 index.$space-4;
-    border: 1px solid index.$stroke-strong;
+    gap: index.$space-1;
+    height: 2.8rem;
+    padding: 0 index.$space-2;
+    border: 0;
     border-radius: index.$radius-control;
     background: transparent;
     color: index.$color-text-primary;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     white-space: nowrap;
     cursor: pointer;
 
     &:hover {
-      border-color: index.$color-text-muted;
-    }
-
-    &[aria-busy="true"] {
-      color: index.$color-text-muted;
-      border-color: index.$stroke;
-      cursor: progress;
-    }
-
-    &--first {
-      font-weight: index.$weight-strong;
+      background: index.$surface-hover;
     }
   }
 
@@ -83,6 +120,7 @@
   }
 
   &__close {
+    grid-area: close;
     display: grid;
     place-items: center;
     width: 2.4rem;
@@ -94,20 +132,19 @@
     cursor: pointer;
 
     &:hover {
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
   }
 
   &__failed,
   &__body {
     grid-column: 2 / -1;
-    padding: 0 index.$space-12 index.$space-4 0;
-    font-size: index.$font-aux;
+    padding: 0 index.$space-5 index.$space-2 0;
     overflow-wrap: anywhere;
   }
 
   &__failed {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   &__body {
@@ -115,37 +152,5 @@
     overflow-y: auto;
     white-space: pre-line;
     line-height: 1.5;
-  }
-}
-
-.notice-band--info {
-  background: index.$surface-info;
-
-  .notice-band__icon {
-    color: index.$color-info;
-  }
-}
-
-.notice-band--warning {
-  background: index.$surface-warning;
-
-  .notice-band__icon {
-    color: index.$color-warning;
-  }
-}
-
-.notice-band--danger {
-  background: index.$surface-danger;
-
-  .notice-band__icon {
-    color: index.$color-danger-text;
-  }
-}
-
-.notice-band--fatal {
-  background: index.$surface-fatal;
-
-  .notice-band__icon {
-    color: index.$color-fatal-text;
   }
 }

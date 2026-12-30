@@ -8,30 +8,24 @@
   &__fields {
     flex: 1 1 auto;
     min-height: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
     overflow: hidden auto;
     overscroll-behavior: contain;
 
     display: flex;
     flex-direction: column;
-    gap: index.$space-8;
+    gap: index.$space-4;
   }
 
   &__group {
     display: flex;
     flex-direction: column;
-    gap: index.$space-3;
+    gap: index.$space-2;
 
     &--horizontal {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-      gap: index.$space-7;
-
-      .form__field {
-        flex: 1;
-        display: inline-flex;
-        flex-direction: column;
-      }
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: index.$space-4;
     }
   }
 
@@ -44,7 +38,7 @@
   &__input,
   &__textarea {
     min-height: 3.2rem;
-    padding: index.$space-3 index.$space-5;
+    padding: 0 index.$space-2;
 
     border: 1px solid index.$stroke-strong;
     border-radius: index.$radius-control;
@@ -61,20 +55,40 @@
     }
 
     &::placeholder {
-      color: index.$color-text-faint;
+      color: index.$color-text-muted;
     }
+
+    &:disabled {
+      border-color: index.$stroke-weak;
+      color: index.$color-text-disabled;
+    }
+
+    &[aria-invalid="true"] {
+      border-color: index.$color-danger;
+    }
+  }
+
+  &__problem {
+    margin: index.$space-1 0 0;
+    font-size: index.$font-body;
+    line-height: index.$line-body;
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
   }
 
   &__textarea {
     resize: vertical;
     min-height: 8rem;
+    padding-block: index.$space-2;
   }
 
   &__label {
     display: block;
-    margin: 0 0 index.$space-3;
-    font-size: index.$font-aux;
-    font-weight: index.$weight-medium;
+    margin: 0 0 index.$space-2;
+    font-size: index.$font-body;
+    font-weight: index.$weight-regular;
     color: index.$color-text-muted;
   }
 }

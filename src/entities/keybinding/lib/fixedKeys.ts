@@ -37,7 +37,7 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   { place: "局面検索", action: "開く", keys: ["enter"] },
   {
     place: "課題局面の一覧",
-    action: "検索欄・タグの欄の語を削除する（語が無ければ閉じる）。変換中は受けない",
+    action: "検索欄の語を削除する、編集を取り消す、閉じる（この順に1つ）。変換中は受けない",
     keys: ["escape"],
   },
   {
@@ -96,10 +96,9 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   },
   { place: "棋譜を作成のタブ", action: "タブを移す（端で回る）", keys: ["left", "right"] },
   {
-    place: "課題局面の一覧の状態のタブ",
-    action: "タブを移す（端で回る）",
-    keys: ["left", "right"],
-    informs: { scopes: ["studyPositions"], actions: { left: "タブを移す", right: "タブを移す" } },
+    place: "課題局面の一覧の状態・タグ・並べ替えのメニュー",
+    action: "項目を移る（端で回る）、選ぶ、閉じる",
+    keys: ["up", "down", "left", "right", "enter", "space", "escape"],
   },
   {
     place: "対局を始めるの開始局面",
@@ -107,7 +106,7 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
     keys: ["left", "right", "up", "down"],
   },
   {
-    place: "局面の保存の研究状態",
+    place: "課題局面の状態の欄",
     action: "隣を選ぶ（端で回る）",
     keys: ["left", "right", "up", "down"],
     informs: {

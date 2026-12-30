@@ -1,103 +1,82 @@
-import { useState } from "react";
 import { Plus, RefreshCcw } from "lucide-react";
 
-import { MULTIPV_OPTION, type PresetId, useEnginePresets } from "@/entities/engine-presets";
-import { savedInt } from "@/features/settings/lib/presetOptionValues";
-import { usePresetDeletion } from "@/features/settings/model/usePresetDeletion";
-import EnginePresetEditDialogPanel from "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel";
+import { type PresetId, useEnginePresets } from "@/entities/engine-presets";
+import { cx } from "@/features/settings/lib/cx";
+import { useSettingsLeave } from "@/features/settings/model/settingsLeave";
 import { PresetTable } from "@/features/settings/ui/engine-tab/PresetTable";
 import SSection from "@/features/settings/ui/kit/SSection";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 import Button from "@/shared/ui/Button/Button";
-import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Spinner from "@/shared/ui/Spinner";
 
-function deleteTitle(label: string): string {
-  const name = label.trim();
-  return name ? `「${name}」を削除しますか？` : "このプリセットを削除しますか？";
-}
+type Props = {
+  /** 編集しているプリセット。編集していない場合は `null` */
+  editingId: PresetId | null;
+  onEdit: (id: PresetId) => void;
+};
 
-export function PresetSection() {
+export function PresetSection({ editingId, onEdit }: Props) {
   const { state, reload, createPreset } = useEnginePresets();
   const { presets, writable } = state;
   const isLoading = state.status === "loading";
-  const canDelete = writable && presets.length > 1;
-
-  const [editingId, setEditingId] = useState<PresetId | null>(null);
-  const deletion = usePresetDeletion(canDelete);
+  const isEditing = editingId !== null;
   const listRef = useScrollMore<HTMLDivElement>();
+  const leave = useSettingsLeave();
 
-  const hasMany = presets.some((p) => (savedInt(p.options, MULTIPV_OPTION) ?? 1) >= 2);
+  const add = async () => {
+    const created = await createPreset({ label: "新規プリセット" });
+    if (created) onEdit(created.id);
+  };
 
   return (
-    <>
-      <SSection
-        title="検討プリセット"
-        count={presets.length}
-        description="エンジンの起動設定・検討の基本設定をプリセットとして管理します。保存時に必要なら自動でエンジンが再起動されます。"
-        actions={
-          <>
+    <SSection
+      title="検討プリセット"
+      count={`${presets.length}件`}
+      actions={
+        <>
+          {!isEditing && (
             <Button
               size="sm"
+              className="presetList__reload"
               onClick={() => reload()}
               isLoading={isLoading && presets.length > 0}
               disabled={isLoading}
             >
-              <RefreshCcw size={13} aria-hidden="true" />
+              <RefreshCcw size={14} aria-hidden="true" />
               もう一度読み込む
             </Button>
-            <Button
-              tone="accent"
-              size="sm"
-              onClick={() => createPreset({ label: "新規プリセット" })}
-              disabled={isLoading || !writable}
-            >
-              <Plus size={13} aria-hidden="true" />
-              追加
-            </Button>
-          </>
-        }
-      >
-        {state.status === "error" && (
-          <p className="engineTab__error" role="alert">
-            {state.error}
-          </p>
-        )}
-
-        {isLoading && presets.length === 0 ? (
-          <div className="engineTab__loading">
-            <Spinner label="プリセットを読み込み中…" />
-          </div>
-        ) : (
-          <div className="presetList" ref={listRef}>
-            <PresetTable
-              canChange={writable}
-              canDelete={canDelete}
-              onEdit={setEditingId}
-              onDelete={deletion.ask}
-            />
-            {hasMany && (
-              <p className="engineTab__note">
-                候補手の数を増やすと 1手あたりの読みが浅くなります（研究向けの “幅 vs 深さ”
-                トレードオフ）。
-              </p>
-            )}
-          </div>
-        )}
-      </SSection>
-
-      {deletion.pending && (
-        <ConfirmDialog
-          title={deleteTitle(deletion.pending.label)}
-          subtitle="この操作は取り消せません。"
-          isLoading={deletion.isDeleting}
-          onConfirm={() => void deletion.confirm()}
-          onCancel={deletion.cancel}
-        />
+          )}
+          <Button
+            size="sm"
+            onClick={() => leave(() => void add())}
+            disabled={isLoading || !writable}
+          >
+            <Plus size={14} aria-hidden="true" />
+            追加
+          </Button>
+        </>
+      }
+    >
+      {state.status === "error" && (
+        <p className="engineTab__error" role="alert">
+          {state.error}
+        </p>
       )}
-      {editingId && (
-        <EnginePresetEditDialogPanel presetId={editingId} onClose={() => setEditingId(null)} />
+
+      {isLoading && presets.length === 0 ? (
+        <div className="engineTab__loading">
+          <Spinner label="プリセットを読み込み中…" />
+        </div>
+      ) : (
+        <div className={cx("presetList", isEditing && "presetList--compact")} ref={listRef}>
+          <PresetTable canChange={writable} editingId={editingId} onEdit={onEdit} />
+          {presets.length === 1 && !isEditing && (
+            <p className="engineTab__note">
+              別の評価関数や、候補手の数を試す場合は、プリセットを追加します。
+            </p>
+          )}
+        </div>
       )}
-    </>
+    </SSection>
   );
 }

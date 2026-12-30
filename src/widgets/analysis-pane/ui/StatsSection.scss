@@ -1,51 +1,28 @@
 @use "@/index.scss" as index;
 
 .stats-section {
+  flex: none;
   display: flex;
-  gap: index.$space-9;
-
-  line-height: index.$dock-button-height-low;
-  padding: 0 var(--pane-px, #{index.$space-7});
-
-  background: index.$surface-dock;
-  color: index.$color-text-primary;
+  gap: index.$space-4;
+  color: index.$color-text-muted;
+  font-size: index.$font-body;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow-x: auto;
-
-  @media (max-height: 800px) {
-    gap: index.$space-7;
-    padding: 0 0 0 index.$space-11;
-    background: index.$surface-dock-strip;
-
-    @media (max-width: 1150px) {
-      gap: index.$space-5;
-      padding-left: index.$space-9;
-    }
-  }
 
   &__item {
     display: flex;
-    align-items: baseline;
-    gap: index.$space-2;
+    gap: index.$space-1;
   }
 
-  @container dock-meta (max-width: 29rem) {
-    &__item--detail {
+  @container analysis-pane (max-width: 90rem) {
+    .analysis-pane:not(.analysis-pane--wide-board) &__item--detail {
       display: none;
     }
   }
 
-  &__label {
-    font-family: index.$font-mono;
-    font-size: index.$font-hint;
-    letter-spacing: 0.06em;
-    color: index.$color-text-label;
-  }
-
-  &__value {
-    font-family: index.$font-mono;
-    font-size: index.$font-aux;
-    font-variant-numeric: tabular-nums;
-    font-weight: index.$weight-strong;
+  @container analysis-pane (max-width: 48rem) {
+    &__item--detail {
+      display: none;
+    }
   }
 }

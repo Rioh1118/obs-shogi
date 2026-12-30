@@ -33,7 +33,12 @@ const CASES = {
   },
   overlap: {
     bad: box('white-space:nowrap', '角換わりの研究') + box('left:80px;white-space:nowrap', '矢倉の研究'),
-    good: box('white-space:nowrap', '角換わりの研究') + box('left:80px;background:#171e20;white-space:nowrap', '矢倉の研究').replace('<div', '<div role="menu"'),
+    good: box('white-space:nowrap', '角換わりの研究') + box('left:80px;background:#151819;white-space:nowrap', '矢倉の研究').replace('<div', '<div role="menu"'),
+  },
+  'overlap（折り返した文）': {
+    kind: 'overlap',
+    bad: box('width:120px', '<span>角換わり腰掛け銀同型の研究</span>') + box('top:58px;white-space:nowrap', '<span>矢倉の研究</span>'),
+    good: box('width:120px', '<b>角換わり</b><span>腰掛け銀同型の研究を、最初から並べる</span>'),
   },
   'overlap（塗った箱）': {
     kind: 'overlap',
@@ -75,6 +80,11 @@ const CASES = {
     bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',
     good: box('', '<button>検討を開始</button>') + '<div role="menu" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">メニュー</div>',
   },
+  'covered（透明な要素）': {
+    kind: 'covered',
+    bad: '<div style="display:grid;width:300px"><button style="grid-area:1/1;align-self:start">定跡を開く</button><div style="grid-area:1/1;position:relative;padding-top:60px">候補手</div></div>',
+    good: '<div style="display:grid;width:300px"><button style="grid-area:1/1">定跡を開く</button><div style="grid-area:2/1;position:relative;padding-top:60px">候補手</div></div>',
+  },
   'covered（開いた一覧）': {
     kind: 'covered',
     bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',
@@ -108,8 +118,8 @@ const CASES = {
     good: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px"><div style="padding:12px;width:120px;height:60px">値</div></div>'),
   },
   gradient: {
-    bad: box('width:200px;height:80px;background:linear-gradient(#171e20,#2c3639)', ''),
-    good: box('width:200px;height:80px;background:#171e20', ''),
+    bad: box('width:200px;height:80px;background:linear-gradient(#151819,#2c3639)', ''),
+    good: box('width:200px;height:80px;background:#151819', ''),
   },
   sideBar: {
     bad: box('width:200px;height:40px;background:#273033;border-radius:8px;border-left:3px solid #b07c55', '選択中'),
@@ -140,7 +150,7 @@ if (missing.length > 0) {
 }
 
 const page = (inner) =>
-  `<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0}html{background:#171e20}body{width:1000px;height:600px;overflow:hidden;color:#d8dbd3;font:13px/1.4 system-ui,sans-serif}button{font:inherit;color:inherit;background:none;border:1px solid #888}</style><body>${inner}`;
+  `<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0}html{background:#151819}body{width:1000px;height:600px;overflow:hidden;color:#d8dbd3;font:13px/1.4 system-ui,sans-serif}button{font:inherit;color:inherit;background:none;border:1px solid #888}</style><body>${inner}`;
 
 const browser = await chromium.launch();
 const tab = await browser.newPage({ viewport: { width: 1000, height: 600 } });

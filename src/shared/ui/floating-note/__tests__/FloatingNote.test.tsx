@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useRef } from "react";
 import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
+import { usePublishedHeight } from "@/shared/ui/notification/usePublishedHeight";
 
 const PANEL = { top: 100, left: 200, width: 400, height: 300 };
 
@@ -261,5 +263,63 @@ describe("FloatingNote の区画", () => {
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("FloatingNote と通知のバー", () => {
+  const BAND_HEIGHT = 200;
+
+  function Band({ isShown }: { isShown: boolean }) {
+    const ref = useRef<HTMLDivElement>(null);
+    usePublishedHeight(ref, "--notice-bands-h", isShown);
+    return <div ref={ref} data-testid="band" />;
+  }
+
+  function showBandAfter(prepare: (panel: HTMLElement) => void) {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(BAND_HEIGHT);
+    const anchor = document.createElement("button");
+    document.body.appendChild(anchor);
+    const bottom = window.innerHeight - 40;
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue({
+      ...panelRect(),
+      top: bottom - 30,
+      bottom,
+    });
+    const view = (isShown: boolean) => (
+      <>
+        <Band isShown={isShown} />
+        <FloatingNote anchorEl={anchor} onClose={vi.fn()} title="題">
+          本文
+        </FloatingNote>
+      </>
+    );
+    const { rerender } = render(view(false));
+    const panel = screen.getByRole("dialog");
+    prepare(panel);
+    const before = panel.getAttribute("style");
+    rerender(view(true));
+    return { panel, before };
+  }
+
+  it("開いた後にバーが現れたら、位置を計算し直す", () => {
+    const { panel, before } = showBandAfter(() => {});
+
+    expect(panel.getAttribute("style")).not.toBe(before);
+  });
+
+  it("移動した付箋も、バーの上に収める", () => {
+    const { panel } = showBandAfter((note) => {
+      vi.spyOn(note, "getBoundingClientRect").mockReturnValue(panelRect());
+      fireEvent.pointerDown(screen.getByLabelText("ドラッグして移動"), {
+        button: 0,
+        clientX: 300,
+        clientY: 150,
+      });
+      fireEvent.pointerMove(window, { clientX: 300, clientY: 5000 });
+      fireEvent.pointerUp(window);
+    });
+
+    const top = Number.parseFloat(panel.style.top);
+    expect(top + PANEL.height).toBeLessThanOrEqual(window.innerHeight - BAND_HEIGHT);
   });
 });

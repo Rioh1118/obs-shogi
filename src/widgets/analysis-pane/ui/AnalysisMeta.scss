@@ -1,0 +1,36 @@
+@use "@/index.scss" as index;
+
+.analysis-meta {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: index.$space-4;
+  font-weight: index.$weight-regular;
+  white-space: nowrap;
+
+  &__engine {
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 2.4rem;
+    padding: 0 index.$space-2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 0;
+    border-radius: index.$radius-control;
+    background: transparent;
+    color: index.$color-text-primary;
+    font-size: index.$font-body;
+    cursor: pointer;
+
+    &:hover {
+      background: index.$surface-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+}

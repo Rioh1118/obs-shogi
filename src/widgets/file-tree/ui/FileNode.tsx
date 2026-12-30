@@ -2,7 +2,6 @@ import { memo } from "react";
 import { useFileTreeActions, type FileTreeNode } from "@/entities/file-tree";
 import { useRowDrag } from "@/widgets/file-tree/model/useRowDrag";
 import DirectoryToggleIcon from "@/widgets/file-tree/ui/DirectoryToggleIcon";
-import FileIcon from "@/widgets/file-tree/ui/FileIcon";
 import NodeBox from "@/widgets/file-tree/ui/NodeBox";
 import RowName from "@/widgets/file-tree/ui/RowName";
 import { useRowMenuHandlers } from "@/widgets/file-tree/ui/useRowMenuHandlers";
@@ -46,7 +45,6 @@ const FileNode = memo(function FileNode({
       onClick={handleClick}
     >
       <DirectoryToggleIcon />
-      <FileIcon type="kif-file" />
       <RowName node={node} isRenaming={isRenaming} isDragging={isDragging} />
     </NodeBox>
   );

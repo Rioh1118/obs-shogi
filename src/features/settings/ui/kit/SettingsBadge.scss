@@ -3,19 +3,19 @@
 .sbadge {
   display: inline-flex;
   align-items: center;
-  gap: index.$space-2;
+  gap: index.$space-1;
 
   background: index.$color-primary-dark;
   color: index.$color-text-muted;
-  font-size: index.$font-hint;
+  font-size: index.$font-body;
   white-space: nowrap;
 
   &--warn {
-    color: index.$color-warning;
+    color: index.$color-danger;
   }
 
   &--danger {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   &--accent {

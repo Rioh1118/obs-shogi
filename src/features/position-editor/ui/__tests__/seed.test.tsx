@@ -61,23 +61,23 @@ describe("手合割から", () => {
   test("手番も種のものになる", () => {
     render(<EditorInModal />);
     pickHandicap("二枚落ち");
-    expect(document.querySelector(".pos-editor__turn-value")!.textContent).toBe("☖後手");
+    expect(screen.getByRole("radio", { name: "後手番" }).getAttribute("aria-checked")).toBe("true");
   });
 
-  test("盤を触っても名前は消えない", () => {
+  test("盤を編集すると「編集した局面」と表示する", () => {
     render(<EditorInModal />);
     expect(handicapButton().textContent).toBe("平手");
 
     fireEvent.click(square(7, 7));
     fireEvent.click(square(7, 6));
 
-    expect(handicapButton().textContent).toBe("平手");
+    expect(handicapButton().textContent).toBe("編集した局面");
   });
 
-  test("手番を変えても名前は消えない", () => {
+  test("手番を変更すると「編集した局面」と表示する", () => {
     render(<EditorInModal />);
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
-    expect(handicapButton().textContent).toBe("平手");
+    fireEvent.click(screen.getByRole("radio", { name: "後手番" }));
+    expect(handicapButton().textContent).toBe("編集した局面");
   });
 
   test("同じ手合割を選び直すと、確認を通ってから載せ直される", () => {
@@ -89,15 +89,15 @@ describe("手合割から", () => {
     pickHandicap("平手");
     expect(square(7, 7).querySelector(".piece")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "捨てる" }));
+    fireEvent.click(screen.getByRole("button", { name: "置き換える" }));
     expect(square(7, 7).querySelector(".piece")).not.toBeNull();
     expect(handicapButton().textContent).toBe("平手");
   });
 });
 
 describe("課題局面から", () => {
-  test("載せると手合割の欄はプレースホルダに戻る", () => {
+  test("配置すると、課題局面の名前を表示する", () => {
     renderSeeded(stateFromPreset("HIRATE"));
-    expect(handicapButton().textContent).toBe("手合割から…");
+    expect(handicapButton().textContent).toBe("課題局面: 題材");
   });
 });

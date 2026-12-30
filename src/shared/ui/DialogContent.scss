@@ -1,0 +1,39 @@
+@use "@/index.scss" as index;
+
+.dialog-content {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: index.$space-3;
+  padding: index.$space-5;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+
+  &__title {
+    margin: 0;
+    font-family: index.$font-heading;
+    font-size: index.$font-title;
+    line-height: index.$line-title;
+    font-weight: index.$weight-strong;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+  }
+
+  &__text {
+    margin: 0;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: index.$space-2;
+    margin-top: index.$space-3;
+  }
+}

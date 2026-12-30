@@ -5,13 +5,27 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 
 const game = { hasKifu: true };
+const config = { current: null as Record<string, unknown> | null };
 const commands = vi.hoisted(() => ({ analysis: vi.fn(), trial: vi.fn(), endTrial: vi.fn() }));
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
+  const mocked = {
+    useAppConfig: (() => ({
+      config: config.current,
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
+});
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const view = () => ({ hasKifu: game.hasKifu, currentSfen: "sfen", trial: null });
   const mocked = {
     ...actual,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => <>{children}</>,
     useGame: (() => ({
       view: view(),
       state: { selectedPosition: null },
@@ -36,6 +50,10 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
 });
 
 vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
+);
+vi.mock(
   "@/pages/AppModalLayer",
   () => ({ default: () => <></> }) satisfies typeof import("@/pages/AppModalLayer"),
 );
@@ -56,11 +74,21 @@ vi.mock(
 );
 vi.mock(
   "@/widgets/game-board/ui/GameControls",
-  () => ({ default: () => <></> }) satisfies typeof import("@/widgets/game-board/ui/GameControls"),
+  () =>
+    ({
+      default: ({ tools }: { tools?: ReactNode }) => <div data-testid="controls">{tools}</div>,
+    }) satisfies typeof import("@/widgets/game-board/ui/GameControls"),
 );
 vi.mock(
   "@/widgets/play-view/ui/PlayNotice",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
+);
+vi.mock(
+  "@/widgets/analysis-pane/ui/BoardTools",
+  () =>
+    ({
+      BoardTools: () => <span>局面の操作</span>,
+    }) satisfies typeof import("@/widgets/analysis-pane/ui/BoardTools"),
 );
 vi.mock(
   "@/pages/DockActions",
@@ -93,8 +121,8 @@ vi.mock(
   "@/widgets/game-board/ui/Hand",
   () =>
     ({
-      default: ({ isSente }: { isSente: boolean }) => (
-        <div>{isSente ? "先手の駒台" : "後手の駒台"}</div>
+      default: ({ isSente, form }: { isSente: boolean; form?: "stand" | "strip" }) => (
+        <div data-form={form}>{isSente ? "先手の駒台" : "後手の駒台"}</div>
       ),
     }) satisfies typeof import("@/widgets/game-board/ui/Hand"),
 );
@@ -136,6 +164,7 @@ function mount() {
 
 beforeEach(() => {
   game.hasKifu = true;
+  config.current = null;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -185,4 +214,23 @@ test("ドックの高さは、境界のダブルクリックで元に戻る", ()
 
   fireEvent.doubleClick(edge);
   expect(root.style.getPropertyValue("--dock-h-set")).toBe("");
+});
+
+test("標準の配置では、手の移動の操作を棋譜の列に配置する", () => {
+  const root = mount();
+
+  const kifuPane = root.querySelector<HTMLElement>(".workspace__kifuPane")!;
+  expect(within(kifuPane).getByTestId("controls").textContent).toBe("");
+  expect(screen.getByText("先手の駒台").dataset.form).toBe("stand");
+});
+
+test("盤を広くする配置では、駒台を1列にして、手の移動と局面の操作を盤の下に配置する", () => {
+  config.current = { workspace_layout: "wide-board" };
+  const root = mount();
+
+  const boardPane = root.querySelector<HTMLElement>(".workspace__boardPane")!;
+  expect(within(boardPane).getByTestId("controls").textContent).toBe("局面の操作");
+  expect(screen.getAllByTestId("controls")).toHaveLength(1);
+  expect(screen.getByText("先手の駒台").dataset.form).toBe("strip");
+  expect(screen.queryByRole("separator", { name: "ドックの高さ" })).toBeNull();
 });

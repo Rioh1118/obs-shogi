@@ -1,43 +1,36 @@
-import { Color } from "@/shared/lib/shogi/values";
+import { SENTE_GLYPH, GOTE_GLYPH } from "@/shared/lib/turn";
 import "@/widgets/game-board/ui/HandHeader.scss";
-import { GOTE_GLYPH, SENTE_GLYPH, turnText } from "@/shared/lib/turn";
 
 type HandSide = "sente" | "gote";
-type HandPlacement = "top" | "bottom";
 
 type Props = {
   side: HandSide;
   name?: string | null;
   boardRotated?: boolean;
-  placement: HandPlacement;
   isTurn: boolean;
 };
-const SIDE_UI: Record<
-  HandSide,
-  { label: string; turn: string; symbol: { top: string; bottom: string } }
-> = {
-  sente: { label: "先手", turn: turnText(Color.Black), symbol: { bottom: SENTE_GLYPH, top: "⛊" } },
-  gote: { label: "後手", turn: turnText(Color.White), symbol: { bottom: GOTE_GLYPH, top: "⛉" } },
+
+const SIDE_UI: Record<HandSide, { label: string; symbol: string }> = {
+  sente: { label: "先手", symbol: SENTE_GLYPH },
+  gote: { label: "後手", symbol: GOTE_GLYPH },
 };
 
-export default function HandHeader({ side, name, boardRotated = false, placement, isTurn }: Props) {
-  const ui = SIDE_UI[side];
+export default function HandHeader({ side, name, boardRotated = false, isTurn }: Props) {
+  const { label, symbol } = SIDE_UI[side];
   const raw = name ?? "";
-  const symbol = ui.symbol[placement];
 
   return (
     <div
       className={[
         "hand-header",
-        `hand-header--${side}`,
-        boardRotated ? "hand-header--counterRotate" : "",
-        isTurn ? "hand-header--turn" : "",
+        boardRotated && "hand-header--counterRotate",
+        isTurn && "hand-header--turn",
       ]
         .filter(Boolean)
         .join(" ")}
     >
       <div className="hand-header__who">
-        <span className="hand-header__symbol" aria-label={ui.label}>
+        <span className="hand-header__symbol" aria-label={label}>
           {symbol}
         </span>
         <span className={`hand-header__name ${raw ? "" : "hand-header__name--empty"}`} title={raw}>
@@ -45,7 +38,7 @@ export default function HandHeader({ side, name, boardRotated = false, placement
         </span>
       </div>
 
-      {isTurn && <span className="hand-header__turn">{ui.turn}</span>}
+      {isTurn && <span className="hand-header__turn">手番</span>}
     </div>
   );
 }

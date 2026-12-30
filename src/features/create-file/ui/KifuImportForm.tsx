@@ -1,20 +1,11 @@
 import { useEffect, useRef } from "react";
-import {
-  KifuNameFields,
-  NewKifuForm,
-  SaveDirField,
-  useFileTree,
-  useNewKifuFile,
-} from "@/entities/file-tree";
-import FormField from "@/shared/ui/Form/FormField";
-import Textarea from "@/shared/ui/Form/Textarea";
-import InlineNotice from "@/shared/ui/notification/InlineNotice";
+import { KifuFileFields, NewKifuForm, useFileTree, useNewKifuFile } from "@/entities/file-tree";
 import { useKifuText } from "@/features/create-file/model/useKifuText";
 import ImportedKifuSummary from "@/features/create-file/ui/ImportedKifuSummary";
 import "@/features/create-file/ui/KifuImportForm.scss";
 
-const HOW_TO_FIX = "KIF / KI2 / CSA / JKF のいずれかを、先頭から末尾まで貼り付けてください。";
 const ID_PREFIX = "kifu-import";
+const TEXT_ID = `${ID_PREFIX}-raw`;
 
 type Props = {
   onCreated: (absPath: string) => void;
@@ -65,38 +56,53 @@ function KifuImportForm({
 
   return (
     <div className="kifu-import" hidden={hidden}>
+      <div className="kifu-import__source">
+        <div className="kifu-import__source-head">
+          <label htmlFor={TEXT_ID}>棋譜のテキスト</label>
+          <span id={`${TEXT_ID}-formats`} className="kifu-import__formats">
+            KIF、KI2、CSA、JKF
+          </span>
+        </div>
+        <textarea
+          className="form__textarea kifu-import__text"
+          id={TEXT_ID}
+          ref={textRef}
+          aria-describedby={`${TEXT_ID}-formats`}
+          placeholder="棋譜のテキストを貼り付けてください"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+
       <NewKifuForm
         file={file}
         hasContent={read?.readable === true}
         onSubmit={submit}
         onCancel={onCancel}
       >
-        <FormField>
-          <Textarea
-            label="棋譜テキスト"
-            id={`${ID_PREFIX}-raw`}
-            ref={textRef}
-            placeholder=".kif / .ki2 / .csa / .jkf を貼り付け"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </FormField>
+        <section>
+          <h3 className="kifu-import__result-title">読み取った内容</h3>
+          <div role="status">
+            {read === null && (
+              <p className="kifu-import__empty">貼り付けると、対局者と手数を表示します。</p>
+            )}
+            {read?.readable && (
+              <ImportedKifuSummary format={read.format} moves={read.moves} jkf={read.jkf} />
+            )}
+            {read && !read.readable && (
+              <>
+                <p className="kifu-import__unreadable">棋譜として読み取れませんでした</p>
+                <p className="kifu-import__cause">
+                  {read.message}
+                  棋譜の全体を貼り付けてください。
+                </p>
+              </>
+            )}
+          </div>
+        </section>
 
-        {read?.readable && (
-          <ImportedKifuSummary format={read.format} moves={read.moves} jkf={read.jkf} />
-        )}
-        {read && !read.readable && (
-          <InlineNotice
-            tier="danger"
-            title="棋譜として読めませんでした"
-            body={`${read.message}${HOW_TO_FIX}`}
-          />
-        )}
-
-        <FormField horizontal>
-          <KifuNameFields file={file} idPrefix={ID_PREFIX} />
-          <SaveDirField file={file} idPrefix={ID_PREFIX} />
-        </FormField>
+        <KifuFileFields file={file} idPrefix={ID_PREFIX} />
       </NewKifuForm>
     </div>
   );

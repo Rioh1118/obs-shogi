@@ -41,6 +41,13 @@ export function installTauriMock(fx) {
 
     get_file_tree: () => fx.tree,
     workspace_watch_status: () => fx.watchStatus,
+    read_kifu_headers: ({ requests }) =>
+      requests.map(({ path }) => {
+        const fields = fx.headers[path];
+        return fields === null
+          ? { status: 'failed', path, error: { code: 'kifu_parse_failed', message: 'x' } }
+          : { status: 'read', path, stamp: null, fields: fields ?? [] };
+      }),
     read_file: ({ filePath }) => fx.kifu[filePath] ?? fx.kifuDefault,
     write_kifu_to_file: ({ request }) => ({ success: true, file_path: request.file_path }),
 
@@ -100,15 +107,15 @@ export function installTauriMock(fx) {
       const requestId = searchId;
       later(30, () => emit('position-search-begin', { requestId, stale: false }));
       later(60, () => {
-        if (fx.search.error) {
-          emit('position-search-error', { requestId, message: fx.search.error });
-          return;
-        }
         emit('position-search-chunk', {
           requestId,
           chunk: fx.search.hits,
           files: fx.search.files,
         });
+        if (fx.search.error) {
+          emit('position-search-error', { requestId, message: fx.search.error });
+          return;
+        }
         emit('position-search-end', { requestId });
       });
       return { requestId };

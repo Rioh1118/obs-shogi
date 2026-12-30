@@ -1,27 +1,32 @@
-import { useMemo, type ComponentType } from "react";
+import { useMemo, type ComponentType, type ReactNode } from "react";
 import { resolveAnalysisDisplayMode, type AnalysisDisplayMode } from "@/entities/analysis";
-import { useAppConfig } from "@/entities/app-config";
+import { useAppConfig, useWorkspaceLayout } from "@/entities/app-config";
 import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
+import { useEngineSfen } from "@/features/trial-board";
 import { Color } from "@/shared/lib/shogi/values";
 import { candidateRowsOf, type CandidateRow } from "@/widgets/analysis-pane/lib/candidateRows";
 import { evaluationToPercentage } from "@/widgets/analysis-pane/lib/evaluation";
 import { mateOutcomeText } from "@/widgets/analysis-pane/lib/mateOutcome";
 import { candidatesAreStale } from "@/widgets/analysis-pane/lib/visibleCandidates";
 import { useVisibleCandidates } from "@/widgets/analysis-pane/model/useVisibleCandidates";
+import { AnalysisMeta } from "@/widgets/analysis-pane/ui/AnalysisMeta";
 import CandidatesSection from "@/widgets/analysis-pane/ui/CandidatesSection";
 import CandidateTable from "@/widgets/analysis-pane/ui/CandidateTable";
 import EvaluationBar from "@/widgets/analysis-pane/ui/EvaluationBar";
+import { MateSearchButton } from "@/widgets/analysis-pane/ui/MateSearchButton";
 import "@/widgets/analysis-pane/ui/AnalysisPane.scss";
 
 const CANDIDATES_VIEW: Record<
   AnalysisDisplayMode,
-  ComponentType<{ rows: readonly CandidateRow[] }>
+  ComponentType<{ rows: readonly CandidateRow[]; meta?: ReactNode }>
 > = { table: CandidateTable, rows: CandidatesSection };
 
 function AnalysisPane() {
   const { config } = useAppConfig();
   const { currentSfen, currentTurn } = useGamePosition();
+  const { sfen: engineSfen } = useEngineSfen();
+  const isWideBoard = useWorkspaceLayout() === "wide-board";
   const mate = useMateSearch();
   const { candidates, status } = useVisibleCandidates();
 
@@ -32,10 +37,11 @@ function AnalysisPane() {
   );
 
   const Candidates = CANDIDATES_VIEW[resolveAnalysisDisplayMode(config?.analysis_display_mode)];
+  const meta = <AnalysisMeta candidates={candidates} />;
   const staleClass = !mate.ownsTable && candidatesAreStale(status) ? " analysis-pane--stale" : "";
 
   return (
-    <section className="analysis-pane">
+    <section className={`analysis-pane${isWideBoard ? " analysis-pane--wide-board" : ""}`}>
       {config?.show_evaluation_bar === true && (
         <div className={`analysis-pane__gauge${staleClass}`}>
           <EvaluationBar
@@ -51,8 +57,15 @@ function AnalysisPane() {
       )}
 
       <main className={`analysis-pane__body${staleClass}`}>
-        <Candidates rows={rows} />
+        <Candidates rows={rows} meta={isWideBoard ? undefined : meta} />
       </main>
+
+      {isWideBoard && (
+        <div className="analysis-pane__foot">
+          {meta}
+          <MateSearchButton currentSfen={engineSfen} />
+        </div>
+      )}
     </section>
   );
 }

@@ -20,20 +20,20 @@
 
 - 次に減る数字を1つだけ、`font.size.display` で表示する。使い切った持ち時間の `0:00` は表示しない。減っている数字が分かりにくくなり、読む位置が横に移動するためである
 - 時間は `M:SS` の形式で表示する。1時間以上の場合は `H:MM:SS` の形式にする
-- 秒読みは、持ち時間が残っている間は、大きい数字の下に `font.size.aux` と `color.text.subtle` で表示する。大きい数字が秒読みの場合は、数字の上に「秒読み」を `font.size.hint` で表示する
+- 秒読みは、持ち時間が残っている間は、大きい数字の下に `font.size.body` と `color.text.subtle` で表示する。大きい数字が秒読みの場合は、数字の上に「秒読み」を `font.size.body` で表示する
 - 数字は、本文の書体で表示して、数字の幅だけをそろえる。等幅の書体は使用しない。棋譜の消費時間などの、小さい表示には使用する
 - 領域の幅が不足する場合は、1時間以上の数字だけを `font.size.title` にする
 - 値を受信していない間は「—」を表示する。0を表示すると、時間切れの直前と区別できないためである
 
 ## 状態
 
-- 動作している時計: 数字は `color.text.strong` と `font.weight.strong`
+- 動作している時計: 数字は `color.text.default` と `font.weight.strong`
 - 停止している時計: 数字は `color.text.subtle`。動作している時計と同じ外観にすると、停止した秒読みを、現在の残り時間と誤解するためである
-- 動作していて、残りが10秒以下の時計: 数字は `color.feedback.danger.text` と `font.weight.strong`
-- 手番の側: 背景は `color.background.now`、盤に近い側の辺に `color.accent.default` の線。時計が動作しているかどうかではなく、手番で決定する。審判の判定を待つ間は、手番の側の時計も停止するためである
-- 盤が別の棋譜を表示している間: 数字の上に、「対局の時計」（`font.size.aux`、`color.text.subtle`）と、先手または後手の記号を付けた対局者名（`font.size.body`、`font.weight.strong`）を表示する。名前は1行で表示して、末尾を省略する
+- 動作していて、残りが10秒以下の時計: 数字は `color.feedback.danger.default` と `font.weight.strong`
+- 手番の側: 背景は `color.background.selected`、盤に近い側の辺に `color.accent.default` の線。時計が動作しているかどうかではなく、手番で決定する。審判の判定を待つ間は、手番の側の時計も停止するためである
+- 盤が別の棋譜を表示している間: 数字の上に、「対局の時計」（`font.size.body`、`color.text.subtle`）と、先手または後手の記号を付けた対局者名（`font.size.body`、`font.weight.strong`）を表示する。名前は1行で表示して、末尾を省略する
 
-残りが10秒以下の数字は、小さくしない。`color.feedback.danger.text` と手番の側の背景のコントラスト比は約3.9:1で、4.5:1より小さい。`font.size.display` の太字は、WCAG の大きな文字に該当するので、基準は3:1である。この組み合わせは `contrast-pairs.json` に記載しない。`ds:check` は、全部の文字を4.5:1で判定するためである。画面の撮影の検査（`screens/measure.mjs`）が、文字の大きさに対応する基準で判定する。
+残りが10秒以下の数字は、小さくしない。
 
 ## アクセシビリティ
 

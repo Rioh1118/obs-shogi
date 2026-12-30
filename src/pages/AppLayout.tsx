@@ -4,10 +4,13 @@ import "@/pages/AppLayout.scss";
 import { useGamePosition } from "@/entities/game";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import AppModalLayer from "@/pages/AppModalLayer";
+import { HoldableRegion } from "@/pages/HoldableRegion";
 import { paneLengthIn } from "@/pages/paneLength";
 import WelcomeScreen from "@/pages/WelcomeScreen";
 import { Workspace } from "@/pages/Workspace";
 import { WorkspaceCommands } from "@/pages/WorkspaceCommands";
+import { WorkspacePanels } from "@/pages/WorkspacePanels";
+import { useNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
@@ -35,6 +38,17 @@ function BoardSelectionClearer({
   );
 }
 
+function EmptyWorkspace() {
+  const ref = useRef<HTMLElement>(null);
+  useNoticeAnchor(ref, { kind: "workspace" });
+  return (
+    <HoldableRegion className="app-layout__empty" ref={ref}>
+      <PlayNotice />
+      <WelcomeScreen />
+    </HoldableRegion>
+  );
+}
+
 function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -57,11 +71,11 @@ function AppLayout() {
       <AppLayoutHeader toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
 
       <div className="app-layout__body">
-        <aside className="app-layout__sidebar-slot" ref={sidebarSlotRef}>
+        <HoldableRegion as="aside" className="app-layout__sidebar-slot" ref={sidebarSlotRef}>
           <Sidebar isOpen={isSidebarOpen}>
             <Outlet />
           </Sidebar>
-        </aside>
+        </HoldableRegion>
         {isSidebarOpen && (
           <PaneSplitter
             edge="right"
@@ -74,14 +88,10 @@ function AppLayout() {
         )}
         <main className="app-layout__main">
           <KifuSwitch
-            empty={
-              <div className="app-layout__empty">
-                <PlayNotice />
-                <WelcomeScreen />
-              </div>
-            }
+            empty={<EmptyWorkspace />}
             workspace={<Workspace dockHeight={dockHeight} />}
           />
+          <WorkspacePanels />
         </main>
       </div>
     </BoardSelectionClearer>

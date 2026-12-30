@@ -66,8 +66,11 @@ type Pending = {
 
 const probes: Pending[] = [];
 const presets = { current: [PRESET] };
+const writable = { current: true };
 const engineRoot = { current: ENGINE_ROOT as string | null };
 const updatePreset = vi.fn<(id: PresetId, patch: Partial<EnginePreset>) => Promise<boolean>>();
+const duplicatePreset = vi.fn<(id: PresetId) => Promise<EnginePreset | null>>();
+const deletePreset = vi.fn<(id: PresetId) => Promise<boolean>>();
 const scanEngineRoot = vi.fn<(root: string) => Promise<EngineFilesIndex>>();
 const ensureEnginesDir = vi.fn<(root: string) => Promise<string>>();
 const dialogOpen = vi.fn<() => Promise<string | null>>();
@@ -117,8 +120,10 @@ vi.mock(
     ({
       useEnginePresets: () =>
         ({
-          state: { presets: presets.current },
+          state: { presets: presets.current, writable: writable.current },
           updatePreset,
+          duplicatePreset,
+          deletePreset,
         }) as unknown as ReturnType<
           typeof import("@/entities/engine-presets/model/useEnginePresets").useEnginePresets
         >,
@@ -162,13 +167,15 @@ vi.mock(
     }) satisfies typeof import("@/shared/api/shell/revealInFileManager"),
 );
 
-const { default: EnginePresetEditDialogPanel } =
-  await import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel");
+const { PresetEditPanel } =
+  await import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel");
+const { SettingsLeaveProvider } = await import("@/features/settings/ui/SettingsLeaveProvider");
 const { revealFailureNotice } = await import("@/features/settings/lib/engineFilesNotices");
 
 const onClose = vi.fn();
+const onEdit = vi.fn();
 
-const dialog = () => <EnginePresetEditDialogPanel presetId={PRESET.id} onClose={onClose} />;
+const dialog = () => <PresetEditPanel onEdit={onEdit} presetId={PRESET.id} onClose={onClose} />;
 
 const engineSelect = () =>
   screen.getByLabelText("エンジン", { selector: "select" }) as HTMLSelectElement;
@@ -214,6 +221,10 @@ async function saved(): Promise<Partial<EnginePreset>> {
 beforeEach(() => {
   probes.length = 0;
   presets.current = [PRESET];
+  writable.current = true;
+  duplicatePreset.mockReset().mockResolvedValue(null);
+  deletePreset.mockReset().mockResolvedValue(true);
+  onEdit.mockReset();
   engineRoot.current = ENGINE_ROOT;
   updatePreset.mockReset().mockResolvedValue(true);
   scanEngineRoot.mockReset().mockResolvedValue(INDEX);
@@ -229,7 +240,7 @@ afterEach(cleanup);
 describe("開く", () => {
   test("題は名前の前後を落として出し、空なら「プリセット編集」", async () => {
     await openDialog({ label: "  研究用  " });
-    const title = () => screen.getByRole("heading", { level: 2 }).textContent;
+    const title = () => document.querySelector(".presetDialog__title")?.textContent;
     expect(title()).toBe("研究用");
 
     fireEvent.change(nameInput(), { target: { value: "   " } });
@@ -246,9 +257,9 @@ describe("開く", () => {
     expect(document.querySelector(".presetDialog")).toBeNull();
   });
 
-  test("キャンセルで閉じ、保存しない", async () => {
+  test("閉じるボタンで閉じ、保存しない", async () => {
     await openDialog();
-    fireEvent.click(button("キャンセル"));
+    fireEvent.click(button("編集を閉じる"));
     expect(onClose).toHaveBeenCalled();
     expect(updatePreset).not.toHaveBeenCalled();
   });
@@ -260,7 +271,7 @@ describe("エンジンのフォルダの走査", () => {
     await openDialog();
 
     expect(screen.getByText(/エンジンのフォルダが選択されていません/).textContent).toBe(
-      "エンジンのフォルダが選択されていません。この画面を閉じ、「エンジン管理」の一番上の「エンジンのフォルダ」で選択してください。",
+      "エンジンのフォルダが選択されていません。編集を閉じて、「フォルダを選択…」で選択してください。",
     );
     expect(scanEngineRoot).not.toHaveBeenCalled();
     expect(engineSelect().options[0].textContent).toBe("エンジンのフォルダが未設定");
@@ -344,7 +355,7 @@ describe("エンジンのフォルダの走査", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  test("表示できなければ、エンジン管理タブと同じ通知を出し、探し直す", async () => {
+  test("表示できなければ、エンジンタブと同じ通知を出し、探し直す", async () => {
     scanEngineRoot.mockResolvedValue({
       ...INDEX,
       engines_dir: { path: `${ENGINE_ROOT}/engines`, exists: true, kind: "file" },
@@ -615,7 +626,7 @@ describe("開いたときの読み込みと補完", () => {
     await openDialog({ enginePath: ENGINE_A });
     await act(async () => probes[0].reject({ kind: "notUsi", message: "no usiok" }));
 
-    expect(warn).toHaveBeenCalledWith("[EnginePresetEditDialog] probe failed:", "no usiok");
+    expect(warn).toHaveBeenCalledWith("[PresetEditPanel] probe failed:", "no usiok");
     warn.mockRestore();
   });
 
@@ -677,10 +688,54 @@ describe("検証", () => {
 });
 
 describe("保存", () => {
-  test("書けたら閉じる", async () => {
+  test("保存しても閉じないで、保存したことを示す", async () => {
     await openLoaded();
+    fireEvent.change(nameInput(), { target: { value: "変更後" } });
+    expect(screen.getByRole("status").textContent).toBe("保存していない変更があります");
+
+    updatePreset.mockImplementation(async (_, patch) => {
+      presets.current = [{ ...presets.current[0]!, ...patch }];
+      return true;
+    });
     await saved();
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("保存しました"));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test("「変更を元に戻す」で、保存した値に戻る。変更がない間は押せない", async () => {
+    await openLoaded();
+    expect(button("変更を元に戻す").disabled).toBe(true);
+
+    fireEvent.change(nameInput(), { target: { value: "変更後" } });
+    fireEvent.click(button("変更を元に戻す"));
+
+    expect(nameInput().value).toBe(PRESET.label);
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(updatePreset).not.toHaveBeenCalled();
+  });
+
+  test("保存が完了する前に、もう一度保存しても、入力を失わない", async () => {
+    let finish = () => {};
+    updatePreset.mockImplementation(
+      (_, patch) =>
+        new Promise((resolve) => {
+          finish = () => {
+            presets.current = [{ ...presets.current[0]!, ...patch }];
+            resolve(true);
+          };
+        }),
+    );
+    await openLoaded();
+    fireEvent.change(nameInput(), { target: { value: "1回目" } });
+    await saved();
+    fireEvent.change(nameInput(), { target: { value: "2回目" } });
+    fireEvent.click(button("保存"));
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+
+    expect(nameInput().value).toBe("2回目");
+    expect(screen.getByRole("status").textContent).toBe("保存していない変更があります");
   });
 
   test("書けなかったら閉じず、入力を残す", async () => {
@@ -826,11 +881,6 @@ describe("評価関数と定跡の欄", () => {
   test("定跡は既定で「使わない」", async () => {
     await openLoaded();
     expect(bookSelect().selectedOptions[0].textContent).toBe("使わない");
-  });
-
-  test("定跡の説明を出す", async () => {
-    await openLoaded();
-    expect(screen.getByText("選んだ定跡を検討で使い、定跡ビューにも出します。")).toBeTruthy();
   });
 });
 
@@ -1196,17 +1246,6 @@ describe("エンジン設定の節", () => {
   });
 });
 
-describe("文言", () => {
-  test("見出しの下の説明と、足もとの注意", async () => {
-    await openDialog();
-
-    expect(
-      screen.getByText("保存時にプリセットが更新され、必要なら自動でエンジンが再起動されます。"),
-    ).toBeTruthy();
-    expect(screen.getByText("※ 編集中は保存されません。保存で確定します。")).toBeTruthy();
-  });
-});
-
 describe("評価関数の型", () => {
   test("選んだ評価関数の型を欄の下に出す。読めなかったファイルには何も出さない（AC-E5）", async () => {
     const profile = INDEX.profiles[0];
@@ -1270,4 +1309,183 @@ describe("ウィンドウを閉じる前の確認", () => {
 
     expect(pendingWork().unsavedInputs).toEqual(["プリセット「研究用」の変更"]);
   });
+});
+
+describe("複製と削除", () => {
+  const OTHER: EnginePreset = { ...PRESET, id: "p2" as PresetId, label: "別" };
+  const openWithOther = async (label = PRESET.label) => {
+    presets.current = [{ ...PRESET, label }, OTHER];
+    const view = render(dialog());
+    await tick();
+    return view;
+  };
+  const confirmation = () => within(screen.getByRole("dialog"));
+
+  test("複製すると、複製したプリセットの編集に移動する", async () => {
+    duplicatePreset.mockResolvedValue({ ...PRESET, id: "copy" as PresetId });
+    await openWithOther();
+
+    fireEvent.click(button("複製"));
+    await tick();
+
+    expect(duplicatePreset).toHaveBeenCalledExactlyOnceWith(PRESET.id);
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith("copy");
+  });
+
+  test("複製できなければ、編集の対象を変更しない", async () => {
+    await openWithOther();
+
+    fireEvent.click(button("複製"));
+    await tick();
+
+    expect(onEdit).not.toHaveBeenCalled();
+  });
+
+  test("削除は、名前を示した確認で「削除」を押した後だけ実行する", async () => {
+    await openWithOther();
+
+    fireEvent.click(button("削除"));
+    expect(screen.getByRole("dialog", { name: "「テスト」を削除しますか？" })).toBeTruthy();
+    fireEvent.click(confirmation().getByRole("button", { name: "キャンセル" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(deletePreset).not.toHaveBeenCalled();
+
+    fireEvent.click(button("削除"));
+    fireEvent.click(confirmation().getByRole("button", { name: "削除" }));
+    await tick();
+    expect(deletePreset).toHaveBeenCalledExactlyOnceWith(PRESET.id);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("名前がないプリセットの削除は「このプリセット」と示す", async () => {
+    await openWithOther(" ");
+
+    fireEvent.click(button("削除"));
+
+    expect(screen.getByRole("dialog", { name: "このプリセットを削除しますか？" })).toBeTruthy();
+  });
+
+  test("削除の実行中にもう一度押しても、実行は1回だけ", async () => {
+    let finish = (_deleted: boolean) => {};
+    deletePreset.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await openWithOther();
+    fireEvent.click(button("削除"));
+    const run = confirmation().getByRole("button", { name: "削除" });
+
+    fireEvent.click(run);
+    fireEvent.click(run);
+    await act(async () => finish(true));
+
+    expect(deletePreset).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["残りが1件になった", () => (presets.current = [PRESET])],
+    ["保存できない状態になった", () => (writable.current = false)],
+  ])("確認の間に%s場合は、確認を閉じて、削除を押せなくする", async (_, change) => {
+    const view = await openWithOther();
+    fireEvent.click(button("削除"));
+
+    change();
+    view.rerender(dialog());
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(button("削除").disabled).toBe(true);
+  });
+
+  test("最後の1件は削除できないが、複製はできる", async () => {
+    await openDialog();
+
+    expect(button("削除").disabled).toBe(true);
+    expect(button("複製").disabled).toBe(false);
+  });
+});
+
+describe("保存していない変更の確認", () => {
+  const guarded = () => <SettingsLeaveProvider>{dialog()}</SettingsLeaveProvider>;
+
+  test("変更がなければ、確認しないで閉じる", async () => {
+    render(guarded());
+    await tick();
+
+    fireEvent.click(button("編集を閉じる"));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("変更があれば、「保存しないで続ける」を押した後だけ閉じる", async () => {
+    render(guarded());
+    await tick();
+    fireEvent.change(nameInput(), { target: { value: "変更後" } });
+
+    fireEvent.keyDown(nameInput(), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(button("編集に戻る"));
+    expect(nameInput().value).toBe("変更後");
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(button("編集を閉じる"));
+    fireEvent.click(button("保存しないで続ける"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("入力の途中でプリセットが置き換わる場合", () => {
+  const type = (value: string) => fireEvent.change(nameInput(), { target: { value } });
+  const replaceWith = (view: ReturnType<typeof render>, label: string) => {
+    presets.current = [{ ...PRESET, enginePath: ENGINE_A, label }];
+    view.rerender(dialog());
+  };
+
+  test("保存中に入力した変更を、保存の完了の後も残す", async () => {
+    let finish: (isSaved: boolean) => void = () => {};
+    updatePreset.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const view = await openLoaded();
+    type("保存する名前");
+    fireEvent.click(saveButton());
+    type("保存中に入力した名前");
+
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+    replaceWith(view, "保存する名前");
+    await act(async () => finish(true));
+
+    expect(nameInput().value).toBe("保存中に入力した名前");
+    expect(screen.getByRole("status").textContent).toBe("保存していない変更があります");
+  });
+
+  test("保存中に変更がなければ、保存したことを表示する", async () => {
+    let finish: (isSaved: boolean) => void = () => {};
+    updatePreset.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const view = await openLoaded();
+    type("保存する名前");
+    fireEvent.click(saveButton());
+
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+    replaceWith(view, "保存する名前");
+    await act(async () => finish(true));
+
+    expect(screen.getByRole("status").textContent).toBe("保存しました");
+  });
+
+  test("保存に失敗した後に一覧を読み込み直しても、入力を残す", async () => {
+    updatePreset.mockResolvedValue(false);
+    const view = await openLoaded();
+    type("入力した名前");
+    fireEvent.click(saveButton());
+    await tick();
+
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+    replaceWith(view, "ファイルの名前");
+
+    expect(nameInput().value).toBe("入力した名前");
+  });
+});
+
+test("変換を取り消す Escape では、編集を閉じない", async () => {
+  await openDialog();
+
+  fireEvent.keyDown(nameInput(), { key: "Escape", isComposing: true });
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(nameInput(), { key: "Escape" });
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

@@ -3,7 +3,6 @@ import { ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { stateFromSfen } from "@/entities/position/lib/positionDraft";
 import {
-  currentPositionText,
   startFromCurrent,
   startFromHandicap,
   startProblemMessage,
@@ -115,24 +114,10 @@ describe("startFromHandicap", () => {
   });
 });
 
-describe("currentPositionText", () => {
-  test("ファイル名・手数・直前の手・手番・写す手数を言う", () => {
-    expect(currentPositionText(OPENED, { tesuu: 2, forkPointers: [] }, "研究.kif")).toBe(
-      "研究.kif の2手目（☖３四歩の後）。先手番。初手からの2手を新しい棋譜へ写します",
-    );
-  });
-
-  test("0手目は「開始局面」と書き、写す手の文を出さない", () => {
-    expect(currentPositionText(OPENED, ROOT_CURSOR, "研究.kif")).toBe(
-      "研究.kif の開始局面。先手番。",
-    );
-  });
-});
-
 describe("startProblemMessage", () => {
   test("終局の文は理由を括弧に入れる（AC-P9）", () => {
     expect(startProblemMessage({ kind: "ended", reason: "詰み" })).toBe(
-      "この局面は終局しています（詰み）。ほかの局面に移るか、開始局面で「手合割」を選択してください",
+      "この局面は終局しています（詰み）。開始局面で手合割を選択するか、このパネルを閉じて、ほかの局面に移動してください",
     );
   });
 });

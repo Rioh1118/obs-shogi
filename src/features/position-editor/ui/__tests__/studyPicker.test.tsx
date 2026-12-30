@@ -42,7 +42,7 @@ function position(over: Partial<StudyPosition> = {}): StudyPosition {
 
 const openPicker = (positions: StudyPosition[]) => {
   render(<EditorInModal studyPositions={positions} />);
-  fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+  fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
 };
 
 const rows = (): HTMLElement[] => [
@@ -131,7 +131,7 @@ describe("行を押す", () => {
     openPicker([position({ sfen: TSUME })]);
     select(rows()[0]!);
     confirm(rows()[0]!);
-    expect(document.querySelectorAll(".pos-editor__stack-piece")).toHaveLength(1);
+    expect(document.querySelectorAll(".pos-editor__stack")).toHaveLength(1);
   });
 });
 

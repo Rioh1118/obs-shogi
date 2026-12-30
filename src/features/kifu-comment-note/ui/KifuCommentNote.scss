@@ -11,7 +11,7 @@
 .kifu-comment-note__titlebar {
   display: inline-flex;
   align-items: baseline;
-  gap: index.$space-4;
+  gap: index.$space-2;
   min-width: 0;
 }
 
@@ -19,8 +19,8 @@
 .kifu-comment-note__meta {
   display: inline-flex;
   align-items: center;
-  gap: index.$space-3;
-  font-size: index.$font-aux;
+  gap: index.$space-2;
+  font-size: index.$font-body;
   white-space: nowrap;
 }
 
@@ -29,16 +29,16 @@
 }
 
 .kifu-comment-note__meta {
-  color: index.$color-text-strong;
+  color: index.$color-text-primary;
   font-weight: index.$weight-strong;
 }
 
 .kifu-comment-note__status {
   position: absolute;
-  right: index.$space-4;
-  bottom: index.$space-3;
-  font-size: index.$font-hint;
-  color: index.$color-text-faint;
+  right: index.$space-2;
+  bottom: index.$space-2;
+  font-size: index.$font-body;
+  color: index.$color-text-muted;
   pointer-events: none;
 }
 
@@ -46,12 +46,12 @@
   display: flex;
   flex-direction: column;
   gap: index.$space-1;
-  background: index.$surface-danger;
-  color: index.$color-danger-text;
-  font-size: index.$font-aux;
+  background: index.$surface-raised;
+  color: index.$color-danger;
+  font-size: index.$font-body;
 
   &:not(:empty) {
-    padding: index.$space-2 index.$space-3;
+    padding: index.$space-1 index.$space-2;
     border-radius: index.$radius-surface;
   }
 }
@@ -61,10 +61,10 @@
 }
 
 .kifu-comment-note__errorCause {
-  font-size: index.$font-hint;
+  font-size: index.$font-body;
   word-break: break-word;
 }
 
 .kifu-comment-note__errorHint {
-  font-size: index.$font-hint;
+  font-size: index.$font-body;
 }

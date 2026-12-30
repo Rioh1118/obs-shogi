@@ -1,0 +1,61 @@
+@use "@/index.scss" as index;
+
+.side-panel {
+  flex: none;
+  width: var(--panel-w);
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  border-left: 1px solid index.$stroke-strong;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+  outline: none;
+
+  &__head {
+    flex: none;
+    min-height: 5.2rem;
+    padding: 0 index.$space-4;
+    display: flex;
+    align-items: center;
+    gap: index.$space-2;
+  }
+
+  &__title {
+    margin: 0;
+    flex: none;
+    font-family: index.$font-heading;
+    font-size: index.$font-title;
+    line-height: index.$line-title;
+    font-weight: index.$weight-strong;
+  }
+
+  &__subtitle {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+  }
+
+  &__aside {
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .modal-foot {
+    padding-inline: index.$space-4;
+  }
+}

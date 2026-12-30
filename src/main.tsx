@@ -1,6 +1,7 @@
 import "@fontsource/orbitron/latin-700.css";
 import "@fontsource/zen-kaku-gothic-antique/latin-700.css";
 import "@fontsource/lato/latin-400.css";
+import "@fontsource/lato/latin-700.css";
 
 import { createRoot } from "react-dom/client";
 import { startApp } from "@/app/boot.tsx";

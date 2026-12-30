@@ -6,15 +6,15 @@ import { isHandicap, playerHeaderKeys } from "@/entities/kifu/lib/playerNames";
 /** 棋譜の情報のダイアログの入力欄。並び順は画面の表示の順序である */
 export const KIFU_HEADER_FIELDS = [
   "sente",
-  "senteShort",
   "gote",
+  "senteShort",
   "goteShort",
   "event",
   "title",
   "opening",
+  "timeLimit",
   "startTime",
   "endTime",
-  "timeLimit",
   "place",
 ] as const;
 

@@ -3,11 +3,17 @@ import {
   studyPositionStateLabel,
   type StudyPosition,
 } from "@/entities/study-positions/model/types";
+import { titleOf } from "@/features/study-positions-manager/lib/positionTitle";
+import { tesuuTextOf } from "@/features/study-positions-manager/lib/tesuuText";
 import { formatShortDate } from "@/shared/lib/date";
-import { turnTextOf } from "@/features/study-positions-manager/lib/turnText";
 import "@/features/study-positions-manager/ui/PositionListItem.scss";
 
 const SHOWN_TAGS = 2;
+
+function tagText(tags: readonly string[]): string {
+  const hidden = tags.length - SHOWN_TAGS;
+  return `${tags.slice(0, SHOWN_TAGS).join("、")}${hidden > 0 ? ` +${hidden}` : ""}`;
+}
 
 type Props = {
   position: StudyPosition;
@@ -16,8 +22,8 @@ type Props = {
 };
 
 function PositionListItem({ position, selected, onSelect }: Props) {
-  const turnText = turnTextOf(position.sfen);
-  const hiddenTags = position.tags.length - SHOWN_TAGS;
+  const title = titleOf(position);
+  const tesuuText = tesuuTextOf(position.sfen);
 
   return (
     <div
@@ -26,19 +32,20 @@ function PositionListItem({ position, selected, onSelect }: Props) {
       role="option"
       aria-selected={selected}
     >
-      <span className="sp-list-item__label">{position.label || "（タイトルなし）"}</span>
-      <span className="sp-list-item__date">{formatShortDate(position.updatedAt)}</span>
-
-      <span className="sp-list-item__tags">
-        <span className="sp-list-item__state">{studyPositionStateLabel(position.state)}</span>
-        {position.tags.slice(0, SHOWN_TAGS).map((tag) => (
-          <span key={tag} className="sp-list-item__tag">
-            #{tag}
-          </span>
-        ))}
-        {hiddenTags > 0 && <span className="sp-list-item__tagMore">+{hiddenTags}</span>}
+      <span className="sp-list-item__label" title={title}>
+        {title}
       </span>
-      {turnText && <span className="sp-list-item__meta">{turnText}</span>}
+      <span className="sp-list-item__state">{studyPositionStateLabel(position.state)}</span>
+
+      <span className="sp-list-item__facts">
+        <span>{formatShortDate(position.updatedAt)}</span>
+        {tesuuText && <span className="sp-list-item__tesuu">{tesuuText}</span>}
+        {position.tags.length > 0 && (
+          <span className="sp-list-item__tags" title={position.tags.join("、")}>
+            {tagText(position.tags)}
+          </span>
+        )}
+      </span>
     </div>
   );
 }

@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
+import type { AppConfigFailure } from "@/entities/app-config";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router";
 import type { ReactElement } from "react";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 const state = {
   config: null as { root_dir: string | null } | null,
   isLoading: false,
-  error: null as string | null,
+  error: null as AppConfigFailure | null,
 };
 const chooseRootDir = vi.fn<(opts: { force: boolean }) => Promise<string | null>>();
 
@@ -30,12 +32,14 @@ function Arrived() {
 
 function tree(start: ReactElement) {
   return (
-    <MemoryRouter initialEntries={["/"]}>
-      <Routes>
-        <Route path="/" element={start} />
-        <Route path="/app" element={<Arrived />} />
-      </Routes>
-    </MemoryRouter>
+    <NotificationProvider>
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route path="/" element={start} />
+          <Route path="/app" element={<Arrived />} />
+        </Routes>
+      </MemoryRouter>
+    </NotificationProvider>
   );
 }
 
@@ -45,7 +49,7 @@ function mount(start: ReactElement) {
 
 async function choose() {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "フォルダを選択" }));
+    fireEvent.click(screen.getByRole("button", { name: "フォルダを選択…" }));
   });
 }
 
@@ -77,7 +81,7 @@ describe("起動画面から作業画面へ", () => {
   });
 
   test("設定が読めなかった画面でも、選べたら置き換えで移る", async () => {
-    state.error = "設定の読み込みに失敗しました";
+    state.error = { title: "設定の読み込みに失敗しました", hint: "選び直す", detail: "読めない" };
     chooseRootDir.mockResolvedValue("/ws");
     mount(<BootRoute />);
 

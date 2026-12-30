@@ -2,14 +2,13 @@
 
 .pos-hit {
   width: 100%;
-  padding: index.$space-4 index.$space-10;
+  padding: index.$space-2 index.$space-4;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: index.$space-1 index.$space-7;
+  column-gap: index.$space-3;
   align-items: baseline;
 
   border: 0;
-  border-bottom: 1px solid index.$stroke-weak;
   border-radius: index.$radius-row;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -23,7 +22,7 @@
 
   &--active {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &:focus-visible {
@@ -36,29 +35,29 @@
     overflow-wrap: anywhere;
   }
 
-  &--active &__file {
-    font-weight: index.$weight-strong;
-  }
-
-  &__path,
   &__meta,
-  &__badge {
-    font-size: index.$font-aux;
+  &__place {
+    background: transparent;
     color: index.$color-text-muted;
   }
 
-  &__path {
-    overflow-wrap: anywhere;
-  }
-
-  &__meta,
-  &__badge {
+  &__meta {
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  &__badge.is-switch {
-    color: index.$color-text-primary;
+  &__place,
+  &__next {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+
+  &__open {
+    margin-right: index.$space-3;
+  }
+
+  &__next {
+    padding-top: index.$space-1;
   }
 }

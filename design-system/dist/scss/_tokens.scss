@@ -1,119 +1,68 @@
 // ObsShogi のトークン。npm run ds:build が design_system/tokens/*.tokens.json から生成する。手作業で編集しない。
 // 値は CSS 変数の参照ではなく、計算した値である。寸法の rem は、1rem を 10px として計算している。
-$lm-base-color-black: #12181a; // 最も暗い緑系の黒。タイトルバー、入力欄、棋譜ペインの見出しの背景
-$lm-base-color-dark: #171e20; // 緑系の黒。本文の背景
-$lm-base-color-light: #1f282b; // 本文の背景より明るい緑系の黒
-$lm-base-color-sand: #d8dbd3; // 砂色。本文の文字と、確定のボタンの背景
-$lm-base-color-sand-hover: #e9e7dd; // 確定のボタンにポインタを重ねた状態の背景。砂色より明るい
-$lm-base-color-copper: #b07c55; // 銅色。現在の局面を示す線
-$lm-base-color-copper-solid: #8f6347; // 白い文字の背景に使用する、暗い銅色
-$lm-base-color-copper-solid-hover: #865a3f; // 白い文字の背景にポインタを重ねた状態の銅色。文字が白いので、暗くする
-$lm-base-color-copper-text: #c8a07c; // 暗い背景の上の、銅色の文字とフォーカスのリング
-$lm-base-color-ink: #0b0e0e; // 明るい背景の上の、暗い文字
-$lm-base-color-white: #ffffff; // 白
-$lm-base-color-info: #8fa5b4; // 情報の通知の色
-$lm-base-color-warning: #d0a066; // 警告の色。同じ操作をもう一度実行すると復旧できる場合
-$lm-base-color-danger: #b5645c; // 失敗の色。別の操作が必要な場合と、取り消せない操作の確認
-$lm-base-color-fatal: #8c4a44; // アプリの再起動が必要な失敗の色
-$lm-base-color-danger-solid: #b96d66; // 取り消せない操作のボタンの背景。暗い文字を使用する
-$lm-base-color-danger-solid-hover: #c3817b; // 取り消せない操作のボタンにポインタを重ねた状態の背景。文字が暗いので、明るくする
-$lm-base-color-danger-text: #d08f87; // 暗い背景の上の、失敗の文字
-$lm-base-color-fatal-text: #c18580; // 暗い背景の上の、アプリの再起動が必要な失敗の文字
-$lm-base-color-sand-strong: #efe8dc; // 最も明るい砂色。見出しと、現在の局面の行の文字
-$lm-base-color-copper-bright: #c79263; // 明るい銅色。適用中であることを示す点
-$lm-color-background-sunken: #12181a; // 本文の背景より暗い背景。タイトルバー、棋譜ペインの見出し、手の移動の操作に使用する
-$lm-color-background-default: #171e20; // 本文の背景。サイドバー、棋譜ペイン、設定に使用して、境界は線で区切る
-$lm-color-background-canvas: #1f282b; // 本文の背景より明るい背景。表示しているタブに使用する
-$lm-color-background-stage: #2c3639; // 盤と駒台の周囲の背景。木の画像を目立たせるために、本文の背景より明るい緑系の色にする。依頼者が4つの案から選択した
-$lm-color-background-hover: #1e2729; // ポインタを重ねた行の背景
-$lm-color-background-selected: #29353a; // 選択した項目（ファイル、設定のタブ、適用中のプリセット）の背景。銅色は使用しない
-$lm-color-background-now: rgba(176, 124, 85, 0.15); // 現在の局面の行（現在の指し手、最善手）の背景。左端の銅色の線と一緒に使用する
-$lm-color-background-dock: #1b2325; // ドックの背景。他のペインより少し明るい。依頼者が選択した
-$lm-color-background-dock-strip: #161c1e; // ドックの見出しの背景
-$lm-color-surface-raised: #2a3336; // 暗い背景より明るい背景。現在は操作できないことを示す。通知の種類は示さない
-$lm-color-surface-field: #12181a; // 入力欄の背景。color.border.strong の枠線と一緒に使用する
-$lm-color-surface-overlay: rgba(18, 24, 26, 0.94); // グラフの値の説明の背景。半透明なので、文字とのコントラスト比は自動検査で計算できない
-$lm-color-text-default: #d8dbd3; // 本文の文字
-$lm-color-text-subtle: #b5b9b0; // 説明と、名前の補足の文字
-$lm-color-text-faint: #959c96; // 無効の項目と、範囲の注記の文字。コントラスト比が4.5:1より小さくなるので、color.background.selected と color.background.stage の上では使用しない
-$lm-color-text-inverse: #0b0e0e; // 明るい背景（確定のボタン、取り消せない操作のボタン）の上の文字
-$lm-color-text-accent: #c8a07c; // 暗い背景の上の、銅色の文字。手番の表示に使用する
-$lm-color-text-on-solid: #ffffff; // color.accent.solid の背景の上の、白い文字
-$lm-color-text-strong: #efe8dc; // 見出し、現在の局面の行、値の文字
-$lm-color-text-label: #a6aba4; // 表の見出しと、数の補足の文字
-$lm-color-accent-default: #b07c55; // 現在の局面の行と最善手の行の左端の線、表示しているタブの下線
-$lm-color-accent-solid: #8f6347; // 白い文字の背景に使用する銅色
-$lm-color-accent-solid-hover: #865a3f; // color.accent.solid の背景に、ポインタを重ねた状態。文字が白いので、暗くする
-$lm-color-accent-bright: #c79263; // 適用中であることを示す点
-$lm-color-commit-solid: #d8dbd3; // 確定のボタンの背景。暗い文字を使用する
-$lm-color-commit-solid-hover: #e9e7dd; // 確定のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする
-$lm-color-border-weak: #273033; // ペインの境界と、行の区切りの線。不透明にする
-$lm-color-border-default: #3a474c; // 表の見出しの下の線と、モーダルとメニューの枠線
-$lm-color-border-strong: #6f7d83; // 入力欄とボタンの枠線。本文の背景とのコントラスト比を3:1以上にする
-$lm-color-chart-sente: #efe8dc; // 先手の指し手の評価値の線と点
-$lm-color-chart-gote: #8fa5b4; // 後手の指し手の評価値の線と点。color.feedback.info.default と同じ値だが、用途が異なるので、名前を分ける
-$lm-color-feedback-info-default: #8fa5b4; // 情報の通知。操作は必要ない
-$lm-color-feedback-info-surface: #1a2124; // 情報の通知の背景。不透明にする
-$lm-color-feedback-warning-default: #d0a066; // 警告。同じ操作をもう一度実行すると復旧できる
-$lm-color-feedback-warning-surface: #21201a; // 警告の背景。不透明にする
-$lm-color-feedback-danger-default: #b5645c; // 失敗。別の操作が必要である。取り消せない操作の確認にも使用する
-$lm-color-feedback-danger-surface: #221d1d; // 失敗の通知の背景。不透明にする
-$lm-color-feedback-danger-solid: #b96d66; // 取り消せない操作のボタンの背景。暗い文字を使用する
-$lm-color-feedback-danger-solid-hover: #c3817b; // 取り消せない操作のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする
-$lm-color-feedback-danger-text: #d08f87; // 暗い背景の上の、失敗の文字
-$lm-color-feedback-fatal-default: #8c4a44; // アプリの再起動が必要な失敗
-$lm-color-feedback-fatal-surface: #201a1b; // アプリの再起動が必要な失敗の背景。不透明にする
-$lm-color-feedback-fatal-text: #c18580; // 暗い背景の上の、アプリの再起動が必要な失敗の文字
+$lm-base-color-ink: #151819; // 墨。青緑を弱く残した、黒に近い色。全部のペインの背景。依頼者が比較して選択した
+$lm-base-color-ink-field: #1b1f20; // 入力欄の背景
+$lm-base-color-ink-raised: #212525; // 重ねた面と、ポインタを重ねた行の背景
+$lm-base-color-ink-selected: #262b2c; // 選択した行の背景。青緑が目立たないように、色味の割合を小さくしている
+$lm-base-color-ink-on-stone: #171b1c; // 明るい背景の上の、暗い文字
+$lm-base-color-stone: #e8e4da; // 石の色。ロゴの文字の色から決定した。本文の文字と、確定のボタンの背景
+$lm-base-color-stone-dim: #a9acad; // 補足の文字
+$lm-base-color-stone-off: #727778; // 無効の要素の文字
+$lm-base-color-white: #ffffff; // 確定のボタンにポインタを重ねた状態の背景
+$lm-base-color-line-weak: #363a3b; // ペインの境界と、行の区切りの線
+$lm-base-color-line-strong: #797e7f; // 入力欄、ボタン、メニュー、モーダルの枠線
+$lm-base-color-copper: #dc9c69; // 銅色。ロゴの右下の色から決定した。盤に表示している局面と、現在使用しているものを示す
+$lm-base-color-copper-text: #c8a07c; // フォーカスのリングの色。固定値（locked.json）が参照するので、copper を変更した場合も変更しない
+$lm-base-color-red: #ff9c98; // 失敗と、取り消せない操作の色
+$lm-base-color-steel: #8fa5b4; // 評価値のグラフの後手の色
+$lm-color-background-default: #151819; // 全部のペインの背景。盤の周囲、ドック、タイトルバーも同じ色にする。盤を、画面の中で最も明るい面にするためである
+$lm-color-background-hover: #212525; // ポインタを重ねた行とボタンの背景
+$lm-color-background-selected: #262b2c; // 選択した項目と、現在の局面の行の背景。現在の局面の行には、左端に color.accent.default の線も表示する
+$lm-color-surface-raised: #212525; // 重ねた面（メニュー、通知）の背景。color.border.strong の枠線と一緒に使用する
+$lm-color-surface-field: #1b1f20; // 入力欄の背景。color.border.strong の枠線と一緒に使用する
+$lm-color-surface-veil: rgba(0, 0, 0, 0.68); // モーダルの背後の幕
+$lm-color-text-default: #e8e4da; // 本文、見出し、値の文字
+$lm-color-text-subtle: #a9acad; // 説明、補足、表の見出し、選択していないタブの文字。補足は、小さくしないで、この色で区別する
+$lm-color-text-disabled: #727778; // 押せない操作の文字。コントラスト比が4.5:1より小さいので、無効の要素だけに使用する
+$lm-color-text-inverse: #171b1c; // 明るい背景（確定のボタン）の上の文字
+$lm-color-accent-default: #dc9c69; // 現在の局面の行と、使用中のプリセットの左端の線、盤の直前の指し手の升、検索の語と一致した文字の下線。ほかの箇所には使用しない
+$lm-color-commit-solid: #e8e4da; // 確定のボタンの背景。暗い文字を使用する
+$lm-color-commit-solid-hover: #ffffff; // 確定のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする
+$lm-color-border-weak: #363a3b; // ペインの境界と、行の区切りの線
+$lm-color-border-strong: #797e7f; // 入力欄、ボタン、メニュー、モーダルの枠線。背景とのコントラスト比を3:1以上にする
+$lm-color-chart-sente: #e8e4da; // 先手の指し手の評価値の線と点
+$lm-color-chart-gote: #8fa5b4; // 後手の指し手の評価値の線と点
+$lm-color-feedback-danger-default: #ff9c98; // 失敗と警告の文字、アイコン、線、取り消せない操作のボタンの枠と文字。通知の種類は、語、アイコン、操作で区別する
 $lm-focus-ring-color: #c8a07c; // フォーカスのリングの色。固定値（locked.json）。全部の背景で、コントラスト比を3:1以上にする
 $lm-focus-ring-width: 2px; // フォーカスのリングの太さ。固定値（locked.json）
 $lm-focus-ring-offset: 2px; // フォーカスのリングと要素の間隔。固定値（locked.json）。リングが切れるコンポーネントでは、外側の要素に表示する
-$lm-space-1: 0.2rem; // 間隔の段階1
-$lm-space-2: 0.4rem; // 間隔の段階2
-$lm-space-3: 0.6rem; // 間隔の段階3
-$lm-space-4: 0.8rem; // 間隔の段階4
-$lm-space-5: 1rem; // 間隔の段階5
-$lm-space-6: 1.2rem; // 間隔の段階6
-$lm-space-7: 1.4rem; // 間隔の段階7
-$lm-space-8: 1.6rem; // 間隔の段階8
-$lm-space-9: 1.8rem; // 間隔の段階9
-$lm-space-10: 2rem; // 間隔の段階10
-$lm-space-11: 2.2rem; // 間隔の段階11
-$lm-space-12: 2.4rem; // 間隔の段階12
+$lm-space-1: 0.4rem; // 表の行の中、アイコンと文字の間
+$lm-space-2: 0.8rem; // コンポーネントの中
+$lm-space-3: 1.2rem; // ボタンの左右、行の左右
+$lm-space-4: 1.6rem; // ペインの左右、項目の間
+$lm-space-5: 2.4rem; // まとまりの間
+$lm-space-6: 3.2rem; // 大きいまとまりの間
+$lm-space-7: 4.8rem; // 画面の余白
 $lm-size-wait-inline: 1.2rem; // ボタンと行の中の Spinner の円の直径
 $lm-size-wait-area: 2.4rem; // 領域の中央の Spinner の円の直径。仮の値
 $lm-size-wait-stroke: 2px; // Spinner の円の線の太さ
-$lm-radius-0: 0rem; // 角丸の段階0。角を丸くしない
-$lm-radius-1: 0.2rem; // 角丸の段階1
-$lm-radius-2: 0.4rem; // 角丸の段階2
-$lm-radius-3: 0.6rem; // 角丸の段階3
-$lm-radius-4: 0.8rem; // 角丸の段階4
-$lm-radius-5: 1rem; // 角丸の段階5
-$lm-radius-6: 1.2rem; // 角丸の段階6
-$lm-radius-7: 1.4rem; // 角丸の段階7
-$lm-radius-8: 1.6rem; // 角丸の段階8
-$lm-radius-9: 1.8rem; // 角丸の段階9
-$lm-radius-pill: 999px; // 両端が半円の要素（進行の割合の棒）
 $lm-radius-row: 0rem; // 行（ファイルツリー、一覧、表、メニューの項目）
-$lm-radius-control: 0.2rem; // ボタンと入力欄
-$lm-radius-surface: 0.2rem; // ポップオーバー、メニュー、コメントの付箋
-$lm-radius-modal: 0.3rem; // モーダル
-$lm-font-family-sans: system-ui, 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; // 本文の書体
-$lm-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace; // 読み筋と、プログラムが定義した文字列の書体
-$lm-font-family-heading: system-ui, 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; // 見出しの書体
-$lm-font-family-label: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Courier New', monospace; // 評価値、ノード数、手数などの数値と、ドックの見出しの書体
+$lm-radius-control: 0.3rem; // ボタン、入力欄、駒台
+$lm-radius-surface: 0.3rem; // メニュー、ポップオーバー、通知、モーダル
+$lm-radius-pill: 999px; // 両端が半円の要素（進行の割合の棒）
+$lm-font-family-sans: Lato, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; // 本文と数字の書体。数字は、桁の幅を一致させる（tabular-nums）
+$lm-font-family-mono: Osaka-Mono, 'MS Gothic', monospace; // 棋譜のテキスト、エンジンの出力、パスの書体。日本語と数字の列の位置を一致させる
+$lm-font-family-heading: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif; // 画面とビューの名前の書体。画面の中の区画の見出しには使用しない
 $lm-font-weight-regular: 400; // 本文
-$lm-font-weight-medium: 500; // 入力欄の名前、タブ
-$lm-font-weight-strong: 600; // 節の見出し、ボタン、選択した行
-$lm-font-weight-title: 700; // モーダルとペインの見出し
-$lm-font-size-hint: 1.1rem; // 注記、件数、状態のラベル
-$lm-font-size-aux: 1.2rem; // 説明、ファイルの場所、ボタン
-$lm-font-size-body: 1.3rem; // 本文と入力欄
-$lm-font-size-lead: 1.4rem; // 強調する本文
-$lm-font-size-section: 1.6rem; // 節の見出し、モーダルの見出し
-$lm-font-size-title: 1.8rem; // ペインと画面の中の、大きい見出し
-$lm-font-size-display: 2.4rem; // 画面の主な見出し
-$lm-font-size-hero: 4rem; // 最初に表示する画面の見出し
-$lm-font-line-height-body: 1.5; // 説明とコメントなどの、複数行の文の行の高さ。表と一覧には使用しない
+$lm-font-weight-strong: 600; // 見出し、確定のボタン、現在の局面の指し手、最善の候補手、開いている棋譜の名前
+$lm-font-size-body: 1.3rem; // 本文、入力欄、ボタン、補足。補足は、小さくしないで色で区別する
+$lm-font-size-section: 1.6rem; // 区画の見出し、最善の候補手
+$lm-font-size-title: 2rem; // ビューとモーダルの見出し
+$lm-font-size-display: 2.8rem; // 画面の見出し
+$lm-font-line-height-body: 1.5385; // 13px の文字の行の高さ（20px）
+$lm-font-line-height-section: 1.5; // 16px の文字の行の高さ（24px）
+$lm-font-line-height-title: 1.4; // 20px の文字の行の高さ（28px）
+$lm-font-line-height-display: 1.4286; // 28px の文字の行の高さ（40px）
 $lm-duration-1: 0.08s; // 時間の段階1
 $lm-duration-2: 0.1s; // 時間の段階2
 $lm-duration-3: 0.12s; // 時間の段階3
@@ -129,9 +78,5 @@ $lm-z-titlebar: 9999; // タイトルバー
 $lm-z-modal: 9999; // モーダル
 $lm-z-notification: 10000; // 通知。モーダルより奥に表示すると、通知を読めない。通知を押す操作も、モーダルを閉じる操作になる
 $lm-z-error-fallback: 10001; // 画面の一部を描画できない場合の、エラーの表示
-$lm-shadow-panel: 0px 0px 0px 0px rgb(0% 0% 0% / 0); // パネル。影を表示しない値である
-$lm-shadow-overlay: 0px 12px 36px 0px rgb(0% 0% 0% / 0.6); // ポップオーバー、メニュー、モーダル。盤と駒台のほかに影を表示するのは、この3つだけである
-$lm-shadow-press: inset 0px 2px 6px 0px rgb(0% 0% 0% / 0.28); // 押している状態の内側の影
-$lm-shadow-control: 0px 0px 0px 0px rgb(0% 0% 0% / 0); // ボタン。影を表示しない値である
-$lm-shadow-control-press: 0px 0px 0px 0px rgb(0% 0% 0% / 0); // 押している状態のボタン。影を表示しない値である
+$lm-shadow-overlay: 0px 8px 32px 0px rgb(0% 0% 0% / 0.6); // メニュー、ポップオーバー、通知、モーダル。実際に重なっている面だけに使用する。盤と駒台には使用しない
 $lm-opacity-wait-floor: 0.6; // 動きを減らす設定が有効な場合に、Spinner の円が最も暗くなる時点の不透明度。盤の周囲の背景でも、コントラスト比が3:1より小さくならない値にする

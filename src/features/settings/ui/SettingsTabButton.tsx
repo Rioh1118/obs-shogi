@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, type LucideIcon } from "lucide-react";
 import "@/features/settings/ui/SettingsTabButton.scss";
 
 import { cx } from "@/features/settings/lib/cx";
@@ -6,11 +6,12 @@ import { cx } from "@/features/settings/lib/cx";
 type Props = {
   active: boolean;
   label: string;
+  icon: LucideIcon;
   needsSetup: boolean;
   onClick: () => void;
 };
 
-function SettingsTabButton({ active, label, needsSetup, onClick }: Props) {
+function SettingsTabButton({ active, label, icon: Icon, needsSetup, onClick }: Props) {
   return (
     <button
       type="button"
@@ -19,6 +20,7 @@ function SettingsTabButton({ active, label, needsSetup, onClick }: Props) {
       aria-current={active ? "page" : undefined}
       data-initial-focus={active || undefined}
     >
+      <Icon size={16} aria-hidden="true" />
       <span className="stab__label">{label}</span>
       {needsSetup && (
         <span className="stab__needs" title="設定が要ります">

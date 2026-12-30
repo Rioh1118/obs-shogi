@@ -4,8 +4,8 @@ import "@/widgets/file-tree/ui/DirectoryToggleIcon.scss";
 function DirectoryToggleIcon({ isExpanded }: { isExpanded?: boolean }) {
   return (
     <span className="node-toggle" aria-hidden="true">
-      {isExpanded === true && <ChevronDown size={14} />}
-      {isExpanded === false && <ChevronRight size={14} />}
+      {isExpanded === true && <ChevronDown size={16} />}
+      {isExpanded === false && <ChevronRight size={16} />}
     </span>
   );
 }

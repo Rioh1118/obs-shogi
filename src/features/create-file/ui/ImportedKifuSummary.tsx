@@ -11,18 +11,13 @@ type ImportedKifuSummaryProps = {
 };
 
 function ImportedKifuSummary({ format, moves, jkf }: ImportedKifuSummaryProps) {
-  const facts = useMemo(() => kifuOverview(jkf), [jkf]);
+  const facts = useMemo(
+    () => [{ label: "手数", value: `${moves}手（${format.toUpperCase()}）` }, ...kifuOverview(jkf)],
+    [format, moves, jkf],
+  );
 
   return (
-    <dl className="kifu-import__summary" role="status">
-      <div className="kifu-import__fact">
-        <dt>読み取った形式</dt>
-        <dd>{format}</dd>
-      </div>
-      <div className="kifu-import__fact">
-        <dt>手数</dt>
-        <dd>{moves}手</dd>
-      </div>
+    <dl className="kifu-import__summary">
       {facts.map((fact) => (
         <div className="kifu-import__fact" key={fact.label}>
           <dt>{fact.label}</dt>

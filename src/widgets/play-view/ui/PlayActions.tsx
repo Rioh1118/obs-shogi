@@ -28,25 +28,25 @@ export default function PlayActions() {
     <div className="play-actions" role="group" aria-label="対局" aria-busy={pending}>
       <button
         type="button"
-        className="play-actions__iconBtn"
+        className="play-actions__button"
         onClick={() =>
           resignSide !== null && void run("投了できませんでした", () => resign(resignSide))
         }
         disabled={resignSide === null || pending}
         title={resignTitle(view)}
-        aria-label="投了する"
       >
-        <Flag className="play-actions__icon" />
+        <Flag size={16} aria-hidden="true" />
+        <span className="play-actions__label">投了</span>
       </button>
       <button
         type="button"
-        className="play-actions__iconBtn"
+        className="play-actions__button"
         onClick={() => void run("中断できませんでした", abort)}
         disabled={!live || pending}
         title={live ? "対局を中断する（勝敗は付きません）" : "始まりきってから中断できます"}
-        aria-label="対局を中断する"
       >
-        <Square className="play-actions__icon" />
+        <Square size={16} aria-hidden="true" />
+        <span className="play-actions__label">対局を中断</span>
       </button>
     </div>
   );

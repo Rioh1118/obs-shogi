@@ -28,7 +28,7 @@ afterEach(() => {
 
 async function press() {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "フォルダを選択" }));
+    fireEvent.click(screen.getByRole("button", { name: "フォルダを選択…" }));
   });
 }
 
@@ -61,4 +61,17 @@ test("選ばずに閉じたら呼び出し側へ返さない", async () => {
   await press();
 
   expect(onChosen).not.toHaveBeenCalled();
+});
+
+test("ダイアログを開いている間は、もう一度押せない", async () => {
+  let close!: (path: string | null) => void;
+  config.chooseRootDir.mockReturnValue(new Promise((resolve) => (close = resolve)));
+  render(<ChooseWorkspaceButton onChosen={vi.fn()} />);
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "フォルダを選択…" });
+
+  await press();
+  expect(button.disabled).toBe(true);
+
+  await act(async () => close(null));
+  expect(button.disabled).toBe(false);
 });

@@ -1,17 +1,5 @@
-import type { PositionHit } from "@/entities/search";
-import {
-  useContinuation,
-  type Continuation,
-} from "@/features/position-search/model/useContinuation";
+import type { Continuation } from "@/features/position-search/model/useContinuation";
 import "@/features/position-search/ui/PositionSearchContinuation.scss";
-
-type Props = {
-  activeHit: PositionHit | null;
-  /** 先に読み込む棋譜 */
-  prefetchAbsPath: string | null;
-  resolveAbsPath: (hit: PositionHit) => string | null;
-  ply: number;
-};
 
 function mutedTextOf(continuation: Continuation): string | null {
   switch (continuation.status) {
@@ -20,32 +8,23 @@ function mutedTextOf(continuation: Continuation): string | null {
     case "failed":
       return continuation.reason;
     case "read":
-      return continuation.moves.length === 0 ? "（続きなし）" : null;
+      return continuation.moves.length === 0 ? "続きの手はありません" : null;
   }
 }
 
+/** 選択しているヒットの局面から先の指し手。 */
 export default function PositionSearchContinuation({
-  activeHit,
-  prefetchAbsPath,
-  resolveAbsPath,
-  ply,
-}: Props) {
-  const hitAbsPath = activeHit && resolveAbsPath(activeHit);
-  const continuation = useContinuation(activeHit, hitAbsPath, prefetchAbsPath, ply);
+  continuation,
+}: {
+  continuation: Continuation;
+}) {
   const mutedText = mutedTextOf(continuation);
+  if (mutedText !== null) return <span className="pos-search-cont is-muted">{mutedText}</span>;
 
   return (
-    <section className="pos-search-cont" aria-label={`続き${ply}手`}>
-      <h3 className="pos-search-cont__head">続き（{ply}手）</h3>
-
-      {mutedText !== null && <div className="pos-search-cont__body is-muted">{mutedText}</div>}
-      {continuation.status === "read" && continuation.moves.length > 0 && (
-        <div className="pos-search-cont__body">
-          {continuation.moves.map((move, i) => (
-            <span key={`${move}-${i}`}>{move}</span>
-          ))}
-        </div>
-      )}
-    </section>
+    <span className="pos-search-cont">
+      {continuation.status === "read" &&
+        continuation.moves.map((move, i) => <span key={`${move}-${i}`}>{move}</span>)}
+    </span>
   );
 }

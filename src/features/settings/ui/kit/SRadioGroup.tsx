@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cx } from "@/features/settings/lib/cx";
 import "@/features/settings/ui/kit/SRadioGroup.scss";
 
@@ -8,7 +8,7 @@ type SRadioOption = {
   description?: ReactNode;
 };
 
-type Layout = "list" | "grid" | "segment";
+type Layout = "list" | "card" | "segment";
 
 type Props = {
   name: string;
@@ -17,24 +17,11 @@ type Props = {
   onChange: (value: string) => void;
 
   layout?: Layout;
-  columns?: number;
 };
 
-export default function SRadioGroup({
-  name,
-  options,
-  value,
-  onChange,
-  layout = "list",
-  columns = 2,
-}: Props) {
+export default function SRadioGroup({ name, options, value, onChange, layout = "list" }: Props) {
   return (
-    <div
-      className="sui-radio"
-      data-layout={layout}
-      style={layout === "grid" ? ({ "--cols": String(columns) } as CSSProperties) : undefined}
-      role="radiogroup"
-    >
+    <div className="sui-radio" data-layout={layout} role="radiogroup">
       {options.map((o) => {
         const checked = o.value === value;
 

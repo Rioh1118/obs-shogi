@@ -1,0 +1,92 @@
+@use "@/index.scss" as index;
+
+.layoutPreview {
+  width: 100%;
+  max-width: 28rem;
+  height: 17.6rem;
+  display: grid;
+  border: 1px solid index.$stroke-weak;
+  background: index.$color-primary-dark;
+
+  &--standard {
+    grid-template: minmax(0, 1fr) 4.4rem / 4rem 3.6rem minmax(0, 1fr) 3.6rem 6rem;
+    grid-template-areas:
+      "list gote-hand board sente-hand moves"
+      "list candidates candidates candidates candidates";
+
+    .layoutPreview__part--gote-hand {
+      margin: index.$space-1 0 3.2rem;
+    }
+
+    .layoutPreview__part--sente-hand {
+      margin: 3.2rem 0 index.$space-1;
+    }
+
+    .layoutPreview__part--board {
+      margin: index.$space-1;
+    }
+  }
+
+  &--wide-board {
+    grid-template: 1.2rem minmax(0, 1fr) minmax(0, 1fr) 1.2rem / 4rem 11.2rem minmax(0, 1fr);
+    grid-template-areas:
+      "list gote-hand candidates"
+      "list board candidates"
+      "list board moves"
+      "list sente-hand moves";
+
+    .layoutPreview__part--gote-hand,
+    .layoutPreview__part--sente-hand {
+      margin: 0 index.$space-1;
+    }
+
+    .layoutPreview__part--board {
+      margin: index.$space-1;
+    }
+  }
+
+  &__part {
+    min-width: 0;
+    display: grid;
+    place-items: center;
+    color: index.$color-text-muted;
+
+    @each $part in (list, gote-hand, board, sente-hand, moves, candidates) {
+      &--#{$part} {
+        grid-area: #{$part};
+      }
+    }
+
+    &--list {
+      border-right: 1px solid index.$stroke-weak;
+    }
+
+    &--moves {
+      border-left: 1px solid index.$stroke-weak;
+    }
+
+    &--candidates {
+      border-top: 1px solid index.$stroke-weak;
+    }
+
+    &--gote-hand,
+    &--sente-hand {
+      background: url("/src/assets/hand.png") center / cover;
+    }
+
+    &--board {
+      background: index.$color-secondary-dark url("/src/assets/board.jpg") center / cover;
+      color: index.$color-text-dark-1;
+    }
+  }
+
+  &--wide-board &__part--moves,
+  &--wide-board &__part--candidates {
+    border-left: 1px solid index.$stroke-weak;
+  }
+
+  &--wide-board &__part--candidates {
+    border-top: 0;
+    border-bottom: 1px solid index.$stroke-weak;
+  }
+}

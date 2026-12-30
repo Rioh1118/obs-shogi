@@ -1,32 +1,21 @@
 @use "@/index.scss" as index;
 
-.pos-search__results {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 .pos-search__empty {
-  padding: index.$space-8 index.$space-10;
+  padding: index.$space-2 index.$space-4;
   background: index.$color-primary-dark;
   color: index.$color-text-muted;
   overflow-wrap: anywhere;
   word-break: auto-phrase;
 
-  &--error {
-    color: index.$color-danger-text;
+  > p {
+    margin: 0;
   }
 }
 
-.pos-search__notice {
-  flex-shrink: 0;
-  padding: index.$space-3 index.$space-10;
-  background: index.$surface-warning;
-  font-size: index.$font-aux;
+.pos-search__emptyTitle {
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
-  overflow-wrap: anywhere;
+  font-weight: index.$weight-strong;
 }
 
 .pos-search__listVirtual {

@@ -12,9 +12,9 @@ vi.mock("@/shared/ui/Modal", () => ({
 function conflictFor(fileName: string): FileConflictState {
   return {
     request: {
-      kind: "create_file",
-      parentPath: "/root",
-      options: { fileName, format: "kif", gameInfo: {}, initialPosition: { preset: "HIRATE" } },
+      kind: "rename_file",
+      path: "/root/old.kif",
+      newName: fileName,
     },
     error: {
       code: "already_exists",
@@ -26,32 +26,20 @@ function conflictFor(fileName: string): FileConflictState {
 
 afterEach(() => cleanup());
 
-function meta(): [string, string][] {
-  const terms = [...document.querySelectorAll("dt")];
-  return terms.map((dt) => [dt.textContent ?? "", dt.nextElementSibling?.textContent ?? ""]);
-}
-
 describe("FileConflictDialog", () => {
   test("題と理由、衝突した相手を出し、キャンセルで閉じる", () => {
     const onCancel = vi.fn();
     render(
       <FileConflictDialog
+        rootPath="/root"
         conflict={conflictFor("a.kif")}
         onCancel={onCancel}
         onSubmitRename={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-      "同名のファイルが既に存在します",
-    );
-    expect(meta()).toEqual([
-      ["操作", "作成"],
-      ["種別", "ファイル"],
-      ["入力した名前", "a.kif"],
-      ["保存先 / 移動先", "/root"],
-      ["既に存在する項目", "/root/a.kif"],
-    ]);
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("「a.kif」は既にあります");
+    expect(screen.getByText(/^場所/).textContent).toBe("場所: /");
 
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -65,6 +53,7 @@ describe("FileConflictDialog", () => {
 
     const { rerender } = render(
       <FileConflictDialog
+        rootPath="/root"
         conflict={conflictFor("a.kif")}
         onCancel={vi.fn()}
         onSubmitRename={onSubmitRename}
@@ -78,6 +67,7 @@ describe("FileConflictDialog", () => {
 
     rerender(
       <FileConflictDialog
+        rootPath="/root"
         conflict={conflictFor("b.kif")}
         onCancel={vi.fn()}
         onSubmitRename={onSubmitRename}
@@ -85,13 +75,21 @@ describe("FileConflictDialog", () => {
     );
 
     expect(onSubmitRename).toHaveBeenCalledWith("b.kif");
-    expect(screen.getByRole("alert").textContent).toBe("同じ名前のものが既にあります");
+    expect(screen.getByRole("alert").textContent).toBe("この名前も使用されています。");
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("b.kif");
+    expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("「a.kif」は既にあります");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "この名前に変更" }).disabled).toBe(
+      true,
+    );
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "c.kif" } });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   test("別の操作の衝突で開き直したら、入力はその要求名から始まる", () => {
     const { rerender } = render(
       <FileConflictDialog
+        rootPath="/root"
         conflict={conflictFor("a.kif")}
         onCancel={vi.fn()}
         onSubmitRename={vi.fn()}
@@ -103,17 +101,19 @@ describe("FileConflictDialog", () => {
     const other: FileConflictState = {
       ...conflictFor("c.kif"),
       request: {
-        kind: "create_file",
-        parentPath: "/root/研究",
-        options: {
-          fileName: "c.kif",
-          format: "kif",
-          gameInfo: {},
-          initialPosition: { preset: "HIRATE" },
-        },
+        kind: "rename_file",
+        path: "/root/研究/old.kif",
+        newName: "c.kif",
       },
     };
-    rerender(<FileConflictDialog conflict={other} onCancel={vi.fn()} onSubmitRename={vi.fn()} />);
+    rerender(
+      <FileConflictDialog
+        rootPath="/root"
+        conflict={other}
+        onCancel={vi.fn()}
+        onSubmitRename={vi.fn()}
+      />,
+    );
 
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("c.kif");
   });
@@ -121,13 +121,14 @@ describe("FileConflictDialog", () => {
   test("要求名のままでは送れない", () => {
     render(
       <FileConflictDialog
+        rootPath="/root"
         conflict={conflictFor("a.kif")}
         onCancel={vi.fn()}
         onSubmitRename={vi.fn()}
       />,
     );
 
-    const send = screen.getByRole<HTMLButtonElement>("button", { name: "名前を変更" });
+    const send = screen.getByRole<HTMLButtonElement>("button", { name: "この名前に変更" });
     expect(send.disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: " a.kif " } });
     expect(send.disabled).toBe(true);
@@ -141,6 +142,7 @@ describe("FileConflictDialog", () => {
   ])("開いたら %s の %i 文字目までを選ぶ", async (name, end) => {
     render(
       <FileConflictDialog
+        rootPath="/root"
         conflict={conflictFor(name)}
         onCancel={vi.fn()}
         onSubmitRename={vi.fn()}
@@ -153,14 +155,20 @@ describe("FileConflictDialog", () => {
     expect(input.selectionEnd).toBe(end);
   });
 
-  test("名前を変えるときの保存先は、元の項目の親フォルダ", () => {
+  test("名前を変えるときの場所は、元の項目の親フォルダ", () => {
     const rename: FileConflictState = {
       request: { kind: "rename_file", path: "/root/研究/a.kif", newName: "b.kif" },
       error: { code: "already_exists", message: "exists", path: "/root/研究/b.kif" },
     };
-    render(<FileConflictDialog conflict={rename} onCancel={vi.fn()} onSubmitRename={vi.fn()} />);
+    render(
+      <FileConflictDialog
+        rootPath="/root"
+        conflict={rename}
+        onCancel={vi.fn()}
+        onSubmitRename={vi.fn()}
+      />,
+    );
 
-    expect(screen.getByText("元の項目").nextElementSibling?.textContent).toBe("/root/研究/a.kif");
-    expect(screen.getByText("保存先 / 移動先").nextElementSibling?.textContent).toBe("/root/研究");
+    expect(screen.getByText(/^場所/).textContent).toBe("場所: /研究");
   });
 });

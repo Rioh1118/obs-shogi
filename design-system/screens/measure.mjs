@@ -82,7 +82,7 @@ export function measureScreen(opts = {}) {
   const scrollsY = (s) => /(auto|scroll)/.test(s.overflowY);
   const scrollsX = (s) => /(auto|scroll)/.test(s.overflowX);
 
-  const FLOATING = '.notice-layer, .updater-overlay, .toasts';
+  const FLOATING = '.notice-layer, .updater-band';
   const scope = [...document.querySelectorAll('[aria-modal="true"]')].at(-1) ?? null;
   const inScope = (el) => !scope || scope.contains(el) || !!el.closest(FLOATING);
 
@@ -175,7 +175,9 @@ export function measureScreen(opts = {}) {
         const b = cur.getBoundingClientRect();
         const cutY = box.bottom - b.bottom > 3 || b.top - box.top > 3;
         const clamped = s.webkitLineClamp && s.webkitLineClamp !== 'none';
-        if (cutY && !clamped && box.bottom - box.top < 60) {
+        // 行数の上限で省略した文字は、外側の要素でも欠けとして数えない
+        if (cutY && clamped) handled = true;
+        else if (cutY && box.bottom - box.top < 60) {
           push('cut', cur, text, { overY: Math.round(Math.max(box.bottom - b.bottom, b.top - box.top)) });
           handled = true;
         }
@@ -240,7 +242,7 @@ export function measureScreen(opts = {}) {
   }
 
   const LAYERS =
-    '[role="dialog"], [role="menu"], .form__select-menu, .folder-field__menu, [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
+    '[role="dialog"], [role="menu"], .form__select-menu, .folder-field__menu, [role="tooltip"], .modal, .notice-layer, .updater-band, .floating-note, .ovl';
   const layerOf = (el) => el.closest(LAYERS);
 
   const paintsUpTo = (el, other) => {
@@ -251,17 +253,32 @@ export function measureScreen(opts = {}) {
     return false;
   };
 
+  // 折り返した文は、行ごとの範囲で比較する。全体を囲む範囲は、同じ行の前後の文を含むためである。
+  const overlapOf = (a, b) => {
+    let found = null;
+    for (const ra of a.rects) {
+      for (const rb of b.rects) {
+        const left = Math.max(ra.left, rb.left, a.visible.left, b.visible.left);
+        const top = Math.max(ra.top, rb.top, a.visible.top, b.visible.top);
+        const w = Math.min(ra.right, rb.right, a.visible.right, b.visible.right) - left;
+        const h = Math.min(ra.bottom, rb.bottom, a.visible.bottom, b.visible.bottom) - top;
+        if (w > 3 && h > 4 && (!found || w * h > found.w * found.h)) found = { left, top, w, h };
+      }
+    }
+    return found;
+  };
+
   for (let i = 0; i < shown.length; i += 1) {
     for (let j = i + 1; j < shown.length; j += 1) {
       const a = shown[i];
       const b = shown[j];
       if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if (layerOf(a.el) !== layerOf(b.el)) continue;
-      const w = Math.min(a.visible.right, b.visible.right) - Math.max(a.visible.left, b.visible.left);
-      const h = Math.min(a.visible.bottom, b.visible.bottom) - Math.max(a.visible.top, b.visible.top);
-      if (w <= 3 || h <= 4) continue;
-      const mx = Math.max(a.visible.left, b.visible.left) + w / 2;
-      const my = Math.max(a.visible.top, b.visible.top) + h / 2;
+      const shared = overlapOf(a, b);
+      if (!shared) continue;
+      const { w, h } = shared;
+      const mx = shared.left + w / 2;
+      const my = shared.top + h / 2;
       const top = document.elementFromPoint(mx, my);
       if (!top) continue;
       const aOnTop = a.el === top || a.el.contains(top) || top.contains(a.el);
@@ -339,8 +356,20 @@ export function measureScreen(opts = {}) {
     let box = top;
     while (box && box !== document.body && !/fixed|absolute/.test(style(box).position)) box = box.parentElement;
     if (!box || box === document.body || box.contains(el)) return null;
-    const invited = box.closest('[role="menu"], [role="dialog"], [role="tooltip"], [class*="pop"], [class*="menu"], [class*="note"]:not([class*="notice"])');
+    const invited = box.closest('[role="menu"], [role="dialog"], [role="tooltip"], [class*="pop"], [class*="menu"], [class*="note"]:not([class*="notice"]), .notice-layer__passing');
     return invited && !invited.contains(el) ? null : box;
+  };
+  // 透明な要素も、前面にあると、下の操作できる要素を押せなくする
+  const blockerOf = (el, x, y) => {
+    const top = document.elementFromPoint(x, y);
+    if (!top || top === el || el.contains(top) || top.contains(el)) return null;
+    const { width, height } = el.getBoundingClientRect();
+    if (width <= 2 || height <= 2) return null;
+    if (el.disabled || style(el).pointerEvents === 'none' || el.closest('[inert], [aria-hidden="true"]')) return null;
+    const label = top.closest('label');
+    if (label && (label.control === el || label.contains(el))) return null;
+    const invited = top.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="tooltip"], .modal, .notice-layer__passing, .form__select-menu, .folder-field__menu');
+    return invited && !invited.contains(el) ? null : top;
   };
   const paintedUnder = (el, x, y) => {
     const stack = document.elementsFromPoint(x, y);
@@ -373,7 +402,7 @@ export function measureScreen(opts = {}) {
       if (s.position === 'sticky') stuck = cur;
     }
     if (!painted) return null;
-    const invited = painted.closest('[role="menu"], .form__select-menu, .folder-field__menu, [role="dialog"], [role="tooltip"]');
+    const invited = painted.closest('[role="menu"], .form__select-menu, .folder-field__menu, [role="dialog"], [role="tooltip"], .notice-toast');
     if (invited && !invited.contains(el)) return null;
     if (stuck) {
       let host = stuck.parentElement;
@@ -385,7 +414,8 @@ export function measureScreen(opts = {}) {
   for (const t of shown) {
     const v = t.visible;
     const x = (v.left + v.right) / 2;
-    const at = (f) => v.top + (v.bottom - v.top) * f;
+    // elementFromPoint は座標を丸めるので、端から1px以内の点では、隣の要素を返す場合がある。
+    const at = (f) => Math.max(v.top + 1, Math.min(v.bottom - 1, v.top + (v.bottom - v.top) * f));
     const over = coverOf(t.el, x, at(0.5)) ?? [0.2, 0.5, 0.8].map((f) => hiddenBy(t.el, x, at(f))).find(Boolean);
     if (over) push('covered', t.el, `${t.text.slice(0, 20)} ← ${pathOf(over)}`);
     const under = [0.1, 0.5, 0.9].map((f) => paintedUnder(t.el, v.left + (v.right - v.left) * f, at(0.5))).find(Boolean);
@@ -398,7 +428,7 @@ export function measureScreen(opts = {}) {
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     if (cx > 0 && cy > 0 && cx < vw && cy < vh) {
-      const over = coverOf(el, cx, cy);
+      const over = coverOf(el, cx, cy) ?? blockerOf(el, cx, cy);
       if (over) {
         let clippedAway = false;
         let cur = el.parentElement;
@@ -406,7 +436,7 @@ export function measureScreen(opts = {}) {
           const cs = style(cur);
           if (/(hidden|clip|auto|scroll)/.test(cs.overflowY)) {
             const b = cur.getBoundingClientRect();
-            if (cy < b.top || cy > b.bottom) clippedAway = true;
+            if (cy < b.top + 1 || cy > b.bottom - 1) clippedAway = true;
           }
           cur = cur.parentElement;
         }

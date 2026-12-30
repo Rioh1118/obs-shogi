@@ -2,14 +2,14 @@
 
 .stand-clock {
   container-type: inline-size;
-  padding: index.$space-3 index.$space-4;
+  padding: index.$space-2 index.$space-2;
 
   &--top {
     text-align: right;
   }
 
   &--turn {
-    background: index.$surface-now;
+    background: index.$surface-selected;
   }
 
   &--turn.stand-clock--top {
@@ -21,11 +21,11 @@
   }
 
   &--elsewhere.stand-clock--top {
-    margin-top: index.$space-6;
+    margin-top: index.$space-3;
   }
 
   &--elsewhere.stand-clock--bottom {
-    margin-bottom: index.$space-6;
+    margin-bottom: index.$space-3;
   }
 
   &__face {
@@ -43,12 +43,12 @@
   }
 
   &__starting {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__caption {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     white-space: nowrap;
   }
@@ -64,7 +64,7 @@
   }
 
   &__label {
-    font-size: index.$font-hint;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     white-space: nowrap;
   }
@@ -77,18 +77,37 @@
     color: index.$color-text-muted;
 
     &--running {
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
       font-weight: index.$weight-strong;
     }
 
     &--urgent {
-      color: index.$color-danger-text;
+      color: index.$color-danger;
       font-weight: index.$weight-strong;
     }
   }
 
-  // WCAG の達成基準 1.4.3 で、太字の24pxは大きい文字に該当して 3:1、18pxは 4.5:1 が必要になる。赤い数字は 4.5:1 を
-  // 満たさないので、小さくするのは、時間の桁がある表示だけにする。
+  &--inline {
+    container-type: normal;
+    padding: 0 index.$space-2;
+    margin: 0;
+  }
+
+  &--inline &__face {
+    flex-direction: row;
+    align-items: baseline;
+    gap: index.$space-2;
+  }
+
+  &--inline &__main {
+    font-size: index.$font-title;
+    line-height: 1;
+  }
+
+  &--inline &__caption {
+    display: none;
+  }
+
   @container (max-width: 12rem) {
     &__main--hours {
       font-size: index.$font-title;
@@ -96,7 +115,7 @@
   }
 
   &__byoyomi {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-variant-numeric: tabular-nums;
     color: index.$color-text-muted;
     white-space: nowrap;

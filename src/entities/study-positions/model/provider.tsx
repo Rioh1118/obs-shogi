@@ -3,6 +3,7 @@ import {
   loadStudyPositions,
   saveStudyPositions,
 } from "@/entities/study-positions/api/studyPositions";
+import { causeOf } from "@/entities/study-positions/lib/causeOf";
 import { sfenToPositionKey } from "@/entities/study-positions/lib/sfenToPositionKey";
 import { StudyPositionsContext } from "@/entities/study-positions/model/context";
 import type { StudyPositionsContextType } from "@/entities/study-positions/model/context";
@@ -44,7 +45,7 @@ function normalizeStoredPosition(position: StudyPosition): StudyPosition {
 function requirePositionKey(sfen: string): string {
   const key = sfenToPositionKey(sfen);
   if (!key) {
-    throw new Error("Invalid SFEN");
+    throw new Error("局面を読み取れません");
   }
   return key;
 }
@@ -53,28 +54,30 @@ function findByPositionKey(positions: StudyPosition[], key: string): StudyPositi
   return positions.find((p) => sfenToPositionKey(p.sfen) === key);
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
-
 /**
  * 課題局面の一覧を保持して、{@link useStudyPositions} に提供する。マウントした時点で、ファイルから
  * 読み込む。
  */
 export function StudyPositionsProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<StudyPositionsState>({ positions: [], error: null });
+  const [state, setState] = useState<StudyPositionsState>({
+    positions: [],
+    isLoaded: false,
+    error: null,
+  });
   const [enqueue] = useState(createSerialQueue);
 
   const positionsRef = useRef<StudyPosition[]>([]);
 
   const loadingRef = useRef<Promise<void> | null>(null);
 
+  const isLoadedRef = useRef(false);
+
   const unknownFieldsRef = useRef<Omit<StudyPositionsFile, "positions">>({});
 
   const replacePositions = useCallback(
     (positions: StudyPosition[], error: string | null = null) => {
       positionsRef.current = positions;
-      setState({ positions, error });
+      setState({ positions, isLoaded: isLoadedRef.current, error });
     },
     [],
   );
@@ -83,9 +86,10 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
     try {
       const { positions, ...unknownFields } = await loadStudyPositions();
       unknownFieldsRef.current = unknownFields;
+      isLoadedRef.current = true;
       replacePositions(positions.map(normalizeStoredPosition));
     } catch (e) {
-      const message = messageOf(e);
+      const message = causeOf(e);
       replacePositions(positionsRef.current, message);
       throw new Error(`課題局面を読み込めないので、書き込みません（${message}）`);
     }
@@ -106,7 +110,7 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
       try {
         await saveStudyPositions({ ...unknownFieldsRef.current, positions: next });
       } catch (e) {
-        replacePositions(previous, messageOf(e));
+        replacePositions(previous, causeOf(e));
         throw e;
       }
     },
@@ -153,7 +157,7 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
 
         const current = positionsRef.current.find((p) => p.id === input.id);
         if (!current) {
-          throw new Error("Study position not found");
+          throw new Error("この課題局面は、もう削除されています");
         }
 
         const updated = normalizeStoredPosition({
@@ -169,7 +173,7 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
         const key = requirePositionKey(updated.sfen);
         const others = positionsRef.current.filter((p) => p.id !== updated.id);
         if (findByPositionKey(others, key)) {
-          throw new Error("Another study position already exists for this position");
+          throw new Error("同じ局面が、もう保存されています");
         }
 
         await commitPositions(positionsRef.current.map((p) => (p.id === updated.id ? updated : p)));

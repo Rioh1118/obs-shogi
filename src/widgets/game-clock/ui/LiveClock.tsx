@@ -14,11 +14,12 @@ type Props = {
   game: Extract<GameSessionView, { kind: "live" }>;
   side: Side;
   placement: "top" | "bottom";
+  inline: boolean;
   /** 盤が対局の記録先ではない棋譜を表示している場合に true である。 */
   elsewhere: boolean;
 };
 
-export default function LiveClock({ game, side, placement, elsewhere }: Props) {
+export default function LiveClock({ game, side, placement, inline, elsewhere }: Props) {
   const { clocks } = game;
   const now = useNow(tickIntervalMs(clocks));
 
@@ -34,6 +35,7 @@ export default function LiveClock({ game, side, placement, elsewhere }: Props) {
       className={[
         "stand-clock",
         `stand-clock--${placement}`,
+        inline && "stand-clock--inline",
         isTurn && "stand-clock--turn",
         elsewhere && "stand-clock--elsewhere",
       ]
@@ -46,7 +48,7 @@ export default function LiveClock({ game, side, placement, elsewhere }: Props) {
         {elsewhere && (
           <>
             <span className="stand-clock__caption">対局の時計</span>
-            <span className="stand-clock__who" title={name}>
+            <span className="stand-clock__who" title={name || sideLabel(side)}>
               {name === "" ? sideLabel(side) : `${sideGlyph(side)}${name}`}
             </span>
           </>

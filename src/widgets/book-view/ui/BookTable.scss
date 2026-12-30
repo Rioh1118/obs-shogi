@@ -8,7 +8,7 @@
   min-height: 0;
   overflow-y: auto;
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
   &__grid {
@@ -25,25 +25,25 @@
     top: 0;
 
     height: var(--th-h);
-    padding: 0 index.$space-4;
+    padding: 0 index.$space-2;
     text-align: left;
 
-    background: index.$surface-dock;
+    background: index.$color-primary-dark;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
   th:first-child,
   td:first-child {
-    padding-left: var(--pane-px, #{index.$space-7});
+    padding-left: var(--pane-px, #{index.$space-3});
   }
 
   th,
   &__sort {
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     font-weight: index.$weight-strong;
-    font-size: index.$font-hint;
+    font-size: index.$font-body;
     letter-spacing: 0.09em;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__sort {
@@ -53,11 +53,11 @@
 
     padding: index.$space-1 0;
     border: 0;
-    background: index.$surface-dock;
+    background: index.$color-primary-dark;
     cursor: pointer;
 
     &:hover {
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &:focus-visible {
@@ -67,7 +67,7 @@
   }
 
   &__sort--active {
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__caret {
@@ -95,17 +95,55 @@
     width: 12rem;
   }
 
+  @container dock (max-width: 72rem) {
+    &__th--move {
+      width: 8rem;
+    }
+    &__th--num {
+      width: 6.4rem;
+    }
+    &__th--count {
+      width: 12rem;
+    }
+    &__th--ponder {
+      width: 8rem;
+    }
+  }
+
   th.book-table__th--num,
   th.book-table__th--count,
   td.book-table__num,
   td.book-table__count {
-    padding-right: index.$space-9;
+    padding-right: index.$space-4;
     text-align: right;
+  }
+
+  // 「この先」を読める幅がない場合は、「応手」の列を表示しない
+  @container dock (max-width: 46rem) {
+    &__th--move {
+      width: 7.2rem;
+    }
+    th.book-table__th--num,
+    th.book-table__th--count,
+    td.book-table__num,
+    td.book-table__count {
+      padding-right: index.$space-2;
+    }
+    &__th--num {
+      width: 5.6rem;
+    }
+    &__th--count {
+      width: 8.8rem;
+    }
+    &__th--ponder,
+    &__row > :nth-child(5) {
+      display: none;
+    }
   }
 
   td {
     height: var(--row-h);
-    padding: 0 index.$space-4;
+    padding: 0 index.$space-2;
     border-bottom: 1px solid index.$stroke-weak;
 
     white-space: nowrap;
@@ -119,7 +157,7 @@
 
   &__num,
   &__count-num {
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
   }
 
@@ -131,7 +169,7 @@
   }
 
   &__dim {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__count {
@@ -145,7 +183,7 @@
 
   &__bar {
     position: absolute;
-    inset: auto index.$space-9 index.$space-1 index.$space-9;
+    inset: auto index.$space-4 index.$space-1 index.$space-4;
     height: 0.3rem;
     background-color: index.$stroke-weak;
     overflow: hidden;
@@ -164,6 +202,6 @@
   }
 
   &__empty {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 }

@@ -1,26 +1,18 @@
 @use "@/index.scss" as index;
 
 .pos-search-cont {
-  flex: none;
-  background: index.$color-primary-dark;
+  min-height: index.$line-body;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 index.$space-2;
+  background: index.$surface-selected;
+  color: index.$color-text-primary;
 
-  &__head {
-    margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+  > span {
+    white-space: nowrap;
   }
 
-  &__body {
-    min-height: 2rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: 0 index.$space-5;
-    font-size: index.$font-body;
-    color: index.$color-text-primary;
-
-    &.is-muted {
-      color: index.$color-text-muted;
-    }
+  &.is-muted {
+    color: index.$color-text-muted;
   }
 }

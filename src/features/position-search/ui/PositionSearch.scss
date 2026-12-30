@@ -1,0 +1,6 @@
+@use "@/index.scss" as index;
+
+.pos-search__refusal {
+  flex: none;
+  padding: 0 index.$space-4 index.$space-2;
+}

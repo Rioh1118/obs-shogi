@@ -2,7 +2,8 @@ import type { PlayerNames } from "@/entities/file-tree/lib/playerNames";
 import type { NewKifuFile } from "@/entities/file-tree/model/useNewKifuFile";
 import { KIFU_FORMAT_OPTIONS } from "@/entities/kifu/model/kifu";
 import FolderField from "@/shared/ui/Form/FolderField";
-import Select from "@/shared/ui/Form/Select";
+import FormField from "@/shared/ui/Form/FormField";
+import Segment from "@/shared/ui/Form/Segment";
 import TextInput from "@/shared/ui/Form/TextInput";
 
 type FileProps = {
@@ -11,63 +12,45 @@ type FileProps = {
   idPrefix: string;
 };
 
-/** 「ファイル名」と「形式」の入力欄 */
-export function KifuNameFields({ file, idPrefix }: FileProps) {
+/** 「ファイル名」「形式」「保存先」の入力欄 */
+export function KifuFileFields({ file, idPrefix }: FileProps) {
+  const { saveDir } = file;
+
   return (
     <>
       <TextInput
         label="ファイル名"
         id={`${idPrefix}-file-name`}
-        placeholder="45角戦法"
+        placeholder="例: 45角戦法"
         value={file.name}
         onChange={(e) => file.setName(e.target.value)}
+        problem={file.nameProblem}
         required
       />
-      <Select
+      <Segment
         label="形式"
-        id={`${idPrefix}-format`}
         options={KIFU_FORMAT_OPTIONS}
         value={file.format}
         onChange={file.setFormat}
+      />
+      <FolderField
+        label="保存先"
+        id={`${idPrefix}-dir`}
+        value={saveDir.dir ?? ""}
+        folders={saveDir.folders}
+        recent={saveDir.recent}
+        separator={saveDir.separator}
+        onChange={saveDir.setDir}
+        loading={saveDir.loading}
+        disabled={file.isCreating}
+        problem={saveDir.problem}
+        onPick={saveDir.pick}
       />
     </>
   );
 }
 
-/** 「保存先」の入力欄 */
-export function SaveDirField({
-  file,
-  idPrefix,
-  onChange,
-}: FileProps & {
-  /** 保存先を変更した時点で呼び出す */
-  onChange?: () => void;
-}) {
-  const { saveDir, isCreating } = file;
-
-  const handleChange = (dir: string) => {
-    saveDir.setDir(dir);
-    onChange?.();
-  };
-
-  return (
-    <FolderField
-      label="保存先"
-      id={`${idPrefix}-dir`}
-      value={saveDir.dir ?? ""}
-      folders={saveDir.folders}
-      recent={saveDir.recent}
-      separator={saveDir.separator}
-      onChange={handleChange}
-      loading={saveDir.loading}
-      disabled={isCreating}
-      problem={saveDir.problem}
-      onPick={saveDir.pick}
-    />
-  );
-}
-
-/** 「先手名」と「後手名」の入力欄 */
+/** 先手と後手の名前の入力欄 */
 export function PlayerNameFields({
   names,
   onChange,
@@ -78,21 +61,19 @@ export function PlayerNameFields({
   idPrefix: string;
 }) {
   return (
-    <>
+    <FormField horizontal>
       <TextInput
-        label="先手名"
+        label="先手（任意）"
         id={`${idPrefix}-black`}
-        placeholder="Player1"
         value={names.black}
         onChange={(e) => onChange({ ...names, black: e.target.value })}
       />
       <TextInput
-        label="後手名"
+        label="後手（任意）"
         id={`${idPrefix}-white`}
-        placeholder="Player2"
         value={names.white}
         onChange={(e) => onChange({ ...names, white: e.target.value })}
       />
-    </>
+    </FormField>
   );
 }

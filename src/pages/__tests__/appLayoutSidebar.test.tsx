@@ -7,6 +7,10 @@ import type { ReactNode } from "react";
 const game = { hasKifu: false };
 const clearSelection = vi.fn();
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const mocked = {
@@ -61,6 +65,10 @@ vi.mock(
 vi.mock(
   "@/widgets/game-clock/ui/StandClock",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
+);
+vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
 );
 vi.mock(
   "@/pages/AppModalLayer",

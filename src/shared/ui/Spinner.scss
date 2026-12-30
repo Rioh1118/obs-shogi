@@ -6,14 +6,14 @@
   color: index.$color-text-muted;
 
   &--inline {
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &--area {
     height: 100%;
     flex-direction: column;
     justify-content: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   &__ring {
@@ -27,11 +27,11 @@
 
   &__text {
     display: inline-flex;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__count {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
     font-variant-numeric: tabular-nums;
   }
 }

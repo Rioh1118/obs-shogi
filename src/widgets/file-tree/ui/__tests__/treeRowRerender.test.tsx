@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createContext, useContext, useState } from "react";
 import { act, cleanup, render } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
 
@@ -130,7 +131,11 @@ function Harness() {
 }
 
 beforeEach(() => {
-  render(<Harness />);
+  render(
+    <MemoryRouter>
+      <Harness />
+    </MemoryRouter>,
+  );
   counts.fileRows.length = 0;
 });
 afterEach(() => cleanup());

@@ -1,4 +1,5 @@
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { Keyboard } from "lucide-react";
 import { keyLabel, type RecordedKeys } from "@/entities/keybinding";
 import type { KeybindingSearch } from "@/features/settings/lib/keybindingFilter";
 import SCheckbox from "@/features/settings/ui/kit/SCheckbox";
@@ -21,6 +22,8 @@ type Props = {
   onKeySearchEnd: () => void;
   disabled: boolean;
   platform: Platform;
+  /** 右端に表示するボタン */
+  children: ReactNode;
 };
 
 export function KeybindingTools({
@@ -31,6 +34,7 @@ export function KeybindingTools({
   onKeySearchEnd,
   disabled,
   platform,
+  children,
 }: Props) {
   const [keySearching, setKeySearching] = useState(false);
 
@@ -64,6 +68,7 @@ export function KeybindingTools({
         disabled={disabled}
         onClick={() => setKeySearching((on) => !on)}
       >
+        <Keyboard size={14} aria-hidden="true" />
         キーで検索
       </Button>
       <SCheckbox
@@ -73,6 +78,7 @@ export function KeybindingTools({
       >
         変更したものだけ
       </SCheckbox>
+      <div className="kbTab__fileActions">{children}</div>
     </div>
   );
 }

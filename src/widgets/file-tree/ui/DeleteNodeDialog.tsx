@@ -11,16 +11,13 @@ type Props = {
 export default function DeleteNodeDialog({ node, isDeleting, onConfirm, onCancel }: Props) {
   return (
     <ConfirmDialog
-      title={
-        node.isDirectory
-          ? `「${node.name}」フォルダを削除しますか？`
-          : `「${node.name}」を削除しますか？`
-      }
+      title={`「${node.name}」を削除しますか？`}
       subtitle={
         node.isDirectory
-          ? "フォルダ内のファイルもすべて完全に削除されます。この操作は取り消せません。"
-          : "ファイルは完全に削除されます。この操作は取り消せません。"
+          ? "フォルダと、中のすべてのファイルを削除します。元に戻せません。"
+          : "ファイルを削除します。元に戻せません。"
       }
+      confirmLabel={node.isDirectory ? "フォルダを削除" : "削除"}
       isLoading={isDeleting}
       onConfirm={onConfirm}
       onCancel={onCancel}

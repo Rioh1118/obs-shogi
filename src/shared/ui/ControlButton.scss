@@ -4,8 +4,8 @@
   min-width: 0;
   height: 4rem;
   border: 0;
-  background: index.$color-primary-black;
-  color: index.$color-text-strong;
+  background: index.$color-primary-dark;
+  color: index.$color-text-muted;
 
   display: grid;
   place-items: center;
@@ -13,20 +13,14 @@
   user-select: none;
   cursor: pointer;
 
-  & + & {
-    border-left: 1px solid index.$stroke-weak;
-  }
-
-  &:hover {
-    background: index.$color-primary-light;
-  }
-
-  &:active {
-    background: index.$surface-selected;
+  &:hover:not(:disabled) {
+    background: index.$surface-hover;
+    color: index.$color-text-primary;
   }
 
   &[aria-pressed="true"] {
     background: index.$surface-selected;
+    color: index.$color-text-primary;
     font-weight: index.$weight-strong;
   }
 
@@ -37,8 +31,6 @@
 
   &:disabled {
     cursor: default;
-    background: index.$color-primary-black;
-    color: index.$color-text-faint;
-    opacity: 0.45;
+    color: index.$color-text-disabled;
   }
 }

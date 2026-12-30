@@ -27,7 +27,7 @@ type RecordFormat = (typeof RECORD_FORMATS)[number];
 
 type StartKind = "current" | "handicap";
 
-/** 対局を開始するモーダルの入力の値。 */
+/** 対局を開始するパネルの入力の値。 */
 export type GameStartForm = {
   start: StartKind;
   handicap: HandicapPreset;

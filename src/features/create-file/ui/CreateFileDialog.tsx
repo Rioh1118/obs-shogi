@@ -3,21 +3,34 @@ import { useStudyPositions } from "@/entities/study-positions/model/useStudyPosi
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Modal from "@/shared/ui/Modal";
-import ModalHead from "@/shared/ui/ModalHead";
+import { PageHead } from "@/shared/ui/page-head/PageHead";
 import { unsavedWorkName } from "@/features/create-file/lib/unsavedWork";
 import { useOpenCreatedKifu } from "@/features/create-file/model/useOpenCreatedKifu";
 import CreateFileTabs, { type CreateFileTab } from "@/features/create-file/ui/CreateFileTabs";
 import KifuImportForm from "@/features/create-file/ui/KifuImportForm";
 import PositionEditor, { type EditorFace } from "@/features/position-editor";
-import "@/features/create-file/ui/CreateFileModal.scss";
+import "@/features/create-file/ui/CreateFileDialog.scss";
 
 type Props = {
   initialDir: string | undefined;
   initialTab: CreateFileTab;
-  closeModal: () => void;
+  /** 最初に盤に表示する課題局面の SFEN */
+  initialSfen: string | undefined;
+  /** 作成しないで閉じた場合に表示する画面の名前。作業画面の場合は `undefined` */
+  backTo: string | undefined;
+  onBack: () => void;
+  /** 作成した棋譜を開いた後に呼び出す */
+  onDone: () => void;
 };
 
-export default function CreateFileDialog({ initialDir, initialTab, closeModal }: Props) {
+export default function CreateFileDialog({
+  initialDir,
+  initialTab,
+  initialSfen,
+  backTo,
+  onBack,
+  onDone,
+}: Props) {
   const { state: studyState } = useStudyPositions();
   const openCreatedKifu = useOpenCreatedKifu();
 
@@ -42,7 +55,7 @@ export default function CreateFileDialog({ initialDir, initialTab, closeModal }:
       setIsConfirmingClose(true);
       return;
     }
-    closeModal();
+    onBack();
   };
 
   const selectTab = (next: CreateFileTab, by: "press" | "arrow") => {
@@ -53,16 +66,20 @@ export default function CreateFileDialog({ initialDir, initialTab, closeModal }:
 
   const handleCreated = (absPath: string) => {
     openCreatedKifu(absPath);
-    closeModal();
+    onDone();
   };
 
   return (
-    <Modal onClose={requestClose} label="棋譜を作成" variant="workspace" size="xl" scroll="none">
-      <div className="create-file-modal">
-        <ModalHead title="棋譜を作成" />
-        <CreateFileTabs selected={tab} disabled={isBusy} onSelect={selectTab} />
+    <Modal onClose={requestClose} label="棋譜を作成" variant="page">
+      <div className="create-file">
+        <PageHead
+          title="棋譜を作成"
+          onBack={requestClose}
+          backTo={backTo}
+          aside={<CreateFileTabs selected={tab} disabled={isBusy} onSelect={selectTab} />}
+        />
 
-        <div className="create-file-modal__body">
+        <div className="create-file__body">
           <KifuImportForm
             hidden={tab !== "import"}
             focusOnShow={focusImportOnShow}
@@ -78,6 +95,7 @@ export default function CreateFileDialog({ initialDir, initialTab, closeModal }:
             onFaceChange={setFace}
             studyPositions={studyState.positions}
             initialDir={initialDir}
+            initialSfen={initialSfen}
             onCreated={handleCreated}
             onDirtyChange={setIsPositionEdited}
             onClose={requestClose}
@@ -87,11 +105,11 @@ export default function CreateFileDialog({ initialDir, initialTab, closeModal }:
 
         {isConfirmingClose && (
           <ConfirmDialog
-            title={`${unsaved}は保存されません。`}
-            subtitle="閉じると削除されます。"
-            confirmLabel="捨てる"
-            cancelLabel="閉じない"
-            onConfirm={() => closeModal()}
+            title="作成を中止しますか？"
+            subtitle={`${unsaved}と、入力した内容がなくなります。`}
+            confirmLabel="中止"
+            cancelLabel="作成を続ける"
+            onConfirm={onBack}
             onCancel={() => setIsConfirmingClose(false)}
           />
         )}

@@ -11,7 +11,7 @@ $edge-hit-size: 6px;
   flex-direction: column;
   overflow: hidden;
 
-  border: 1px solid index.$stroke;
+  border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-surface;
   background: index.$color-primary-dark;
   box-shadow: index.$shadow-overlay;
@@ -29,12 +29,12 @@ $edge-hit-size: 6px;
   position: relative;
   display: flex;
   align-items: center;
-  gap: index.$space-3;
+  gap: index.$space-2;
   flex-shrink: 0;
 
   height: index.$floating-note-header-height;
   min-height: index.$floating-note-header-height;
-  padding: 0 index.$space-2 0 index.$space-6;
+  padding: 0 index.$space-1 0 index.$space-3;
   border-bottom: 1px solid index.$stroke-weak;
 
   user-select: none;
@@ -62,7 +62,7 @@ $edge-hit-size: 6px;
   transform: translate(-50%, -50%);
   width: 1.8rem;
   height: 2px;
-  background: index.$stroke;
+  background: index.$stroke-weak;
 }
 
 .floating-note__drag-area:hover .floating-note__drag-grip {
@@ -78,7 +78,7 @@ $edge-hit-size: 6px;
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: index.$space-2;
+  gap: index.$space-1;
   flex-shrink: 0;
 }
 
@@ -96,14 +96,14 @@ $edge-hit-size: 6px;
   background: index.$color-primary-dark;
 
   color: index.$color-text-muted;
-  font-size: index.$font-lead;
+  font-size: index.$font-body;
   line-height: 1;
   cursor: pointer;
 }
 
 .floating-note__close:hover {
   background: index.$surface-hover;
-  color: index.$color-text-strong;
+  color: index.$color-text-primary;
 }
 
 .floating-note__body {
@@ -112,7 +112,7 @@ $edge-hit-size: 6px;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: index.$space-2;
+  padding: index.$space-1;
 }
 
 .floating-note__resize {

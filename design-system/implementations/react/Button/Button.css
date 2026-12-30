@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--lm-space-4);
+  gap: var(--lm-space-2);
   padding: var(--lm-button-space-block) var(--lm-button-space-inline);
   border: var(--lm-focus-ring-width) solid transparent;
   border-radius: var(--lm-button-radius);
@@ -22,6 +22,13 @@
   background-color: var(--lm-button-color-background-secondary);
   color: var(--lm-button-color-text-secondary);
   border-color: var(--lm-button-color-border-secondary);
+  font-weight: var(--lm-font-weight-regular);
+}
+
+.lm-button--danger {
+  background-color: transparent;
+  color: var(--lm-button-color-text-danger);
+  border-color: var(--lm-button-color-border-danger);
 }
 
 .lm-button:hover:not(:disabled) {
@@ -35,5 +42,7 @@
 
 .lm-button:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  background-color: transparent;
+  color: var(--lm-color-text-disabled);
+  border-color: var(--lm-color-border-weak);
 }

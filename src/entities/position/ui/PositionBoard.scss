@@ -1,0 +1,34 @@
+@use "@/index.scss" as index;
+@use "@/entities/position/ui/handStrip" as strip;
+
+.position-board {
+  @include strip.sizes;
+
+  width: var(--board-w);
+  display: grid;
+  gap: index.$space-1;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  user-select: none;
+
+  &__side {
+    @include strip.row;
+  }
+
+  &__turn {
+    @include strip.turn;
+  }
+
+  &__stand {
+    @include strip.stand;
+  }
+
+  &__piece {
+    @include strip.piece;
+    pointer-events: none;
+  }
+
+  &__count {
+    @include strip.count;
+  }
+}

@@ -1,7 +1,8 @@
-import { BookOpen, Library, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucide-react";
+import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucide-react";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
-import Title from "@/shared/ui/Title";
+import { Brand } from "@/shared/ui/Brand";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
+import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useHeaderCenterInfo } from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
 import { useHeaderCommands } from "@/widgets/app-layout-header/model/useHeaderCommands";
 import { HeaderDocument } from "@/widgets/app-layout-header/ui/HeaderDocument";
@@ -16,8 +17,9 @@ type Props = {
 
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const info = useHeaderCenterInfo();
+  const { params } = useURLParams();
   const openOfficialSite = useOpenOfficialSite();
-  const { openSettings, openStudyPositions, openKifuHeader, openGameStart } = useHeaderCommands({
+  const { openSettings, openKifuHeader, openGameStart, gameStartRefusal } = useHeaderCommands({
     hasKifu: info.hasKifu,
     isSidebarOpen,
     toggleSidebar,
@@ -27,7 +29,11 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
 
   return (
     <TitleBarContent>
-      <header className="app-header">
+      <header
+        className={
+          params.modal === "settings" ? "app-header app-header--behind-settings" : "app-header"
+        }
+      >
         <HeaderIconButton
           className="app-header__toggle"
           command="sidebar.toggle"
@@ -37,26 +43,17 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
           onClick={toggleSidebar}
         />
 
-        <div className="app-header__brand">
-          <img className="app-header__mark" src="/icon.svg" alt="" width={16} height={19} />
-          <Title as="div" variant="header" />
-        </div>
+        <Brand />
 
         <HeaderDocument info={info} onEdit={openKifuHeader} />
 
         <div className="app-header__actions">
-          <HeaderIconButton
-            className="app-header__action"
+          <HeaderTextButton
             command="game.start"
             label="対局を始める"
             icon={Swords}
+            refusal={gameStartRefusal}
             onClick={openGameStart}
-          />
-          <HeaderTextButton
-            command="studyPositions.open"
-            label="課題局面"
-            icon={Library}
-            onClick={openStudyPositions}
           />
           <HeaderTextButton
             command="settings.open"

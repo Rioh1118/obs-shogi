@@ -2,8 +2,7 @@
 
 .titlebar {
   height: index.$titlebar-height;
-  background: index.$surface-titlebar;
-  border-bottom: 1px solid index.$stroke-weak;
+  background: index.$color-primary-dark;
   display: flex;
   align-items: center;
   user-select: none;
@@ -11,11 +10,11 @@
   z-index: index.$z-titlebar;
 
   &--dots {
-    padding: 0 index.$space-5 0 index.$space-6;
+    padding: 0 index.$space-2 0 index.$space-3;
   }
 
   &--flat {
-    padding-left: index.$space-6;
+    padding-left: index.$space-3;
   }
 
   &__slot {
@@ -42,7 +41,7 @@
   }
 
   &--dots &__buttons {
-    gap: index.$space-4;
+    gap: index.$space-2;
 
     button {
       width: index.$window-button-size;
@@ -51,30 +50,43 @@
       display: flex;
       align-items: center;
       border: none;
-      background: #555;
+      background: index.$stroke-strong;
       cursor: pointer;
       padding: index.$window-button-padding;
 
       svg {
-        stroke: rgba(index.$color-primary-black, 0.7);
+        stroke: rgba(index.$color-primary-dark, 0.7);
         stroke-width: 3;
         width: index.$window-button-size;
         height: index.$window-button-size;
       }
 
-      &.close {
-        background-color: index.$color-window-close;
-      }
-      &.minimize {
-        background-color: index.$color-window-minimize;
-      }
-      &.maximize {
-        background-color: index.$color-window-maximize;
+      svg {
+        opacity: 0;
       }
 
       &:hover {
         filter: brightness(1.2);
       }
+    }
+  }
+
+  &--dots &__buttons:hover,
+  &--dots &__buttons:focus-within {
+    svg {
+      opacity: 1;
+    }
+
+    .close {
+      background: index.$color-window-close;
+    }
+
+    .minimize {
+      background: index.$color-window-minimize;
+    }
+
+    .maximize {
+      background: index.$color-window-maximize;
     }
   }
 
@@ -85,7 +97,7 @@
     place-items: center;
     border: none;
     padding: 0;
-    background: index.$surface-titlebar;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
     cursor: pointer;
 
@@ -100,11 +112,11 @@
 
     &:hover {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &.close:hover {
-      background: index.$color-danger-solid;
+      background: index.$color-danger;
       color: index.$color-text-dark-1;
     }
   }

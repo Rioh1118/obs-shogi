@@ -39,9 +39,14 @@ const squares = (): HTMLElement[] => [
 const piecesOnBoard = (): HTMLElement[] => [
   ...document.querySelectorAll<HTMLElement>(".pos-editor__square .piece"),
 ];
-const piecesInStands = (): HTMLElement[] => [
-  ...document.querySelectorAll<HTMLElement>(".pos-editor__stack-piece"),
+const stacks = (): HTMLElement[] => [
+  ...document.querySelectorAll<HTMLElement>(".pos-editor__stack"),
 ];
+const piecesInStands = (): number =>
+  stacks().reduce(
+    (sum, el) => sum + Number(el.querySelector(".pos-editor__count")?.textContent ?? 1),
+    0,
+  );
 
 describe("PositionEditor", () => {
   test("升は81個", () => {
@@ -52,13 +57,13 @@ describe("PositionEditor", () => {
   test("平手は40枚が盤に載る", () => {
     render(<EditorInModal />);
     expect(piecesOnBoard()).toHaveLength(40);
-    expect(piecesInStands()).toHaveLength(0);
+    expect(stacks()).toHaveLength(0);
   });
 
   test("駒落ちは落とした分だけ減り、駒台には出ない", () => {
     renderSeeded(stateFromPreset("2"));
     expect(piecesOnBoard()).toHaveLength(38);
-    expect(piecesInStands()).toHaveLength(0);
+    expect(stacks()).toHaveLength(0);
   });
 
   test("左上の升が9一", () => {
@@ -71,32 +76,26 @@ describe("PositionEditor", () => {
   test("駒台は先後で2つ", () => {
     renderSeeded(emptyState());
     expect(document.querySelectorAll(".pos-editor__stand")).toHaveLength(2);
-    expect(screen.getByText("☗先手の駒台")).toBeTruthy();
-    expect(screen.getByText("☖後手の駒台")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "☗先手の駒台" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "☖後手の駒台" })).toBeTruthy();
   });
 
-  test("持ち駒は枚数のぶんだけ重ねて描く", () => {
-    const state = emptyState();
-    state.hands[Color.Black].FU = 3;
-    state.hands[Color.White].KI = 2;
-    renderSeeded(state);
-
-    expect(piecesInStands()).toHaveLength(5);
-  });
-
-  test("持ち駒の枚数を数字で出さない", () => {
+  test("持ち駒は種類ごとに1つ描いて、2枚以上の場合だけ枚数を数字で示す", () => {
     const state = emptyState();
     state.hands[Color.Black].FU = 18;
+    state.hands[Color.Black].KI = 1;
     renderSeeded(state);
 
-    expect(screen.queryByText(/18/)).toBeNull();
-    expect(screen.queryByText(/×/)).toBeNull();
+    expect(stacks().map((el) => [el.dataset.kind, el.textContent])).toEqual([
+      ["FU", "18"],
+      ["KI", ""],
+    ]);
   });
 
   test("持ち駒が無い駒台は空のまま描かれる", () => {
     renderSeeded(emptyState());
     expect(document.querySelectorAll(".pos-editor__stand")).toHaveLength(2);
-    expect(piecesInStands()).toHaveLength(0);
+    expect(stacks()).toHaveLength(0);
   });
 
   test("盤と駒台を合わせて、種の駒が1枚も欠けない", () => {
@@ -107,6 +106,6 @@ describe("PositionEditor", () => {
     state.hands[Color.White].FU = 1;
 
     renderSeeded(state);
-    expect(piecesOnBoard().length + piecesInStands().length).toBe(40);
+    expect(piecesOnBoard().length + piecesInStands()).toBe(40);
   });
 });

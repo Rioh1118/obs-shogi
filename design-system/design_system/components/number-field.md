@@ -12,7 +12,7 @@
 
 ## 構成
 
-- 1つの枠線（`color.border.strong`、`radius.control`）の中に、減らすボタン、入力欄、増やすボタンを配置する。背景は `color.surface.field`、3つの間の線は `color.border.default` である
+- 1つの枠線（`color.border.strong`、`radius.control`）の中に、減らすボタン、入力欄、増やすボタンを配置する。背景は `color.surface.field`、3つの間の線は `color.border.weak` である
 - 高さは `md` である。入力欄の幅は桁数に合わせる。行の幅まで広げない
 - 増減のボタンは、マイナスとプラスのアイコンで表示する。文字で代用しない。幅は、高さと同じ大きさにする
 - 単位は、枠線の外の右に表示する（「時間」「分」「秒」「手」）。数字は `font.size.body` である

@@ -1,0 +1,37 @@
+@use "@/index.scss" as index;
+
+.create-file {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+
+  &__body {
+    min-height: 0;
+
+    .form__fields,
+    .modal-foot {
+      padding-inline: index.$space-4;
+    }
+  }
+
+  &__tabs {
+    @include index.segment;
+  }
+
+  &__tab {
+    font-family: inherit;
+    @include index.segment-item;
+
+    &:disabled {
+      color: index.$color-text-disabled;
+      cursor: default;
+    }
+
+    &.is-active {
+      @include index.segment-item-on;
+    }
+  }
+}

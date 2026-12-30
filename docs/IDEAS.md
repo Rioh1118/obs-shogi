@@ -16,11 +16,10 @@
 - 手順が異なって同じ局面になる合流を、棋譜の中で扱う機能。KIF、KI2、CSA は合流を保持しない。局面検索は局面から作成したキー（`PositionKey`）で照合するので、手順に関係なく同じ局面を検索できる。棋譜の中の構造だけが木である（`docs/OPEN-QUESTIONS.md` の「棋譜の中の変化の構造」）
 - 開いている棋譜を ShogiHome で開く操作
 - 棋譜をブログの記事向けに出力する機能
-- 棋譜検索を開くボタンをサイドバーに追加する。現在はキーの操作と macOS のメニューだけで開く（`docs/spec/screens/file-search.md`）
 - 左七枚落ちと右七枚落ち（JKF の `7_L` と `7_R`）の棋譜は、棋譜の情報の手合割に「この棋譜の局面」と表示される。`src/entities/kifu/model/handicap.ts` の `HANDICAP_PRESETS` に定義がないためである
 - やねうら王は `BookFile` の名前に `-000`、`-001` を付けた定跡を、本体の定跡より先に検索する。同じフォルダに配置すると、エンジンが指す手と、定跡のビューが表示する手が一致しない。1つの定跡としてまとめて表示するかどうかを決定する
 - 選択の入力欄（`src/shared/ui/Form/Select.tsx` の `Select`）の一覧は、キーで操作できない。処理するキーは Tab キー（一覧を閉じる）だけである。上下の矢印のキーで選択肢を移動する操作と、Enter キーで決定する操作を追加する
-- 終局のモーダルに、終局の後の操作（検討を開始する操作、もう一度対局する操作）を追加する。現在のボタンは「閉じる」だけである（`docs/spec/features/game-play.md` の「終局のモーダル」）。判断した時点（2026-12-11）の調査では、ShogiHome は閉じる操作だけで、Lichess は、もう一度対局する操作、新しい相手と対局する操作、棋譜解析を開く操作を表示していた
+- 終局の結果に、もう一度対局する操作を追加する。現在のボタンは「結果を閉じる」だけである（`docs/spec/features/game-play.md` の「終局の結果」）。判断した時点（2026-12-11）の調査では、ShogiHome は閉じる操作だけで、Lichess は、もう一度対局する操作、新しい相手と対局する操作、棋譜解析を開く操作を表示していた
 
 ## フロントエンドの構造
 
@@ -44,11 +43,11 @@
 - `startAnalysis` と `stopAnalysis` という名前が、Tauri コマンドを呼び出す関数（`src/entities/analysis/api/tauri.ts`）と、Context の操作（`src/entities/analysis/model/provider.tsx`）の両方にある
 - TypeScript の `StartRefusal`（`src/entities/game-session/model/types.ts`）は、対局の開始の拒否を指す。Rust の `StartRefusal` は検討の開始の拒否を指す。TypeScript の名前を `GameStartRefusal` に変更する
 - TypeScript が USI のオプションの名前を記載している（`src/features/settings/lib/optionRows.ts`、`src/features/settings/ui/engine-tab/PresetRow.tsx`、`src/entities/engine-presets/model/multiPv.ts`）。プリセットの一覧の見出しの `Threads` と `Hash`（`src/features/settings/ui/engine-tab/PresetTable.tsx`）も英語である
-- 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）、局面検索で索引がパスを返さない行の `path unknown`（`src/features/position-search/ui/PositionHitItem.tsx`）である。`path unknown` を拒否の文「この棋譜の場所が分かりません」に統一するかどうかを決定する
+- 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）である。
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
 - ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
-- 課題局面の一覧から、局面検索、保存と編集、棋譜の作成のモーダルを開いて戻ると、一覧のスクロールの位置が先頭に戻る（`src/features/study-positions-manager/ui/StudyPositionsManager.tsx`）。選択は残るので、選択した行が表示範囲の外にある場合がある。`j` または `k` で選択を移動すると、選択した行を表示する
-- 課題局面を保存している間に Escape キーでモーダルを閉じて、保存の完了の前に別のモーダルを開くと、保存の完了が、後のモーダルを閉じる（`src/features/study-position-save/model/useStudyPositionForm.ts` の `onDone`）。課題局面の一覧から開いた場合は、一覧がもう一度開く。保存している間に変更した `dock` と `pov` も、変更の前の値に戻る。コードから判断した動作で、再現していない
+- 課題局面の保存または編集で入力した状態でウィンドウを閉じると、保存していない入力の確認に含まれない（`src/entities/study-positions/model/useStudyPositionForm.ts`）。`useUnsavedInput` を呼び出す
+- 課題局面の一覧から、棋譜の作成のモーダルを開いて戻ると、一覧のスクロールの位置が先頭に戻る（`src/features/study-positions-manager/ui/StudyPositionsManager.tsx`）。選択は残るので、選択した行が表示範囲の外にある場合がある。`j` または `k` で選択を移動すると、選択した行を表示する
 - 候補手の数の入力欄（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）が、値を範囲に収める関数 `fitSpin` を使用していない
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuText.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある
 - `Board`（`src/widgets/game-board/ui/Board.tsx`）の、読み込みの途中の表示を返す分岐には到達しない。`AppLayout` が、局面がある場合だけ `Board` を描画するためである
@@ -83,7 +82,7 @@
 - `atomic_write` の一時ファイルの名前が固定である（`src-tauri/crates/fs/src/write.rs`）。同じファイルに2つの処理が同時に書き込むと、同じ一時ファイルを上書きする
 - 読み取れない設定ファイルをバックアップする仕組みが、2つある。`app.json` のバックアップの名前は `app.json.broken` で、2回目からは `app.json.broken.1` のように番号を追加する。判定は TypeScript が実行する（`src-tauri/crates/settings/src/app.rs`）。プリセットのバックアップの名前は `engine_presets.unreadable-<時刻>.json` で、判定は Rust が実行する（`src-tauri/crates/settings/src/presets/load.rs`）。`app.json` のバックアップは、番号が99に到達すると、存在を確認しないで上書きする
 - `EvalDir` または `Eval_Dir` のオプションを定義するエンジンには、評価関数のファイルの親のフォルダだけを送る（`src-tauri/src/engine/options.rs`）。フォルダに評価関数が2つある場合、エンジンは既定の名前のファイルを読み込み、利用者が選択したファイルを読み込まない
-- プリセットを編集するダイアログを閉じても、エンジンの情報の取得（`probe_engine`）は中止されない。取得を中止する Tauri コマンドはない。ダイアログを開くたびに取得するので、応答しないドライブでは、処理が残る可能性がある
+- プリセットを編集するパネルを閉じても、エンジンの情報の取得（`probe_engine`）は中止されない。取得を中止する Tauri コマンドはない。ダイアログを開くたびに取得するので、応答しないドライブでは、処理が残る可能性がある
 
 ## 索引と局面検索
 
@@ -94,7 +93,7 @@
 
 - メディアクエリのブレークポイントが、固定値で分散している（幅は 1150px、920px、760px、640px、高さは 800px、720px）。共有の定義が `src/index.scss` になく、スケールの検査（`src/__tests__/scssScale.ts`）も `@media` の条件を対象外にしている
 - `.tsx` のインラインの `style` の固定値を、どの検査も数えていない。スケールの検査とコントラストの検査の対象は、`.scss` だけである
-- `features` と `widgets` のレイヤーの SCSS が、`shared/ui` のコンポーネントの内部のクラスを、セレクターで指定している。Form のクラスを指定しているのは `KifuImportForm.scss`、`SfenKifuCreateModal.scss`、`PositionEditor.scss`、`KifuHeaderModal.scss`、`GameStartModal.scss` で、通知のクラスを指定しているのは `FileSearchModal.scss` である。コンポーネントの DOM の構造を変更すると、これらの画面のレイアウトが、検査で検出されないで変化する
+- `features` と `widgets` のレイヤーの SCSS が、`shared/ui` のコンポーネントの内部のクラスを、セレクターで指定している。Form のクラスを指定しているのは `CreateFileDialog.scss`、`KifuImportForm.scss`、`PositionEditor.scss`、`KifuHeaderModal.scss`、`GameStart.scss` で、通知のクラスを指定しているのは `FileSearchModal.scss` である。コンポーネントの DOM の構造を変更すると、これらの画面のレイアウトが、検査で検出されないで変化する
 - ホバーの表示（背景の色、下線、カーソル）が、それぞれ何を意味するかを、デザインシステムの `design-system/design_system/patterns/` に記載する
 - `:disabled` の不透明度は 0.45 に統一済みであるが、トークンがなく、件数の上限の検査もない
 - `z-index` の宣言のうち、20件が数値を直接指定している。トークンに変更する（Issue 229番）
@@ -151,11 +150,11 @@
 - フォルダを選択するダイアログの前に読み取った設定を、ダイアログを閉じた後に書き込むので、その間の書き込みが失われる（`src/entities/app-config/api/directories.ts` の `chooseDirectory`）
 - 設定の画面の更新の節（`src/features/settings/ui/workspace-tab/AppUpdateSection.tsx`）で、更新の取得を開始した後も、開始する前の案内の文が残る。状態が変化した場合に、文を削除するかどうかを決定する
 - エンジンのフォルダの画面で、走査と作成はパスの前後の空白を除外して、開く操作とコピーは除外しない（`src/features/settings/model/useEngineFiles.ts`）
-- プリセットを編集するダイアログで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
+- プリセットを編集するパネルで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（例: `rename_directory`）
 - コメントの保存中に本文を元に戻して、付箋を閉じるか検討盤に入ると、戻す前の本文がファイルに残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）。`savedText` が保存を開始する前の本文のままで、変更がないと判定するためである。保存の失敗の後に元に戻した場合も同じである
 - 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）
-- 終局の最後の書き込みに失敗すると、対局のビューが「次の手で、抜けた手から書き直します」と表示する（`src/widgets/play-view/ui/PlayRecord.tsx`）。終局の後は次の手がないので、書き直しは実行されず、最後に書き込めた後の指し手と終局が、ファイルに残らない
 - テスト `a_process_that_exits_on_its_own_is_not_waited_for`（`src-tauri/src/engine/process.rs`）が、全部のテストを並行して実行した場合に、上限の300ミリ秒を数ミリ秒超えて不合格になることがある。1つだけで実行した6回は、0.12秒から0.24秒で合格した。コンピューターの負荷に依存しない判定に変更する
+- 選択欄（`src/shared/ui/Form/Select.tsx`）の一覧を開いたまま Esc キーを押すと、一覧ではなく、選択欄を配置したモーダルまたはパネルが閉じて、入力した内容を失う。保存先の入力欄（`FolderField`）は、一覧だけを閉じる

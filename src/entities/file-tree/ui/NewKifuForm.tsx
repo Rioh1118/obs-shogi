@@ -3,18 +3,17 @@ import type { NewKifuFile } from "@/entities/file-tree/model/useNewKifuFile";
 import FsErrorView from "@/entities/file-tree/ui/FsErrorView";
 import Button from "@/shared/ui/Button/Button";
 import Form from "@/shared/ui/Form/Form";
-import FormField from "@/shared/ui/Form/FormField";
 
 type Props = {
   file: NewKifuFile;
-  /** 棋譜の内容を書き込めるかどうか。`false` の間は「作成」を押せない */
+  /** 棋譜の内容を書き込めるかどうか。`false` の間は「作成して開く」を押せない */
   hasContent?: boolean;
   onSubmit: () => Promise<void>;
   onCancel: () => void;
   children: ReactNode;
 };
 
-/** 棋譜のファイルを作成するフォーム。入力欄の下に、作成の失敗を表示する。 */
+/** 棋譜のファイルを作成するフォーム。名前を修正しても成功しない失敗は、入力欄の上に表示する。 */
 export default function NewKifuForm({
   file,
   hasContent = true,
@@ -22,7 +21,7 @@ export default function NewKifuForm({
   onCancel,
   children,
 }: Props) {
-  const { isNamed, isCreating, error } = file;
+  const { isNamed, isCreating, failure } = file;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -43,17 +42,13 @@ export default function NewKifuForm({
             isLoading={isCreating}
             disabled={!isNamed || !hasContent}
           >
-            {isCreating ? "作成中…" : "作成"}
+            {isCreating ? "作成しています" : "作成して開く"}
           </Button>
         </>
       }
     >
+      {failure && <FsErrorView title="棋譜を作成できませんでした" error={failure} />}
       {children}
-      {error && (
-        <FormField>
-          <FsErrorView error={error} />
-        </FormField>
-      )}
     </Form>
   );
 }

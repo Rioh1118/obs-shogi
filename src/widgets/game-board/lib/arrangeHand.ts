@@ -1,11 +1,7 @@
+import { stackHand, type HandItem } from "@/entities/position/lib/stackHand";
 import type { Kind } from "@/shared/lib/shogi/values";
 
-/** 駒台に表示する1つの駒。`count` が2以上の場合は枚数を表示する。 */
-export type HandItem = { kind: Kind; count: number };
-
 export type HandRows = [HandItem[], HandItem[], HandItem[], HandItem[]];
-
-const ORDER: readonly Kind[] = ["HI", "KA", "KI", "GI", "KY", "KE", "FU"];
 
 const MAX_SINGLES = 12;
 
@@ -30,17 +26,14 @@ function rankRow(kinds: readonly Kind[]): number {
  * 行の順序は先手の駒台の順序である。後手の駒台では、呼び出し側が反対の順序にする。
  */
 export function arrangeHand(pieces: readonly Kind[]): { rows: HandRows; isGrouped: boolean } {
-  const counts = new Map<Kind, number>();
-  for (const kind of pieces) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-
-  const kinds = ORDER.filter((kind) => counts.has(kind));
+  const stacks = stackHand(pieces);
+  const kinds = stacks.map(({ kind }) => kind);
   const isGrouped = pieces.length > MAX_SINGLES;
-  const items: HandItem[] = kinds.flatMap((kind) => {
-    const count = counts.get(kind) ?? 0;
-    return isGrouped
-      ? [{ kind, count }]
-      : Array.from({ length: count }, () => ({ kind, count: 1 }));
-  });
+  const items = isGrouped
+    ? stacks
+    : stacks.flatMap(({ kind, count }) =>
+        Array.from({ length: count }, () => ({ kind, count: 1 })),
+      );
 
   const rows: HandRows = [[], [], [], []];
   if (!isGrouped && items.length <= ONE_ROW) {

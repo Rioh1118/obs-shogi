@@ -305,21 +305,17 @@ describe("フォルダの行", () => {
 describe("ルートの行", () => {
   const renderRoot = () => inDnd(<RootNode node={ROOT} />);
 
-  test("押すと折りたたみ、もう一度押すと開く", () => {
+  test("見出しに「棋譜」を出し、フォルダのパスは説明に出す", () => {
     renderRoot();
 
-    expect(screen.getByText("研究")).toBeTruthy();
-    fireEvent.click(screen.getByText("ws"));
-    expect(screen.queryByText("研究")).toBeNull();
-    fireEvent.click(screen.getByText("ws"));
-    expect(screen.getByText("研究")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "棋譜（ws）" }).title).toBe("/ws");
+    expect(screen.getByText("棋譜")).toBeTruthy();
   });
 
-  test("改名の最中は押しても折りたたまない", () => {
-    tree.renamingPath = ROOT.path;
+  test("押しても、一覧を閉じない", () => {
     renderRoot();
 
-    fireEvent.click(screen.getByDisplayValue("ws").closest(".node-box") as HTMLElement);
+    fireEvent.click(screen.getByText("棋譜"));
 
     expect(screen.getByText("研究")).toBeTruthy();
   });
@@ -327,7 +323,7 @@ describe("ルートの行", () => {
   test("右クリックでルートのメニューを開く", () => {
     renderRoot();
 
-    fireEvent.contextMenu(screen.getByText("ws"), { clientX: 1, clientY: 2 });
+    fireEvent.contextMenu(screen.getByText("棋譜"), { clientX: 1, clientY: 2 });
 
     expect(tree.openContextMenu).toHaveBeenCalledWith(ROOT, 1, 2);
   });
@@ -365,19 +361,9 @@ describe("ルートの行", () => {
     expect(tree.createNewDirectory).toHaveBeenCalledWith("/ws", "新しい");
   });
 
-  test("折りたたんでいる間は作成の行を出さない", () => {
-    tree.creatingDirParentPath = ROOT.path;
+  test("ポインタを重ねなくても、ルートを作成先にした操作を出す", () => {
     renderRoot();
 
-    fireEvent.click(screen.getByText("ws"));
-
-    expect(screen.queryByRole("textbox")).toBeNull();
-  });
-
-  test("指を乗せると、ルートを作成先にした操作を出す", () => {
-    renderRoot();
-
-    fireEvent.mouseEnter(screen.getByText("ws").closest(".node-box") as HTMLElement);
     fireEvent.click(screen.getByRole("button", { name: "新しいフォルダを作成" }));
 
     expect(tree.startCreateDirectory).toHaveBeenCalledWith("/ws");
@@ -472,7 +458,7 @@ describe("行のメニュー", () => {
   const kinds = [
     ["棋譜の行", () => inDnd(<FileNode node={KIFU} level={2} />), "a.kif", KIFU],
     ["フォルダの行", () => renderDir(), "研究", DIR],
-    ["ルートの行", () => inDnd(<RootNode node={ROOT} />), "ws", ROOT],
+    ["ルートの行", () => inDnd(<RootNode node={ROOT} />), "棋譜", ROOT],
   ] as const;
 
   test.each(kinds)("%s は Tab で止まる", (_, mount, name) => {

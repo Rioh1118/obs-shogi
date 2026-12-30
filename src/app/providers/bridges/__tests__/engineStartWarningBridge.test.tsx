@@ -85,7 +85,7 @@ describe("起動で送らなかった設定を伝える", () => {
     expect(req.body).toContain("定跡なしで検討");
   });
 
-  test("「設定を開く」でエンジン管理を開く", async () => {
+  test("「設定を開く」でエンジンを開く", async () => {
     await readyWith([{ kind: "evalNotChosen", name: "EvalDir" }]);
 
     await act(async () => {

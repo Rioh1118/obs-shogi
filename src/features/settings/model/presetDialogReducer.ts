@@ -15,6 +15,8 @@ export type PresetDialogState = {
   probeFailure: ProbeFailure | null;
   fitNote: FitNote | null;
   touched: boolean;
+  /** 保存を開始した後に、利用者が値を変更していないこと */
+  isSavingAll: boolean;
 };
 
 export const initialPresetDialogState: PresetDialogState = {
@@ -24,10 +26,14 @@ export const initialPresetDialogState: PresetDialogState = {
   probeFailure: null,
   fitNote: null,
   touched: false,
+  isSavingAll: false,
 };
 
 export type PresetDialogAction =
   | { type: "opened"; preset: EnginePreset }
+  | { type: "replaced"; preset: EnginePreset }
+  | { type: "saveStarted" }
+  | { type: "saveFailed" }
   | { type: "edited"; update: (cur: EnginePreset) => EnginePreset }
   | { type: "autofilled"; update: (cur: EnginePreset) => EnginePreset }
   | { type: "optionSet"; name: string; value: string | null }
@@ -56,14 +62,27 @@ export function presetDialogReducer(
         baseline: { ...action.preset.options },
         fitNote: null,
         touched: false,
+        isSavingAll: false,
       };
+
+    case "replaced":
+      return state.touched && !state.isSavingAll
+        ? state
+        : presetDialogReducer(state, { type: "opened", preset: action.preset });
+
+    case "saveStarted":
+      return { ...state, isSavingAll: true };
+
+    case "saveFailed":
+      return { ...state, isSavingAll: false };
 
     case "edited":
     case "autofilled": {
       if (!state.draft) return state;
       const draft = action.update(state.draft);
       if (draft === state.draft) return state;
-      return { ...state, draft, touched: state.touched || action.type === "edited" };
+      if (action.type === "autofilled") return { ...state, draft };
+      return { ...state, draft, touched: true, isSavingAll: false };
     }
 
     case "optionSet":
@@ -76,6 +95,7 @@ export function presetDialogReducer(
         },
         baseline: withOption(state.baseline, action.name, action.value),
         touched: true,
+        isSavingAll: false,
       };
 
     case "optionsCleared": {
@@ -92,6 +112,7 @@ export function presetDialogReducer(
         baseline,
         fitNote: null,
         touched: true,
+        isSavingAll: false,
       };
     }
 

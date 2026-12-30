@@ -1,26 +1,21 @@
 @use "@/index.scss" as index;
+@use "@/entities/position/ui/handStrip" as strip;
 @use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
-$stand-w: 14rem; // scale-exempt
-$stand-piece: 3.6rem; // scale-exempt
+$ghost-piece: 4.8rem; // scale-exempt
 
 $held-opacity: 0.3; // scale-exempt
 
 $sunk-opacity: 0.45; // scale-exempt
-$seed-select-w: 18rem; // scale-exempt
+$seed-select-min-w: 12.8rem; // scale-exempt
+$seed-select-max-w: 24rem; // scale-exempt
 $picker-list-w: 36rem; // scale-exempt
-
-$caption-height: index.$row-height + index.$space-3;
-
-$board-height: min(
-  100cqh - #{$caption-height},
-  (100cqw - #{$stand-w * 2 + index.$space-8 * 2}) * #{geo.board-inv-aspect()}
-);
 
 .pos-editor {
   height: 100%;
   min-height: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) index.$create-file-side-width;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
@@ -32,17 +27,12 @@ $board-height: min(
 }
 
 .pos-editor__main {
-  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  padding: index.$space-8 index.$space-10;
+  padding: index.$space-2 index.$space-4 index.$space-5;
   display: flex;
   flex-direction: column;
-  gap: index.$space-7;
-
-  &.is-busy {
-    opacity: $sunk-opacity;
-  }
+  gap: index.$space-3;
 }
 
 .pos-editor__main[hidden],
@@ -54,17 +44,65 @@ $board-height: min(
   flex: none;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: index.$space-4;
+  align-items: center;
+  justify-content: center;
+  gap: index.$space-2 index.$space-3;
 
-  &-select {
-    width: $seed-select-w;
+  .form__field:has(.form__select-wrap) {
+    flex-direction: row;
+    align-items: center;
+    gap: index.$space-2;
+  }
+
+  .form__label {
+    margin: 0;
+  }
+
+  .form__select-button {
+    min-width: $seed-select-min-w;
+    max-width: $seed-select-max-w;
+
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 }
 
+.pos-editor__study-button {
+  min-height: 3.2rem;
+  padding: 0 index.$space-2;
+  display: inline-flex;
+  align-items: center;
+  gap: index.$space-2;
+  border: 0;
+  border-radius: index.$radius-control;
+  background: transparent;
+  color: index.$color-text-primary;
+  font-family: inherit;
+  font-size: index.$font-body;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background: index.$surface-hover;
+  }
+
+  &:focus-visible {
+    outline: 2px solid index.$focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.pos-editor__seed-divider {
+  width: 1px;
+  height: index.$space-4;
+  background: index.$stroke-weak;
+}
+
 .pos-editor__side {
-  width: index.$create-file-side-width;
-  flex: none;
+  min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -82,43 +120,32 @@ $board-height: min(
 }
 
 .pos-editor__table {
+  --board-w: min(
+    calc(
+      (100cqh - 2 * #{index.$hand-strip-height} - 2 * #{index.$space-1}) * #{geo.board-aspect()}
+    ),
+    100cqw
+  );
+  @include strip.sizes;
+
+  width: var(--board-w);
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: $stand-w calc(#{$board-height} * #{geo.board-aspect()}) $stand-w;
-  grid-template-rows: $caption-height $board-height;
-  column-gap: index.$space-8;
+  gap: index.$space-1;
+}
+
+.pos-editor__stand-row {
+  @include strip.row;
 }
 
 .pos-editor__turn {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  align-items: flex-start;
-  gap: index.$space-5;
-  background: index.$color-primary-dark;
-
-  &-label {
-    flex: none;
-    font-size: index.$font-aux;
-    line-height: 2.8rem;
-    color: index.$color-text-label;
-  }
-
-  &-value {
-    flex: none;
-    font-size: index.$font-lead;
-    font-weight: index.$weight-strong;
-    line-height: 2.8rem;
-    color: index.$color-text-strong;
-    white-space: nowrap;
-  }
+  @include strip.turn;
 }
 
 .pos-editor__board {
-  grid-column: 2;
-  grid-row: 2;
   position: relative;
-  background: url("/src/assets/board.png") center / 100% 100% no-repeat;
-  box-shadow: index.$shadow-board;
+  aspect-ratio: geo.$board-w / geo.$board-h;
+  background: url("/src/assets/board.jpg") center / 100% 100% no-repeat;
   user-select: none;
 }
 
@@ -146,7 +173,7 @@ $board-height: min(
   }
 
   &:hover:not(.pos-editor__square--blocked) {
-    background-color: rgba(index.$color-white, 0.18);
+    background-color: rgba(index.$color-text-primary, 0.18);
   }
 
   &--from {
@@ -164,18 +191,18 @@ $board-height: min(
       content: "";
       position: absolute;
       inset: 0;
-      background: rgba(index.$color-primary-black, 0.5);
+      background: rgba(index.$color-primary-dark, 0.5);
       pointer-events: none;
     }
   }
 
   &--takes {
-    outline: 2px solid index.$color-warning;
+    outline: 2px solid index.$color-danger;
     outline-offset: -2px;
   }
 
   &--swaps {
-    outline: 2px solid index.$color-info;
+    outline: 2px solid index.$color-text-muted;
     outline-offset: -2px;
   }
 
@@ -186,68 +213,26 @@ $board-height: min(
 }
 
 .pos-editor__stand {
-  grid-row: 1 / 3;
-  display: grid;
-  grid-template-rows: subgrid;
-  background: index.$color-primary-dark;
+  @include strip.stand;
 
-  &[data-color="1"] {
-    grid-column: 1;
-  }
-
-  &[data-color="0"] {
-    grid-column: 3;
-  }
-
-  &-head {
-    font-size: index.$font-aux;
-    line-height: 2.8rem;
-    color: index.$color-text-label;
-    white-space: nowrap;
-  }
-
-  &-rows {
-    min-height: 0;
-    padding: index.$space-4;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: index.$space-2;
-
-    background: url("/src/assets/hand.png") center / cover;
-    box-shadow: index.$shadow-board;
-  }
-
-  &[data-color="0"] &-rows::before {
-    content: "";
-    flex: 1 0 auto;
-  }
-
-  &--drop &-rows {
+  &--drop {
     outline: 2px solid index.$color-commit-solid;
     outline-offset: -2px;
   }
 
-  &--dest &-rows {
-    outline: 2px solid index.$color-warning;
+  &--dest {
+    outline: 2px solid index.$color-danger;
     outline-offset: -2px;
   }
 
-  &--blocked &-rows {
+  &--blocked {
     opacity: $sunk-opacity;
     cursor: not-allowed;
   }
 }
 
 .pos-editor__stack {
-  --stack-step: min(
-    #{$stand-piece} * 0.42,
-    (100% - #{$stand-piece}) / max(1, var(--stack-count) - 1)
-  );
-
-  position: relative;
-  height: $stand-piece;
-  flex: 0 0 auto;
+  @include strip.piece;
   cursor: pointer;
 
   &--held .piece {
@@ -255,19 +240,15 @@ $board-height: min(
   }
 }
 
-.pos-editor__stack-piece {
-  position: absolute;
-  top: 0;
-  left: calc(var(--stack-index) * var(--stack-step));
-  width: $stand-piece;
-  height: $stand-piece;
+.pos-editor__count {
+  @include strip.count;
 }
 
 .pos-editor__ghost {
   position: fixed;
   z-index: 60;
-  width: $stand-piece;
-  height: $stand-piece;
+  width: $ghost-piece;
+  height: $ghost-piece;
   pointer-events: none;
   opacity: 0.9;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
@@ -281,7 +262,7 @@ $board-height: min(
 }
 
 .pos-editor__picker {
-  flex: 1 1 auto;
+  grid-column: 1 / -1;
   min-width: 0;
   min-height: 0;
   display: grid;
@@ -304,11 +285,11 @@ $board-height: min(
 
   &-filters {
     flex: none;
-    padding: index.$space-5 index.$space-10;
+    padding: index.$space-2 index.$space-5;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 13rem;
     align-items: end;
-    gap: index.$space-4;
+    gap: index.$space-2;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
@@ -325,11 +306,11 @@ $board-height: min(
 
   &-row {
     min-height: 3.6rem;
-    padding: index.$space-4 index.$space-10;
+    padding: index.$space-2 index.$space-5;
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: index.$space-7;
+    gap: index.$space-3;
 
     border-bottom: 1px solid index.$stroke-weak;
     background: index.$color-primary-dark;
@@ -342,7 +323,7 @@ $board-height: min(
 
     &.is-looking {
       background: index.$surface-selected;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
       font-weight: index.$weight-strong;
     }
 
@@ -359,14 +340,14 @@ $board-height: min(
 
   &-state {
     flex: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-weight: index.$weight-regular;
     color: index.$color-text-muted;
   }
 
   &-empty {
     margin: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
     background: index.$color-primary-dark;
     color: index.$color-text-muted;
     word-break: auto-phrase;
@@ -375,6 +356,6 @@ $board-height: min(
   &-detail {
     min-width: 0;
     min-height: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
   }
 }

@@ -1,30 +1,44 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { describeFsError, type FileConflictState, type FsError } from "@/entities/file-tree";
 import { conflictKey, describeConflict } from "@/features/file-conflict/lib/describeConflict";
-import ConflictMeta from "@/features/file-conflict/ui/ConflictMeta";
-import { stemLength } from "@/shared/lib/path";
+import { stemLength, workspacePathLabel } from "@/shared/lib/path";
 import type { AsyncResult } from "@/shared/lib/result";
 import Button from "@/shared/ui/Button/Button";
+import { DialogContent } from "@/shared/ui/DialogContent";
+import TextInput from "@/shared/ui/Form/TextInput";
 import Modal from "@/shared/ui/Modal";
-import ModalFoot from "@/shared/ui/ModalFoot";
-import ModalHead from "@/shared/ui/ModalHead";
+import SoftBreakText from "@/shared/ui/SoftBreakText";
 import "@/features/file-conflict/ui/FileConflictDialog.scss";
 
 type OpenProps = {
   conflict: FileConflictState;
+  /** ワークスペースのパス。読み込んでいない場合は `null` */
+  rootPath: string | null;
   onCancel: () => void;
   /** 入力した名前で操作を再実行する。失敗はダイアログの中に表示する */
   onSubmitRename: (nextName: string) => AsyncResult<void, FsError>;
 };
 
-function OpenConflictDialog({ conflict, onCancel, onSubmitRename }: OpenProps) {
-  const description = describeConflict(conflict.request);
-  const { title, requestedName } = description;
+function problemOf({ code }: FsError): string {
+  return code === "already_exists" ? "この名前も使用されています。" : describeFsError(code);
+}
+
+function OpenConflictDialog({ conflict, rootPath, onCancel, onSubmitRename }: OpenProps) {
+  const [description] = useState(() => describeConflict(conflict.request));
+  const { title, requestedName, placeLabel, place } = description;
+  const takenName = describeConflict(conflict.request).requestedName;
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [draftName, setDraftName] = useState(requestedName);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<FsError | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const selectStem = useEffectEvent(() => {
     inputRef.current?.focus();
@@ -35,21 +49,37 @@ function OpenConflictDialog({ conflict, onCancel, onSubmitRename }: OpenProps) {
   }, []);
 
   const nextName = draftName.trim();
-  const isNameSendable = nextName !== "" && nextName !== requestedName;
+  const isNameSendable = nextName !== "" && nextName !== requestedName && nextName !== takenName;
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setDraftName(e.target.value);
+    setProblem(null);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!isNameSendable || isSubmitting) return;
 
     setIsSubmitting(true);
-    setSubmitError(null);
+    setProblem(null);
     try {
       const renamed = await onSubmitRename(nextName);
-      if (!renamed.success) setSubmitError(renamed.error);
+      if (!renamed.success) setProblem(problemOf(renamed.error));
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const actions = (
+    <>
+      <Button onClick={onCancel} disabled={isSubmitting}>
+        キャンセル
+      </Button>
+      <Button type="submit" tone="primary" isLoading={isSubmitting} disabled={!isNameSendable}>
+        {description.submitLabel}
+      </Button>
+    </>
+  );
 
   return (
     <Modal
@@ -62,46 +92,22 @@ function OpenConflictDialog({ conflict, onCancel, onSubmitRename }: OpenProps) {
       closeOnOverlay={!isSubmitting}
     >
       <form className="file-conflict" onSubmit={handleSubmit}>
-        <ModalHead title={title} description={description.reason} />
-
-        <div className="file-conflict__body">
-          <ConflictMeta description={description} error={conflict.error} />
-
-          <section className="file-conflict__editor">
-            <label className="file-conflict__editorLabel" htmlFor="file-conflict-name">
-              新しい名前
-            </label>
-
-            <input
-              id="file-conflict-name"
-              ref={inputRef}
-              className="file-conflict__input"
-              value={draftName}
-              onChange={(e) => setDraftName(e.target.value)}
-              autoComplete="off"
-              spellCheck={false}
-              readOnly={isSubmitting}
-            />
-
-            {submitError ? (
-              <p className="file-conflict__error" role="alert">
-                {describeFsError(submitError.code)}
-              </p>
-            ) : (
-              <p className="file-conflict__hint">同じ場所で重複しない名前を入力してください。</p>
-            )}
-          </section>
-        </div>
-
-        <ModalFoot>
-          <Button onClick={onCancel} disabled={isSubmitting}>
-            キャンセル
-          </Button>
-
-          <Button type="submit" tone="primary" isLoading={isSubmitting} disabled={!isNameSendable}>
-            {description.submitLabel}
-          </Button>
-        </ModalFoot>
+        <DialogContent title={title} description={description.outcome} actions={actions}>
+          <TextInput
+            id="file-conflict-name"
+            ref={inputRef}
+            label="新しい名前"
+            value={draftName}
+            onChange={handleChange}
+            problem={problem}
+            autoComplete="off"
+            spellCheck={false}
+            readOnly={isSubmitting}
+          />
+          <p className="file-conflict__place">
+            {placeLabel}: <SoftBreakText text={workspacePathLabel(place, rootPath)} />
+          </p>
+        </DialogContent>
       </form>
     </Modal>
   );

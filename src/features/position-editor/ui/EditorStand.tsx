@@ -1,5 +1,5 @@
 import type { Color } from "@/shared/lib/shogi/values";
-import type { CSSProperties, MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import {
   HAND_KINDS,
@@ -36,14 +36,21 @@ function EditorStand({ state, color, held, hovered, onPressStand }: EditorStandP
     onPressStand(color, kind);
   };
 
+  const label = turnLabel(color);
+
   return (
-    <div
-      className={classes.join(" ")}
-      data-color={color}
-      onClick={held === null ? undefined : () => onPressStand(color, null)}
-    >
-      <div className="pos-editor__stand-head">{turnLabel(color)}の駒台</div>
-      <div className="pos-editor__stand-rows">
+    <div className="pos-editor__stand-row">
+      <span>
+        {label}
+        {state.color === color && <span className="pos-editor__turn">手番</span>}
+      </span>
+      <div
+        className={classes.join(" ")}
+        data-color={color}
+        role="group"
+        aria-label={`${label}の駒台`}
+        onClick={held === null ? undefined : () => onPressStand(color, null)}
+      >
         {HAND_KINDS.map((kind) => {
           const count = handCount(state, color, kind);
           if (count === 0) return null;
@@ -53,18 +60,10 @@ function EditorStand({ state, color, held, hovered, onPressStand }: EditorStandP
               key={kind}
               className={`pos-editor__stack${heldHere === kind ? " pos-editor__stack--held" : ""}`}
               data-kind={kind}
-              style={{ "--stack-count": count } as CSSProperties}
               onClick={(e) => handleStackClick(e, kind)}
             >
-              {Array.from({ length: count }, (_, i) => (
-                <span
-                  key={i}
-                  className="pos-editor__stack-piece"
-                  style={{ "--stack-index": i } as CSSProperties}
-                >
-                  <PieceImage kind={kind} color={color} />
-                </span>
-              ))}
+              <PieceImage kind={kind} color={color} />
+              {count > 1 && <span className="pos-editor__count">{count}</span>}
             </span>
           );
         })}

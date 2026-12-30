@@ -19,7 +19,7 @@ function renderForm() {
     submit,
   };
   render(<ProfileForm form={form} />);
-  return { input: screen.getByPlaceholderText("名前を入力"), submit };
+  return { input: screen.getByRole("textbox", { name: "作成するフォルダの名前" }), submit };
 }
 
 test("日本語の変換を確定する Enter では、フォルダを作成しない", () => {

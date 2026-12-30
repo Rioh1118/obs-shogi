@@ -28,33 +28,15 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   }),
 }));
 
-const params: { modal?: string } = {};
 vi.mock("@/shared/lib/router/useURLParams", () => ({
-  useURLParams: () => ({ closeModal, openModal: vi.fn(), updateParams: vi.fn(), params }),
+  useURLParams: () => ({ closeModal, openModal: vi.fn(), updateParams: vi.fn(), params: {} }),
 }));
-
-const selectNodeByAbsPath = vi.fn();
-vi.mock("@/entities/file-tree/model/useFileTreeActions", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/entities/file-tree/model/useFileTreeActions")>();
-  const mocked = {
-    ...actual,
-    useFileTreeActions: (() => ({
-      selectNodeByAbsPath,
-    })) as unknown as typeof actual.useFileTreeActions,
-  };
-  return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
-});
 
 const noModal = { default: () => null };
 for (const path of [
   "@/features/create-file/ui/CreateFileModal",
-  "@/features/create-file/ui/SfenKifuCreateModal",
-  "@/features/position-search/ui/PositionSearchModal",
-  "@/features/study-position-save/ui/StudyPositionSaveModal",
-  "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
+  "@/pages/StudyPositionsPage",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",
-  "@/widgets/play-view/ui/GameOverModal",
 ]) {
   vi.doMock(path, () => noModal);
 }
@@ -75,30 +57,10 @@ vi.mock("@/shared/ui/Modal", () => ({
 
 const { default: AppModalLayer } = await import("@/pages/AppModalLayer");
 
-function conflictFor(kind: "create_file" | "import_file" | "rename_file"): FileConflictState {
-  const error = { code: "already_exists" as const, message: "destination already exists" };
-  if (kind === "import_file") {
-    return {
-      request: { kind, parentPath: "/root", fileName: "a.kif", rawContent: "本文" },
-      error,
-    };
-  }
-  return kind === "create_file"
-    ? {
-        request: {
-          kind,
-          parentPath: "/root",
-          options: {
-            fileName: "a.kif",
-            format: "kif",
-            gameInfo: {},
-            initialPosition: { preset: "HIRATE" },
-          },
-        },
-        error,
-      }
-    : { request: { kind, path: "/root/a.kif", newName: "b.kif" }, error };
-}
+const RENAME_CONFLICT: FileConflictState = {
+  request: { kind: "rename_file", path: "/root/a.kif", newName: "b.kif" },
+  error: { code: "already_exists", message: "destination already exists" },
+};
 
 beforeEach(() => {
   stub.conflict = null;
@@ -107,9 +69,7 @@ beforeEach(() => {
   closeConflict.mockClear();
   clearKifuError.mockClear();
   closeModal.mockReset();
-  params.modal = undefined;
-  selectNodeByAbsPath.mockReset();
-  resolveConflictByRename.mockReset().mockResolvedValue({ success: true, data: null });
+  resolveConflictByRename.mockReset().mockResolvedValue({ success: true, data: undefined });
 });
 
 afterEach(() => {
@@ -133,7 +93,7 @@ test("衝突が起きても、URL で開くモーダルの全部を描き直さ�
   const view = render(layer());
   settingsRenders.mockClear();
 
-  stub.conflict = conflictFor("rename_file");
+  stub.conflict = RENAME_CONFLICT;
   view.rerender(layer());
 
   expect(screen.getByRole("textbox")).toBeTruthy();
@@ -141,72 +101,8 @@ test("衝突が起きても、URL で開くモーダルの全部を描き直さ�
 });
 
 describe("衝突の解決", () => {
-  test("モーダルから起こした衝突なら、解決後にそのモーダルも閉じる", async () => {
-    stub.conflict = conflictFor("create_file");
-    render(
-      <MemoryRouter>
-        <AppModalLayer />
-      </MemoryRouter>,
-    );
-
-    await resolveWith("b.kif");
-
-    expect(resolveConflictByRename).toHaveBeenCalledWith("b.kif");
-    expect(closeModal).toHaveBeenCalledTimes(1);
-  });
-
-  test.each(["create_file", "import_file"] as const)(
-    "「棋譜を作成」から起こした衝突（%s）なら、別名で作った棋譜を開いてから閉じる",
-    async (kind) => {
-      params.modal = "create-file";
-      stub.conflict = conflictFor(kind);
-      resolveConflictByRename.mockResolvedValue({ success: true, data: "/root/b.kif" });
-      render(
-        <MemoryRouter>
-          <AppModalLayer />
-        </MemoryRouter>,
-      );
-
-      await resolveWith("b.kif");
-
-      expect(selectNodeByAbsPath).toHaveBeenCalledWith("/root/b.kif", { forceReopen: true });
-      expect(closeModal).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  test("「棋譜を作成」からの衝突でも、作った棋譜のパスが返らなければ、開かずに閉じる", async () => {
-    params.modal = "create-file";
-    stub.conflict = conflictFor("create_file");
-    render(
-      <MemoryRouter>
-        <AppModalLayer />
-      </MemoryRouter>,
-    );
-
-    await resolveWith("b.kif");
-
-    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
-    expect(closeModal).toHaveBeenCalledTimes(1);
-  });
-
-  test("課題局面から作ったときは、別名で作っても開かない（一覧へ戻る作りのまま）", async () => {
-    params.modal = "sfen-kifu-create";
-    stub.conflict = conflictFor("create_file");
-    resolveConflictByRename.mockResolvedValue({ success: true, data: "/root/b.kif" });
-    render(
-      <MemoryRouter>
-        <AppModalLayer />
-      </MemoryRouter>,
-    );
-
-    await resolveWith("b.kif");
-
-    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
-    expect(closeModal).toHaveBeenCalledTimes(1);
-  });
-
-  test("ツリーから起こした衝突では、閉じる相手がいないので閉じない", async () => {
-    stub.conflict = conflictFor("rename_file");
+  test("入力した名前で実行し直して、URL のモーダルは閉じない", async () => {
+    stub.conflict = RENAME_CONFLICT;
     render(
       <MemoryRouter>
         <AppModalLayer />
@@ -215,25 +111,8 @@ describe("衝突の解決", () => {
 
     await resolveWith("c.kif");
 
+    expect(resolveConflictByRename).toHaveBeenCalledWith("c.kif");
     expect(closeModal).not.toHaveBeenCalled();
-  });
-
-  test("解決に失敗したら閉じない。フォームに戻って直せる必要がある", async () => {
-    stub.conflict = conflictFor("create_file");
-    resolveConflictByRename.mockResolvedValue({
-      success: false,
-      error: { code: "permission_denied", message: "denied" },
-    });
-    render(
-      <MemoryRouter>
-        <AppModalLayer />
-      </MemoryRouter>,
-    );
-
-    await resolveWith("b.kif");
-
-    expect(closeModal).not.toHaveBeenCalled();
-    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
   });
 });
 
@@ -285,7 +164,7 @@ describe("モーダル層の境界", () => {
   test("待っている操作が原因なら、それを取り消す出口を出して結果を知らせる", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     throwing.settings = true;
-    stub.conflict = conflictFor("create_file");
+    stub.conflict = RENAME_CONFLICT;
 
     render(
       <MemoryRouter>
@@ -339,7 +218,7 @@ describe("モーダル層の境界", () => {
   test("URL を持たない衝突が消えたら、境界もリセットする", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     throwing.settings = true;
-    stub.conflict = conflictFor("create_file");
+    stub.conflict = RENAME_CONFLICT;
 
     const { rerender } = render(
       <MemoryRouter>

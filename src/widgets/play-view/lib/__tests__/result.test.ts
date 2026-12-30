@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { GameOverReason, GameSessionView, Side } from "@/entities/game-session";
-import { gameResultLabel, gameResultReason, playerOutcome } from "@/widgets/play-view/lib/result";
+import {
+  gameResultLabel,
+  gameResultReason,
+  gameResultSummary,
+} from "@/widgets/play-view/lib/result";
 
 type Ended = Pick<Extract<GameSessionView, { kind: "over" }>, "result" | "ruledEnding">;
 
@@ -9,8 +13,14 @@ function ended(
   winner: Side | null = null,
   ruledEnding: Ended["ruledEnding"] = null,
   detail: string | null = null,
-): Ended {
-  return { result: { winner, reason, detail }, ruledEnding };
+): Ended & { blackName: string; whiteName: string; usiMoves: string[] } {
+  return {
+    result: { winner, reason, detail },
+    ruledEnding,
+    blackName: "佐藤",
+    whiteName: "",
+    usiMoves: ["7g7f", "3c3d"],
+  };
 }
 
 describe("gameResultReason", () => {
@@ -65,22 +75,21 @@ describe("gameResultLabel", () => {
     expect(gameResultLabel(ended("rule", null, null))).toBe("引き分け");
   });
 
-  test("勝った側を先手・後手で書く", () => {
+  test("勝った対局者の名前を書く。名前が空なら先手・後手で書く", () => {
+    expect(gameResultLabel(ended("timeout", "black"))).toBe("☗佐藤の勝ち");
     expect(gameResultLabel(ended("resign", "white"))).toBe("☖後手の勝ち");
-    expect(gameResultLabel(ended("timeout", "black"))).toBe("☗先手の勝ち");
   });
 });
 
-describe("playerOutcome", () => {
-  test("勝った側は勝ち、もう一方は負け", () => {
-    const result = ended("resign", "white");
-    expect(playerOutcome(result, "white")).toBe("勝ち");
-    expect(playerOutcome(result, "black")).toBe("負け");
-  });
-
-  test("引き分けは両方に引き分け、勝敗なしは何も添えない", () => {
-    expect(playerOutcome(ended("rule", null, "repetitionDraw"), "black")).toBe("引き分け");
-    expect(playerOutcome(ended("aborted"), "black")).toBeNull();
-    expect(playerOutcome(ended("rule", null, "unplayable"), "white")).toBeNull();
+describe("gameResultSummary", () => {
+  test.each([
+    [ended("resign", "white"), "2手で☗佐藤が投了"],
+    [ended("timeout", "black"), "2手で☖後手が時間切れ"],
+    [ended("declareWin", "black"), "2手で☗佐藤が入玉宣言"],
+    [ended("rule", "black", "checkmate"), "2手で詰み"],
+    [ended("engineFailure", "black", null, "crashed"), "2手でエンジンの異常（crashed）"],
+    [ended("aborted"), "2手で中断"],
+  ])("手数と理由を1文にする（%#）", (result, text) => {
+    expect(gameResultSummary(result)).toBe(text);
   });
 });

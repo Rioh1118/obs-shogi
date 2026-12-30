@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
 vi.mock("@/entities/game", () => {
   const mocked = {
     useGame: () => ({
@@ -13,6 +18,7 @@ vi.mock("@/entities/game", () => {
   };
   return {
     ...mocked,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => children,
     useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
   };
 });
@@ -38,17 +44,17 @@ vi.mock(
   () => ({ default: () => null }) satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
 );
 const controls = { default: () => <div data-testid="controls" /> };
+vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
+);
 vi.mock("@/pages/AppModalLayer", () => empty);
 vi.mock("@/pages/WelcomeScreen", () => empty);
 vi.mock("@/widgets/app-layout-header/ui/AppLayoutHeader", () => empty);
 vi.mock("@/widgets/game-board/ui/Hand", () => empty);
 vi.mock("@/widgets/game-board/ui/GameControls", () => controls);
 vi.mock("@/widgets/analysis-pane/ui/AnalysisControls", () => empty);
-vi.mock("@/widgets/analysis-pane/ui/AnalysisStats", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/widgets/analysis-pane/ui/AnalysisStats");
-});
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: null, setDisplayConfig: vi.fn() }),
 }));
 vi.mock("@/widgets/kifu-stream/ui/KifuStreamList", () => mockThrowing("kifu", "kifu"));

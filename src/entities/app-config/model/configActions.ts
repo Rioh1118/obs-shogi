@@ -1,9 +1,23 @@
 import { loadConfig, saveConfig } from "@/entities/app-config/api/config";
 import { chooseEngineRoot, chooseRootDir, setRootDir } from "@/entities/app-config/api/directories";
 import type { ConfigAction } from "@/entities/app-config/model/configState";
-import type { AppConfig, ConfigActions } from "@/entities/app-config/model/types";
+import type { AppConfig, AppConfigFailure, ConfigActions } from "@/entities/app-config/model/types";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
+
+type Failure = Omit<AppConfigFailure, "detail">;
+
+const SELECT_AGAIN =
+  "棋譜のファイルは変わっていません。フォルダをもう一度選択すると、続けられます。";
+
+const FAILURES = {
+  load: { title: "設定を読み込めませんでした", hint: SELECT_AGAIN },
+  chooseRoot: {
+    title: "ワークスペースを開けませんでした",
+    hint: "別のフォルダを選択するか、フォルダの権限を確認してください。",
+  },
+  savePreset: { title: "使うプリセットを保存できませんでした", hint: SELECT_AGAIN },
+} as const satisfies Record<string, Failure>;
 
 /**
  * 設定を読み込む関数と、変更する関数を作成する。設定の状態の変化を `dispatch` に渡す。
@@ -23,8 +37,8 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
     dispatch({ type: "loaded", payload: await loadConfig() });
   };
 
-  const fail = (message: string, reason: unknown) => {
-    dispatch({ type: "error", payload: `${message}（${String(reason)}）` });
+  const fail = (failure: Failure, reason: unknown) => {
+    dispatch({ type: "error", payload: { ...failure, detail: String(reason) } });
   };
 
   const savePatch = (patch: Partial<AppConfig>) =>
@@ -52,7 +66,7 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
       },
       (reason: unknown) => {
         if (isCancelled) return;
-        fail("設定を読み込めませんでした。ワークスペースを選択し直してください", reason);
+        fail(FAILURES.load, reason);
       },
     );
     return () => {
@@ -69,7 +83,7 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
         await reload();
         return rootDir;
       } catch (reason) {
-        fail("ワークスペースを開けませんでした。ワークスペースを選択し直してください", reason);
+        fail(FAILURES.chooseRoot, reason);
         return null;
       }
     },
@@ -104,7 +118,7 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
       try {
         await savePatch({ last_preset_id: presetId });
       } catch (reason) {
-        fail("使うプリセットを保存できませんでした。ワークスペースを選択し直してください", reason);
+        fail(FAILURES.savePreset, reason);
       }
     },
 

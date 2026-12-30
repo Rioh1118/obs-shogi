@@ -10,7 +10,7 @@
         },
         "secondary": {
           "$value": "{color.background.default}",
-          "$description": "確定ではないボタンの背景。仮の値。製品のボタンは、背景を表示しない"
+          "$description": "確定ではないボタンの背景"
         }
       },
       "text": {
@@ -21,24 +21,32 @@
         "secondary": {
           "$value": "{color.text.default}",
           "$description": "確定ではないボタンの文字"
+        },
+        "danger": {
+          "$value": "{color.feedback.danger.default}",
+          "$description": "取り消せない操作のボタンの文字"
         }
       },
       "border": {
         "secondary": {
-          "$value": "{color.border.default}",
+          "$value": "{color.border.strong}",
           "$description": "確定ではないボタンの枠線"
+        },
+        "danger": {
+          "$value": "{color.feedback.danger.default}",
+          "$description": "取り消せない操作のボタンの枠線"
         }
       }
     },
     "space": {
       "$type": "dimension",
       "inline": {
-        "$value": "{space.6}",
-        "$description": "左右の余白。仮の値"
+        "$value": "{space.3}",
+        "$description": "左右の余白"
       },
       "block": {
-        "$value": "{space.3}",
-        "$description": "上下の余白。仮の値"
+        "$value": "{space.1}",
+        "$description": "上下の余白"
       }
     },
     "radius": {
@@ -48,8 +56,7 @@
     },
     "font": {
       "size": {
-        "$type": "dimension",
-        "$value": "{font.size.aux}",
+        "$value": "{font.size.body}",
         "$description": "文字の大きさ"
       },
       "weight": {

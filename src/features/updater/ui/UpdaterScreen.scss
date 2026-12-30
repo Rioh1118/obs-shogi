@@ -2,17 +2,11 @@
 
 .updater-band {
   position: fixed;
-  top: calc(#{index.$titlebar-height} + var(--notice-bands-h, 0px));
-  left: 0;
-  right: 0;
+  bottom: 0;
   z-index: index.$z-notification;
 
-  body:not(:has(.titlebar)):not(:has(.root-error-fallback)) & {
-    top: var(--notice-bands-h, 0px);
-  }
-
   &__progress {
-    width: 16rem;
+    width: 12rem;
     height: 0.4rem;
     background: index.$stroke-weak;
   }

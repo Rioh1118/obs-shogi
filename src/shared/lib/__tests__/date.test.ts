@@ -9,7 +9,7 @@ describe("日付の表記", () => {
   });
 
   it("短い形は月日だけを書く", () => {
-    expect(formatShortDate(iso)).toBe("3/21");
+    expect(formatShortDate(iso)).toBe("03-21");
   });
 
   it("読めない日時は空を返す", () => {

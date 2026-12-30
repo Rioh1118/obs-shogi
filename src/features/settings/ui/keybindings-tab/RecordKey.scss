@@ -1,0 +1,66 @@
+@use "@/index.scss" as index;
+
+.recordKey {
+  padding: index.$space-2 index.$space-3;
+  border-bottom: 1px solid index.$stroke-weak;
+  background: index.$surface-raised;
+  color: index.$color-text-primary;
+
+  &__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-2;
+  }
+
+  &__field {
+    min-width: 9.6rem;
+    min-height: 2.8rem;
+    padding: 0 index.$space-2;
+    display: flex;
+    align-items: center;
+    background: index.$surface-field;
+    border: 1px solid index.$stroke-strong;
+    border-radius: index.$radius-control;
+
+    &:focus {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: 2px;
+    }
+  }
+
+  &__notice {
+    flex: 1 1 24rem;
+    min-width: 0;
+    margin: 0;
+    color: index.$color-text-muted;
+
+    &--conflict {
+      color: index.$color-danger;
+    }
+  }
+
+  &__actions {
+    margin-left: auto;
+    display: flex;
+    gap: index.$space-2;
+  }
+
+  &__alert:not(:empty) {
+    margin-top: index.$space-2;
+    color: index.$color-danger;
+  }
+}
+
+.resetKeys {
+  background: index.$color-primary-dark;
+
+  p {
+    margin: 0;
+  }
+
+  &__alert:not(:empty) {
+    margin-top: index.$space-2;
+    color: index.$color-danger;
+  }
+}

@@ -3,8 +3,8 @@ export const KEYBINDING_SCOPES = [
   "fileSearch",
   "kifuHeader",
   "positionSearch",
-  "studyPositions",
   "studyPositionSave",
+  "studyPositions",
   "workspace",
   "app",
 ] as const;
@@ -25,14 +25,16 @@ export const SCOPE_NAMES: Record<KeybindingScope, string> = {
 /** `scope` より先にキーを受け付ける、内側の範囲を返す */
 export function innerScopes(scope: KeybindingScope): KeybindingScope[] {
   if (scope === "app") return KEYBINDING_SCOPES.filter((s) => s !== "app");
-  if (scope === "workspace") return ["commentNote"];
+  if (scope === "workspace") return ["commentNote", "positionSearch"];
+  if (scope === "studyPositions") return ["studyPositionSave"];
   return [];
 }
 
 /** `scope` が有効な間に、`scope` の後にキーを受け付ける、外側の範囲を返す */
 export function outerScopes(scope: KeybindingScope): KeybindingScope[] {
   if (scope === "app") return [];
-  if (scope === "commentNote") return ["workspace", "app"];
+  if (scope === "commentNote" || scope === "positionSearch") return ["workspace", "app"];
+  if (scope === "studyPositionSave") return ["studyPositions", "app"];
   return ["app"];
 }
 
@@ -81,7 +83,7 @@ export const COMMANDS = {
   "studyPositions.next": { name: "次の局面", scope: "studyPositions", repeats: true },
   "studyPositions.previous": { name: "前の局面", scope: "studyPositions", repeats: true },
   "studyPositions.searchPosition": {
-    name: "その局面で局面検索を開く",
+    name: "局面がある棋譜をすべて表示",
     scope: "studyPositions",
     repeats: false,
   },

@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 
-import { type EnginePreset, type PresetId, useEnginePresets } from "@/entities/engine-presets";
+import { type PresetId, useEnginePresets } from "@/entities/engine-presets";
 import { chunksOf, presetsForList } from "@/features/settings/lib/presetList";
 import { ROWS_PER_CHUNK, useNearChunks } from "@/features/settings/model/useNearChunks";
 import { usePresetRowFocus } from "@/features/settings/model/usePresetRowFocus";
@@ -8,13 +8,14 @@ import PresetRow from "@/features/settings/ui/engine-tab/PresetRow";
 
 type Props = {
   canChange: boolean;
-  canDelete: boolean;
+  /** 編集しているプリセット。編集している間は、列を減らして、行を押すと編集の対象を変更する */
+  editingId: PresetId | null;
   onEdit: (id: PresetId) => void;
-  onDelete: (preset: EnginePreset) => void;
 };
 
-export function PresetTable({ canChange, canDelete, onEdit, onDelete }: Props) {
-  const { state, selectPreset, duplicatePreset } = useEnginePresets();
+export function PresetTable({ canChange, editingId, onEdit }: Props) {
+  const { state, selectPreset } = useEnginePresets();
+  const compact = editingId !== null;
   const { presets, selectedPresetId } = state;
 
   const sorted = useMemo(
@@ -27,10 +28,6 @@ export function PresetTable({ canChange, canDelete, onEdit, onDelete }: Props) {
   const { tableRef, tabStopId, setFocusId, moveFocus } = usePresetRowFocus(sorted);
 
   const handleSelect = useCallback((id: PresetId) => void selectPreset(id), [selectPreset]);
-  const handleDuplicate = useCallback(
-    (id: PresetId) => void duplicatePreset(id),
-    [duplicatePreset],
-  );
 
   return (
     <div
@@ -43,20 +40,27 @@ export function PresetTable({ canChange, canDelete, onEdit, onDelete }: Props) {
       <div className="presetList__head" role="row" aria-rowindex={1}>
         <span role="columnheader">名前</span>
         <span role="columnheader">エンジン</span>
-        <span className="presetList__evalHead" role="columnheader">
-          評価関数
-        </span>
-        <span role="columnheader">定跡</span>
-        <span className="presetList__numHead" role="columnheader">
-          候補手の数
-        </span>
-        <span className="presetList__numHead" role="columnheader">
-          Threads
-        </span>
-        <span className="presetList__numHead" role="columnheader">
-          Hash
-        </span>
-        <span role="columnheader" aria-label="操作" />
+        {!compact && (
+          <>
+            <span className="presetList__wide" role="columnheader">
+              評価関数
+            </span>
+            <span className="presetList__wide" role="columnheader">
+              定跡
+            </span>
+            <span className="presetList__numHead" role="columnheader">
+              候補手
+            </span>
+            <span className="presetList__wide presetList__numHead" role="columnheader">
+              Threads
+            </span>
+            <span className="presetList__wide presetList__numHead" role="columnheader">
+              Hash (MB)
+            </span>
+            <span role="columnheader" aria-label="使用" />
+            <span role="columnheader" aria-label="編集" />
+          </>
+        )}
       </div>
 
       {chunks.flatMap((rows, index) => {
@@ -78,12 +82,11 @@ export function PresetTable({ canChange, canDelete, onEdit, onDelete }: Props) {
                   isTabStop={p.id === tabStopId}
                   onMove={moveFocus}
                   onFocusRow={setFocusId}
+                  isEditing={p.id === editingId}
+                  compact={compact}
                   canChange={canChange}
-                  canDelete={canDelete}
                   onSelect={handleSelect}
                   onEdit={onEdit}
-                  onDuplicate={handleDuplicate}
-                  onDelete={onDelete}
                 />
               ))
             : []),

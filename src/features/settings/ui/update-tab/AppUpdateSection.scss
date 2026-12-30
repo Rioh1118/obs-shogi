@@ -1,0 +1,22 @@
+@use "@/index.scss" as index;
+
+.updateTab {
+  max-width: 76rem;
+  background: index.$color-primary-dark;
+
+  &__text,
+  &__note {
+    margin: 0;
+  }
+
+  &__note {
+    color: index.$color-text-muted;
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-2;
+  }
+}

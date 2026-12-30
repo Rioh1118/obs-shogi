@@ -25,3 +25,20 @@ export function stemLength(name: string): number {
   const dot = name.lastIndexOf(".");
   return dot > 0 ? dot : name.length;
 }
+
+/**
+ * ワークスペースからのパスを、`/` で開始して、`/` で区切る形式で返す。ワークスペースのパスには `/` を返す。
+ *
+ * ワークスペースの外のパスと、`rootPath` が `null` の場合は、`absPath` をそのまま返す。
+ */
+export function workspacePathLabel(absPath: string, rootPath: string | null): string {
+  if (rootPath === null) return absPath;
+  const separator = rootPath.includes("\\") && !rootPath.includes("/") ? "\\" : "/";
+  const base = rootPath.endsWith(separator) ? rootPath.slice(0, -1) : rootPath;
+  if (absPath === base || absPath === rootPath) return "/";
+  if (!absPath.startsWith(base + separator)) return absPath;
+  return `/${absPath
+    .slice(base.length + 1)
+    .split(separator)
+    .join("/")}`;
+}

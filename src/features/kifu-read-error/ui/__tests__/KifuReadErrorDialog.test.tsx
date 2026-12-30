@@ -77,7 +77,7 @@ describe("出すもの", () => {
     render(<KifuReadErrorDialog error={{ ...ERROR, path: null }} onDismiss={vi.fn()} />);
 
     const heading = screen.getByRole("heading", { name: "棋譜を開けませんでした" });
-    expect(heading.parentElement?.textContent).toBe("棋譜を開けませんでした");
+    expect(heading.nextElementSibling?.contains(screen.getByRole("alert"))).toBe(true);
   });
 
   test("閉じるを押すと呼び出し側へ返す", () => {

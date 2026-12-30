@@ -29,18 +29,32 @@ async function openKifu(page, names) {
 
 async function openEngineFolder(page) {
   await settle(page, 300);
-  for (const title of ['エンジンのフォルダ', '評価関数と定跡のフォルダを作成', 'フォルダの決まり']) {
-    const fold = page.locator('.sui-fold__button', { hasText: title }).first();
-    if ((await fold.count()) === 0) continue;
-    if ((await fold.getAttribute('aria-expanded')) !== 'true') await press(page, fold);
-    await settle(page, 150);
-  }
+  const toggle = page.locator('.engineFolder__toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await press(page, toggle);
+  await settle(page, 150);
 }
 
 async function openKifuHeader(page) {
-  await press(page, '[aria-label="棋譜の情報を編集"]');
+  await press(page, '.app-header button:has-text("棋譜の情報")');
   await settle(page, 400);
 }
+
+async function openKifuSearch(page) {
+  await press(page, page.getByRole('button', { name: '棋譜を検索' }));
+  await settle(page, 400);
+}
+
+async function openPositionSearch(page) {
+  await press(page, '[title^="局面検索"]');
+  await settle(page, 900);
+}
+
+const searchKifu = (query, ...keys) => async (page) => {
+  await page.getByRole('combobox').fill(query);
+  await settle(page, 400);
+  for (const key of keys) await page.keyboard.press(key);
+  await settle(page, 200);
+};
 
 const MAIN_KIFU = ['角換わり.kif'];
 const STUDY_SFEN = FIXTURES.normal.study.positions[0].sfen;
@@ -74,9 +88,9 @@ async function startAnalysis(page) {
 }
 
 async function startGame(page) {
-  await press(page, '[aria-label="対局を始める"]');
+  await press(page, '.app-header button:has-text("対局を始める")');
   await settle(page, 400);
-  await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
+  await press(page, page.locator('.side-panel').getByRole('button', { name: '対局を始める', exact: true }));
   await settle(page, 600);
 }
 
@@ -98,10 +112,10 @@ async function gameTurn(page) {
 }
 
 const clockScene = ({ blackName = '自分', black, white, run, flip = false }) => async (page) => {
-  await press(page, '[aria-label="対局を始める"]');
+  await press(page, '.app-header button:has-text("対局を始める")');
   await settle(page, 400);
   await page.getByLabel('☗先手の名前', { exact: true }).fill(blackName);
-  await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
+  await press(page, page.locator('.side-panel').getByRole('button', { name: '対局を始める', exact: true }));
   await settle(page, 900);
   if (!run) return;
   await page.evaluate(({ black, white, run }) => {
@@ -143,11 +157,6 @@ async function gameOver(page) {
   await settle(page, 600);
 }
 
-async function closeGameOver(page) {
-  await press(page, page.locator('.modal').getByRole('button', { name: '閉じる', exact: true }));
-  await settle(page, 400);
-}
-
 const open = (names, ply) => async (page) => {
   await openKifu(page, names);
   if (ply) await goTo(page, ply);
@@ -184,7 +193,13 @@ const openSelect = (id) => async (page) => {
 };
 
 const openStudyPicker = async (page) => {
-  await press(page, page.getByRole('button', { name: '課題局面から…' }));
+  await press(page, page.getByRole('button', { name: '課題局面から選択' }));
+  await settle(page, 500);
+};
+
+const fillCreate = async (page) => {
+  await page.locator('#pos-editor-file-name').fill('角換わり');
+  await page.locator('.pos-editor button[type="submit"]').click();
   await settle(page, 500);
 };
 
@@ -204,19 +219,14 @@ const dragEdges = (toward) => async (page) => {
 };
 
 const SELECT_SCENARIOS = [
-  ['game-start-handicap', '対局を始める', modal('game-start'), 'normal'],
+  ['game-start-position', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-black', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-white', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-folder', '対局を始める', modal('game-start'), 'normal'],
-  ['game-start-format', '対局を始める', modal('game-start'), 'normal'],
   ['pos-editor-handicap', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
-  ['pos-editor-format', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
   ['pos-editor-dir', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
   ['pos-editor-study-state', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'long', openStudyPicker],
-  ['kifu-import-format', '棋譜を作成', modal('create-file', { tab: 'import', dir: ROOT }), 'normal'],
   ['kifu-import-dir', '棋譜を作成', modal('create-file', { tab: 'import', dir: ROOT }), 'normal'],
-  ['sfen-kifu-create-dir', '課題局面から棋譜を作成', modal('sfen-kifu-create', { sfen: STUDY_SFEN }), 'normal'],
-  ['sfen-kifu-create-format', '課題局面から棋譜を作成', modal('sfen-kifu-create', { sfen: STUDY_SFEN }), 'normal'],
 ].map(([id, screen, url, fixture, before]) => ({
   id: `select-${id}`,
   screen,
@@ -232,6 +242,50 @@ const SELECT_SCENARIOS = [
  * `fixture` は `FIXTURES` のキー、`url` は最初に開くパス、`steps` はページを開いた後に実行する操作、
  * `os` は User-Agent を設定する OS である。`os` がない場合は、撮影するコンピューターの OS になる。
  */
+const renameKifu = async (page, name) => {
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText(name);
+  await page.keyboard.press('Enter');
+  await settle(page, 500);
+};
+
+const renameTwice = async (page) => {
+  await page.locator('.node-box').filter({ hasText: '角換わり.kif' }).first().click({ button: 'right' });
+  await page.locator('.context-menu__item', { hasText: '名前' }).click();
+  await settle(page, 300);
+  await renameKifu(page, '相掛かり.kif');
+  await renameKifu(page, '相掛かり2.kif');
+};
+
+const openRecentBook = async (page) => {
+  await press(page, page.locator('.book-empty__item').first());
+  await settle(page, 600);
+};
+
+const openPositionSave = async (page) => {
+  await press(page, '[title^="局面を保存"]');
+  await settle(page, 700);
+};
+
+const askDelete = (name) => async (page) => {
+  await page.locator('.node-box').filter({ hasText: name }).first().click({ button: 'right' });
+  await page.locator('.context-menu__item', { hasText: '削除' }).click();
+  await settle(page, 300);
+};
+
+const expandNotices = async (page) => {
+  await page.getByRole('button', { name: /^ほか/ }).click();
+  await settle(page, 200);
+};
+
+const savePosition = async (page) => {
+  await page.locator('[title^="局面を保存"]').click();
+  await settle(page, 300);
+  await page.locator('.side-panel').getByRole('button', { name: '保存', exact: true }).click();
+  await page.locator('.notice-toast').waitFor();
+  await settle(page, 200);
+};
+
 export const SCENARIOS = [
   { id: 'boot-loading', screen: '起動', state: '待ち', fixture: 'booting', url: '/' },
   { id: 'boot-folder', screen: '最初のフォルダ選択', state: '通常', fixture: 'noRoot', url: '/' },
@@ -277,6 +331,23 @@ export const SCENARIOS = [
     }),
   },
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
+  { id: 'wide-analyzing', screen: 'メイン（盤を広くする）', state: '検討中', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
+  { id: 'wide-idle', screen: 'メイン（盤を広くする）', state: '検討していない', fixture: 'normalWideBoard', url: APP, steps: open(MAIN_KIFU, 24) },
+  { id: 'wide-hands', screen: 'メイン（盤を広くする）', state: '持ち駒が多い', fixture: 'handsWideBoard', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
+  {
+    id: 'wide-hands-gote',
+    screen: 'メイン（盤を広くする）',
+    state: '持ち駒が多い・後手視点',
+    fixture: 'handsWideBoard',
+    url: APP,
+    steps: then(open(['持ち駒が多い局面.kif'], 5), async (page) => {
+      await page.locator('[title^="後手視点にする"]').click();
+      await settle(page);
+    }),
+  },
+  { id: 'wide-long', screen: 'メイン（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
+  { id: 'wide-rows', screen: 'メイン（盤を広くする）', state: '行と評価値バー', fixture: 'rowsWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
+  { id: 'wide-clock', screen: 'メイン（盤を広くする）', state: '対局中', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO } }) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'main-windows', screen: 'メイン', state: 'Windows', os: 'windows', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
@@ -448,14 +519,15 @@ export const SCENARIOS = [
   { id: 'settings-workspace-watch-lost', screen: '設定 › ワークスペース', state: '監視が拾えていない', fixture: 'watchLost', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-watch-lost-index', screen: '設定 › ワークスペース', state: '監視が拾えていない・索引にも具合', fixture: 'watchLostIndexBroken', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-error', screen: '設定 › ワークスペース', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'workspace' }) },
-  { id: 'settings-engine-folder', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く', fixture: 'normal', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
-  { id: 'settings-engine-folder-long', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
-  { id: 'settings-engine-folder-many', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
-  { id: 'settings-engine', screen: '設定 › エンジン管理', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-long', screen: '設定 › エンジン管理', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-many', screen: '設定 › エンジン管理', state: 'プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-empty', screen: '設定 › エンジン管理', state: '空', fixture: 'empty', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-error', screen: '設定 › エンジン管理', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-folder', screen: '設定 › エンジン', state: 'エンジンのフォルダを開く', fixture: 'normal', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine-folder-long', screen: '設定 › エンジン', state: 'エンジンのフォルダを開く・長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine-folder-many', screen: '設定 › エンジン', state: 'エンジンのフォルダを開く・プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine', screen: '設定 › エンジン', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-long', screen: '設定 › エンジン', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-many', screen: '設定 › エンジン', state: 'プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-empty', screen: '設定 › エンジン', state: '空', fixture: 'empty', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-error', screen: '設定 › エンジン', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-update', screen: '設定 › アプリの更新', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'update' }) },
   { id: 'settings-display', screen: '設定 › 表示', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'display' }) },
   { id: 'settings-keybindings', screen: '設定 › キーの割り当て', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'keybindings' }) },
   { id: 'settings-keybindings-changed', screen: '設定 › キーの割り当て', state: '変更済み', fixture: 'keysChanged', url: modal('settings', { tab: 'keybindings' }) },
@@ -515,7 +587,7 @@ export const SCENARIOS = [
     fixture: 'normal',
     url: modal('settings', { tab: 'engine' }),
     steps: async (page) => {
-      await page.locator('[aria-label="編集"]').first().click();
+      await page.locator('[aria-label$="」を編集"]').first().click();
       await settle(page, 700);
     },
   },
@@ -526,8 +598,22 @@ export const SCENARIOS = [
     fixture: 'long',
     url: modal('settings', { tab: 'engine' }),
     steps: async (page) => {
-      await page.locator('[aria-label="編集"]').first().click();
+      await page.locator('[aria-label$="」を編集"]').first().click();
       await settle(page, 700);
+    },
+  },
+  {
+    id: 'preset-dialog-unsaved',
+    screen: 'プリセット編集',
+    state: '保存していない変更の確認',
+    fixture: 'normal',
+    url: modal('settings', { tab: 'engine' }),
+    steps: async (page) => {
+      await page.locator('[aria-label$="」を編集"]').first().click();
+      await settle(page, 700);
+      await page.locator('[aria-label="プリセットの名前"]').fill('変更した名前');
+      await press(page, '[aria-label="編集を閉じる"]');
+      await settle(page, 200);
     },
   },
   {
@@ -537,7 +623,7 @@ export const SCENARIOS = [
     fixture: 'error',
     url: modal('settings', { tab: 'engine' }),
     steps: async (page) => {
-      const b = page.locator('[aria-label="編集"]').first();
+      const b = page.locator('[aria-label$="」を編集"]').first();
       if (await b.isEnabled()) await b.click();
       await settle(page, 700);
     },
@@ -549,33 +635,47 @@ export const SCENARIOS = [
       await settle(page, 400);
     }) },
 
-  { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'position-search-long', screen: '局面検索', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'position-search-watch-lost', screen: '局面検索', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'kifu-header', screen: '棋譜の情報を編集', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader) },
-  { id: 'kifu-header-long', screen: '棋譜の情報を編集', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU), openKifuHeader) },
-  { id: 'kifu-header-refused', screen: '棋譜の情報を編集', state: '入力の断り', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
+  { id: 'file-search', screen: '棋譜検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openKifuSearch, searchKifu('佐藤')) },
+  { id: 'file-search-word', screen: '棋譜検索', state: '語を入力していない', fixture: 'normal', url: modal('file-search') },
+  { id: 'file-search-none', screen: '棋譜検索', state: '0件', fixture: 'normal', url: modal('file-search'), steps: searchKifu('佐藤 振り飛車') },
+  { id: 'file-search-long', screen: '棋譜検索', state: '長い文字', fixture: 'long', url: modal('file-search'), steps: searchKifu('全国') },
+  { id: 'file-search-loading', screen: '棋譜検索', state: '読み込み中', fixture: 'headersLoading', url: modal('file-search'), steps: searchKifu('角換わり') },
+  { id: 'file-search-partial', screen: '棋譜検索', state: '一部を読み取れない', fixture: 'headersPartial', url: modal('file-search'), steps: searchKifu('佐藤', 'ArrowDown') },
+  { id: 'file-search-error', screen: '棋譜検索', state: '情報を取得できない', fixture: 'headersBroken', url: modal('file-search'), steps: searchKifu('角換わり') },
+  { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-long', screen: '局面検索', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-watch-lost', screen: '局面検索', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-none', screen: '局面検索', state: '0件', fixture: 'searchNone', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-partial', screen: '局面検索', state: '途中の失敗', fixture: 'searchBroken', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-moved', screen: '局面検索', state: '盤の局面が変わった', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch, (page) => page.keyboard.press('ArrowRight'), (page) => settle(page, 400)) },
+  { id: 'wide-position-search', screen: '局面検索（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'wide-position-search-long', screen: '局面検索（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), openPositionSearch) },
+  { id: 'wide-position-search-moved', screen: '局面検索（盤を広くする）', state: '盤の局面が変わった', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch, (page) => page.keyboard.press('ArrowRight'), (page) => settle(page, 400)) },
+  { id: 'kifu-header', screen: '棋譜の情報', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader) },
+  { id: 'kifu-header-long', screen: '棋譜の情報', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU), openKifuHeader) },
+  { id: 'kifu-header-refused', screen: '棋譜の情報', state: '入力の断り', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
       await page.getByLabel('開始日時').fill('8月31日');
       await page.getByLabel('終了日時').fill('きのう');
       await press(page, page.getByRole('button', { name: '保存', exact: true }));
       await settle(page, 300);
     }) },
+  { id: 'kifu-header-csa', screen: '棋譜の情報', state: 'CSA の棋譜', fixture: 'csa', url: APP, steps: then(open(['練習対局.csa']), openKifuHeader) },
+  { id: 'kifu-header-failed', screen: '棋譜の情報', state: '保存の失敗', fixture: 'saveBroken', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
+      await page.getByLabel('棋戦').fill('研究会');
+      await press(page, page.getByRole('button', { name: '保存', exact: true }));
+      await settle(page, 300);
+    }) },
   { id: 'game-start', screen: '対局を始める', state: '今の局面', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), async (page) => {
-      await press(page, '[aria-label="対局を始める"]');
+      await press(page, '.app-header button:has-text("対局を始める")');
       await settle(page, 400);
+    }) },
+  { id: 'game-start-handicap', screen: '対局を始める', state: '手合割の局面を盤に表示', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await press(page, '.app-header button:has-text("対局を始める")');
+      await settle(page, 400);
+      await openSelect('game-start-position')(page);
+      await press(page, page.getByRole('option', { name: '二枚落ち', exact: true }));
+      await settle(page, 300);
     }) },
   { id: 'game-start-empty', screen: '対局を始める', state: '棋譜を開いていない', fixture: 'normal', url: modal('game-start') },
   { id: 'play-idle', screen: '対局のタブ', state: '対局なし', fixture: 'normal', url: `${APP}?dock=play`, steps: open(MAIN_KIFU) },
@@ -584,8 +684,16 @@ export const SCENARIOS = [
   { id: 'play-failed', screen: '対局のタブ', state: '始められなかった', fixture: 'gameFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   { id: 'play-create-failed', screen: '対局のタブ', state: '記録先に棋譜を作れなかった', fixture: 'gameCreateFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
-  { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
-  { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  { id: 'play-over', screen: '対局のタブ', state: '終局の結果（投了）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  { id: 'play-over-closed', screen: '対局のタブ', state: '結果を閉じた後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, async (page) => {
+      await press(page, page.getByRole('button', { name: '結果を閉じる' }));
+      await settle(page, 300);
+    }) },
+  { id: 'wide-dock-book-game', screen: 'ドックの右端（盤を広くする）', state: '定跡のタブ・長い名前・対局中・検討中', fixture: 'bookTabLongWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openRecentBook, startAnalysis, startGame, gameTurn, showDockTab('定跡')) },
+  { id: 'wide-dock-analysis-game', screen: 'ドックの右端（盤を広くする）', state: '検討のタブ・対局中・検討していない', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startGame, gameTurn, showDockTab('検討')) },
+  { id: 'dock-actions-book-panel', screen: 'ドックの右端', state: '定跡のタブ・対局中・局面検索のパネル', fixture: 'bookTabLong', url: APP, steps: then(open(MAIN_KIFU, 24), openRecentBook, startGame, gameTurn, showDockTab('定跡'), openPositionSearch) },
+  { id: 'wide-play-over-search', screen: '対局のタブ（盤を広くする）', state: '局面検索のパネルを開いたまま終局', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startGame, gameTurn, openPositionSearch, gameOver) },
+  { id: 'wide-play-over-save', screen: '対局のタブ（盤を広くする）', state: '局面の保存のパネルを開いたまま終局', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), startGame, gameTurn, openPositionSave, gameOver) },
   { id: 'dock-actions-analysis-game', screen: 'ドックの右端', state: '検討のタブ・対局中・検討中', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, startGame, gameTurn, showDockTab('検討')) },
   {
     id: 'dock-actions-book-game',
@@ -593,10 +701,7 @@ export const SCENARIOS = [
     state: '定跡のタブ・長い名前・対局中・検討中',
     fixture: 'bookTabLong',
     url: APP,
-    steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, page.locator('.book-empty__item').first());
-      await settle(page, 600);
-    }, startAnalysis, startGame, gameTurn, showDockTab('定跡')),
+    steps: then(open(MAIN_KIFU, 24), openRecentBook, startAnalysis, startGame, gameTurn, showDockTab('定跡')),
   },
   { id: 'trend-engines', screen: '推移のタブ', state: 'エンジン同士の棋譜（線2本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジン同士の対局.kif'], 62) },
   { id: 'trend-human', screen: '推移のタブ', state: '人対エンジンの棋譜（線1本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジンとの対局.kif'], 62) },
@@ -617,7 +722,7 @@ export const SCENARIOS = [
       const tops = (label) =>
         page.getByLabel(label, { exact: true }).evaluate((input) => ({
           input: Math.round(input.getBoundingClientRect().top),
-          card: Math.round(input.closest('.modal__card').getBoundingClientRect().top),
+          card: Math.round(input.closest('.side-panel').getBoundingClientRect().top),
         }));
       for (const [label, values] of [
         ['☗先手の名前', ['あ', 'あああああ', 'あ'.repeat(43)]],
@@ -648,11 +753,11 @@ export const SCENARIOS = [
       await settle(page, 300);
     } },
   { id: 'create-picker', screen: '棋譜を作成', state: '課題局面から', fixture: 'long', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      await press(page, page.getByRole('button', { name: '課題局面から…' }));
+      await press(page, page.getByRole('button', { name: '課題局面から選択' }));
       await settle(page, 500);
     } },
   { id: 'create-picker-down', screen: '棋譜を作成', state: '課題局面から・↓ で一覧の下へ', fixture: 'many', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      await press(page, page.getByRole('button', { name: '課題局面から…' }));
+      await press(page, page.getByRole('button', { name: '課題局面から選択' }));
       await settle(page, 500);
       for (let i = 0; i < 20; i += 1) await page.keyboard.press('ArrowDown');
       await settle(page, 300);
@@ -672,18 +777,107 @@ export const SCENARIOS = [
       await page.locator('#kifu-import-raw').fill('{ これは JSON ではない');
       await settle(page, 400);
     } },
-  { id: 'sfen-create', screen: '課題局面から棋譜を作成', state: '通常', fixture: 'normal', url: modal('sfen-kifu-create', { sfen: STUDY_SFEN }) },
-  { id: 'study-edit', screen: '局面を保存', state: '編集', fixture: 'long', url: modal('study-position-save', { sfen: STUDY_SFEN }) },
-  { id: 'study-tags', screen: '課題局面', state: 'タグで絞り込む', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
-      await page.locator('[title="タグで絞り込む"]').click();
-      await page.locator('.tag-panel__chip').first().click();
+  { id: 'create-study', screen: '棋譜を作成', state: '課題局面の一覧から', fixture: 'normal', url: modal('create-file', { sfen: STUDY_SFEN, returnTo: 'study-positions' }) },
+  { id: 'create-edited', screen: '棋譜を作成', state: '持ち駒がある、駒を選択している', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
+      for (const [x, y] of [[8, 8], [2, 2], [8, 7], [8, 3], [2, 8]]) {
+        await page.locator(`.pos-editor__square[data-x="${x}"][data-y="${y}"]`).click();
+      }
       await settle(page, 300);
     } },
-  { id: 'file-conflict', screen: '名前の衝突', state: '通常', fixture: 'conflict', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      await page.locator('#pos-editor-file-name').fill('角換わり');
-      await page.locator('.pos-editor button[type="submit"]').click();
+  { id: 'create-leave', screen: '棋譜を作成', state: '作成をやめる確認', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
+      await page.getByRole('radio', { name: '後手番' }).click();
+      await page.locator('.pos-editor').getByRole('button', { name: 'キャンセル' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'create-name-taken', screen: '棋譜を作成', state: '同じ名前の棋譜がある', fixture: 'conflict', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: fillCreate },
+  { id: 'create-failed', screen: '棋譜を作成', state: '作成の失敗', fixture: 'createBroken', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: fillCreate },
+  { id: 'study-save-error', screen: '局面を保存', state: '保存の失敗', fixture: 'studySaveBroken', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
+      await page.locator('[title^="局面を保存"]').click();
+      await settle(page, 700);
+      await page.getByLabel('タイトル').fill('角換わり腰掛け銀の分かれ');
+      await page.getByRole('button', { name: '保存', exact: true }).click();
+      await settle(page, 300);
+    }) },
+  { id: 'wide-study-save', screen: '局面を保存（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
+      await page.locator('[title^="局面を保存"]').click();
+      await settle(page, 700);
+    }) },
+  { id: 'study-edit', screen: '局面を保存', state: '編集', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
+      await page.locator('[title^="局面を保存"]').click();
+      await settle(page, 700);
+      await page.getByLabel('タイトル').fill('角換わり腰掛け銀の分かれ');
+      await page.getByLabel('メモ').fill('▲３六歩と▲５六銀の分かれ目。');
+      await page.getByRole('button', { name: '保存', exact: true }).click();
+      await settle(page, 300);
+      await page.locator('[title^="課題局面を編集"]').click();
+      await settle(page, 700);
+    }) },
+  { id: 'study-tags', screen: '課題局面', state: 'タグで絞り込む', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: /^タグ/ }).click();
+      await page.getByRole('menuitemcheckbox').first().click();
+      await settle(page, 300);
+    } },
+  { id: 'study-states', screen: '課題局面', state: '状態を選択する', fixture: 'many', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: /^状態/ }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-none', screen: '課題局面', state: '絞り込みの0件', fixture: 'normal', url: modal('study-positions'), steps: async (page) => {
+      await page.getByLabel('課題局面を検索').fill('右玉');
+      await settle(page, 300);
+    } },
+  { id: 'study-loading', screen: '課題局面', state: '読み込み中', fixture: 'studyLoading', url: modal('study-positions') },
+  { id: 'study-broken', screen: '課題局面', state: '読み込みの失敗', fixture: 'studyBroken', url: modal('study-positions') },
+  { id: 'study-all-kifu', screen: '課題局面', state: '棋譜をすべて表示', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
+      await settle(page, 400);
+      await page.getByRole('button', { name: 'すべて表示' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-change', screen: '課題局面', state: '編集', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: '編集' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-change-error', screen: '課題局面', state: '編集の失敗', fixture: 'studySaveBroken', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: '編集' }).click();
+      await page.getByRole('button', { name: '保存' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-delete-error', screen: '課題局面', state: '削除の失敗', fixture: 'studySaveBroken', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: '削除' }).click();
+      await page.getByRole('dialog', { name: /削除しますか/ }).getByRole('button', { name: '削除', exact: true }).click();
+      await settle(page, 300);
+    } },
+  { id: 'file-conflict', screen: '名前の衝突', state: '通常', fixture: 'conflict', url: APP, steps: async (page) => {
+      await page.locator('.node-box').filter({ hasText: '角換わり.kif' }).first().click({ button: 'right' });
+      await page.locator('.context-menu__item', { hasText: '名前' }).click();
+      await settle(page, 300);
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.insertText('相掛かり.kif');
+      await page.keyboard.press('Enter');
       await settle(page, 500);
     } },
+  { id: 'file-conflict-again', screen: '名前の衝突', state: '別の名前も使用されている', fixture: 'conflict', url: APP, steps: renameTwice },
+  { id: 'file-delete', screen: '削除の確認', state: '棋譜', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), askDelete('角換わり.kif')) },
+  { id: 'file-delete-folder', screen: '削除の確認', state: 'フォルダ・長い名前', fixture: 'long', url: APP, steps: askDelete('全国アマチュア将棋選手権大会') },
+  { id: 'notice-one', screen: '通知のバー', state: '1件', fixture: 'watchLost', url: APP, steps: open(MAIN_KIFU, 24) },
+  { id: 'notice-many', screen: '通知のバー', state: '3件以上', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24)) },
+  { id: 'notice-many-open', screen: '通知のバー', state: '3件以上・全部を表示', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), expandNotices) },
+  { id: 'notice-details', screen: '通知のバー', state: '詳細を表示', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await page.getByRole('button', { name: '詳細' }).first().click();
+      await settle(page, 200);
+    }) },
+  { id: 'notice-start', screen: '通知のバー', state: '棋譜を開いていない', fixture: 'notices', url: APP },
+  { id: 'notice-settings', screen: '通知のバー', state: '設定', fixture: 'notices', url: modal('settings', { tab: 'engine' }) },
+  { id: 'notice-create', screen: '通知のバー', state: '棋譜を作成', fixture: 'notices', url: modal('create-file', { tab: 'create', dir: ROOT }) },
+  { id: 'notice-panel', screen: '通知のバー', state: '局面検索のパネル', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'notice-passing', screen: '自動で閉じる通知', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'notice-passing-band', screen: '自動で閉じる通知', state: '通知のバーがある', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'notice-update-panel', screen: '通知のバー', state: '更新のバーと同時・局面検索のパネル', fixture: 'noticesUpdate', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'notice-comment-expanded', screen: '通知のバー', state: 'コメントの付箋を開いた後に、バーを広げた', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), openComment, expandNotices) },
+  { id: 'wide-notice-comment', screen: '通知のバー（盤を広くする）', state: 'コメントの付箋', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openComment) },
+  { id: 'wide-notice', screen: '通知のバー（盤を広くする）', state: '3件以上', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24)) },
+  { id: 'wide-notice-panel', screen: '通知のバー（盤を広くする）', state: '局面検索のパネル', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'wide-notice-passing', screen: '自動で閉じる通知（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'updater-notice', screen: '更新のカード', state: '通知のバーがある', fixture: 'noticesUpdate', url: APP, steps: open(MAIN_KIFU) },
   { id: 'updater', screen: '更新のカード', state: '通常', fixture: 'update', url: APP, steps: open(MAIN_KIFU) },
   { id: 'updater-error', screen: '更新のカード', state: '失敗', fixture: 'updateBroken', url: APP, steps: then(open(MAIN_KIFU), async (page) => {
       await press(page, page.getByRole('button', { name: '今すぐ更新' }));

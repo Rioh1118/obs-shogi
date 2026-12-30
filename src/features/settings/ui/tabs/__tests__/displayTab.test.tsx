@@ -9,7 +9,7 @@ const setDisplayConfig = vi.fn<
   ) => Promise<{ success: true; data: undefined } | { success: false; error: string }>
 >(async () => ({ success: true, data: undefined }));
 
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: saved.config, setDisplayConfig }),
 }));
 
@@ -25,6 +25,29 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+describe("作業画面の配置", () => {
+  const checked = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLInputElement>('input[name="workspace-layout"]')]
+      .filter((input) => input.checked)
+      .map((input) => input.value);
+
+  test("設定が無い場合と、知らない値の場合は、標準を選択している", () => {
+    expect(checked(render(<DisplayTab />).container)).toEqual(["standard"]);
+    cleanup();
+
+    saved.config = { workspace_layout: "unknown" };
+    expect(checked(render(<DisplayTab />).container)).toEqual(["standard"]);
+  });
+
+  test("盤を広くするを選ぶと、設定へ書く", () => {
+    render(<DisplayTab />);
+
+    fireEvent.click(screen.getByRole("radio", { name: /盤を広くする/ }));
+
+    expect(setDisplayConfig).toHaveBeenCalledWith({ workspace_layout: "wide-board" });
+  });
+});
 
 describe("設定「表示」タブ", () => {
   test("検討と対局のタブは外せない。理由を隣に出す", () => {
@@ -81,21 +104,22 @@ describe("設定「表示」タブ", () => {
     expect([...previews].every((p) => p.getAttribute("aria-hidden") === "true")).toBe(true);
   });
 
-  test("見本は表の1行目だけを最善手として塗り、行には塗らない", () => {
+  test("見本は、表では指し手の列を分けて、行では分けない", () => {
     const { container } = render(<DisplayTab />);
+    const cells = (mode: string) =>
+      container.querySelector(`.displayModePreview--${mode} .displayModePreview__row`)!.children
+        .length;
 
-    expect(container.querySelectorAll(".displayModePreview--rows [class*='--best']")).toHaveLength(
-      0,
-    );
-    expect(container.querySelectorAll(".displayModePreview__cell--best")).toHaveLength(4);
+    expect(cells("table")).toBe(3);
+    expect(cells("rows")).toBe(2);
   });
 
   test("評価値バーは既定で入っていない", () => {
-    const { container } = render(<DisplayTab />);
+    render(<DisplayTab />);
 
-    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-
-    expect(boxes[boxes.length - 1].checked).toBe(false);
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを表示する" }).checked,
+    ).toBe(false);
   });
 });
 
@@ -158,7 +182,8 @@ describe("設定の書き込み", () => {
   });
 
   test("評価値バーは、設定の値で入り、押すと反対の値を書く", () => {
-    const bar = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを出す" });
+    const bar = () =>
+      screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを表示する" });
     const { rerender } = render(<DisplayTab />);
     fireEvent.click(bar());
     expect(setDisplayConfig).toHaveBeenLastCalledWith({ show_evaluation_bar: true });

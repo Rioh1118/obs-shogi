@@ -106,7 +106,7 @@ function tap(target: Element, init: { key: string; code: string } & Partial<Keyb
 }
 
 const recordField = () => screen.getByRole("textbox", { name: "押したキー" });
-const dialog = () => screen.getByRole("dialog", { name: /^キーを(変更|追加)$/ });
+const recorder = () => screen.getByRole("group", { name: /の新しいキー$/ });
 
 async function settle() {
   await act(async () => {
@@ -176,13 +176,7 @@ describe("検索（AC-K37〜AC-K39）", () => {
   test("文字で絞る。名前と受ける場所の名前と固定のキーに当てる。当たらなければ文を出す", () => {
     open();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "検索" } });
-    expect(groupNames()).toEqual([
-      "作業画面",
-      "棋譜検索",
-      "局面検索",
-      "課題局面の一覧",
-      "固定のキー",
-    ]);
+    expect(groupNames()).toEqual(["作業画面", "棋譜検索", "局面検索", "固定のキー"]);
     expect(rowNames()).toContain("棋譜検索を開く");
     expect(rowNames()).toContain("次の行へ");
     expect(rowNames()).toContain("棋譜検索: 8行先・前、開く");
@@ -206,9 +200,9 @@ describe("検索（AC-K37〜AC-K39）", () => {
       "ドックのタブ列: タブを移す（端で回る）",
       "サイドバーの境界: サイドバーの幅を変える",
       "棋譜を作成のタブ: タブを移す（端で回る）",
-      "課題局面の一覧の状態のタブ: タブを移す（端で回る）",
+      "課題局面の一覧の状態・タグ・並べ替えのメニュー: 項目を移る（端で回る）、選ぶ、閉じる",
       "対局を始めるの開始局面: 隣を選ぶ（端で回る）",
-      "局面の保存の研究状態: 隣を選ぶ（端で回る）",
+      "課題局面の状態の欄: 隣を選ぶ（端で回る）",
     ]);
 
     act(() => {
@@ -223,9 +217,9 @@ describe("検索（AC-K37〜AC-K39）", () => {
       "ドックのタブ列: タブを移す（端で回る）",
       "サイドバーの境界: サイドバーの幅を変える",
       "棋譜を作成のタブ: タブを移す（端で回る）",
-      "課題局面の一覧の状態のタブ: タブを移す（端で回る）",
+      "課題局面の一覧の状態・タグ・並べ替えのメニュー: 項目を移る（端で回る）、選ぶ、閉じる",
       "対局を始めるの開始局面: 隣を選ぶ（端で回る）",
-      "局面の保存の研究状態: 隣を選ぶ（端で回る）",
+      "課題局面の状態の欄: 隣を選ぶ（端で回る）",
     ]);
   });
 
@@ -251,11 +245,11 @@ describe("検索（AC-K37〜AC-K39）", () => {
   });
 });
 
-describe("記録のダイアログ", () => {
+describe("行の下の、キーの記録", () => {
   test("「キーを足す」で ⌘G を押し Enter で足す。ファイルに残り、行に「変えた」が付く（AC-K40）", async () => {
     open();
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」にキーを追加" }));
-    expect(within(dialog()).getByText("次の手 ・ 作業画面")).toBeTruthy();
+    expect(row("次の手").nextElementSibling).toBe(recorder());
     expect(document.activeElement).toBe(recordField());
 
     tap(recordField(), { key: "g", code: "KeyG", metaKey: true });
@@ -263,19 +257,18 @@ describe("記録のダイアログ", () => {
     await settle();
 
     expect(entriesOnDisk()).toEqual([{ command: "kifu.next", key: "mod+g" }]);
-    expect(screen.queryByRole("dialog", { name: "キーを追加" })).toBeNull();
+    expect(screen.queryByRole("group", { name: /の新しいキー$/ })).toBeNull();
     expect(within(row("次の手")).getByText("変更済み")).toBeTruthy();
     expect(
       within(row("次の手")).getByRole("button", { name: "「次の手」の ⌘G を変更" }),
     ).toBeTruthy();
   });
 
-  test("キーを押すと「いまのキー」が出る。変える・削除する（AC-K41）", async () => {
+  test("キーを押すと、変更と削除ができる（AC-K41）", async () => {
     open();
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」の → を変更" }));
-    expect(within(dialog()).getByText("いまのキー:")).toBeTruthy();
     tap(recordField(), { key: "n", code: "KeyN", ctrlKey: true });
-    fireEvent.click(within(dialog()).getByRole("button", { name: "変更" }));
+    fireEvent.click(within(recorder()).getByRole("button", { name: "変更" }));
     await settle();
     expect(entriesOnDisk()).toEqual([
       { command: "-kifu.next", key: "right" },
@@ -283,7 +276,7 @@ describe("記録のダイアログ", () => {
     ]);
 
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」の ⌃N を変更" }));
-    fireEvent.click(within(dialog()).getByRole("button", { name: "削除" }));
+    fireEvent.click(within(recorder()).getByRole("button", { name: /を削除$/ }));
     await settle();
     expect(entriesOnDisk()).toEqual([{ command: "-kifu.next", key: "right" }]);
     expect(within(row("次の手")).getByText("割り当てなし")).toBeTruthy();
@@ -294,11 +287,11 @@ describe("記録のダイアログ", () => {
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」の → を変更" }));
     tap(recordField(), { key: "End", code: "End" });
     expect(
-      within(dialog()).getByText(
+      within(recorder()).getByText(
         "「最後に進む」も End を使っています。置き換えると、そちらの割り当ては削除されます。",
       ),
     ).toBeTruthy();
-    fireEvent.click(within(dialog()).getByRole("button", { name: "置き換える" }));
+    fireEvent.click(within(recorder()).getByRole("button", { name: "置き換える" }));
     await settle();
     expect(
       within(row("次の手")).getByRole("button", { name: "「次の手」の End を変更" }),
@@ -311,10 +304,12 @@ describe("記録のダイアログ", () => {
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」にキーを追加" }));
     tap(recordField(), { key: "q", code: "KeyQ", metaKey: true });
     expect(
-      within(dialog()).getByText("⌘Q はアプリとウインドウのメニューが使うので割り当てられません。"),
+      within(recorder()).getByText(
+        "⌘Q はアプリとウインドウのメニューが使うので割り当てられません。",
+      ),
     ).toBeTruthy();
     expect(
-      (within(dialog()).getByRole("button", { name: "追加" }) as HTMLButtonElement).disabled,
+      (within(recorder()).getByRole("button", { name: "追加" }) as HTMLButtonElement).disabled,
     ).toBe(true);
     tap(recordField(), { key: "Enter", code: "Enter" });
     await settle();
@@ -328,22 +323,22 @@ describe("記録のダイアログ", () => {
       tap(recordField(), { key: "Enter", code: "Enter" });
       await settle();
       expect(disk.saves).toBe(0);
-      expect(dialog()).toBeTruthy();
+      expect(recorder()).toBeTruthy();
     };
     await enter();
     tap(recordField(), { key: "Shift", code: "ShiftLeft" });
     await enter();
     tap(recordField(), { key: "Meta", code: "MetaLeft" });
     tap(recordField(), { key: "Meta", code: "MetaLeft" });
-    expect(within(dialog()).getByText(/⌘ の2回押しは/)).toBeTruthy();
+    expect(within(recorder()).getByText(/⌘ の2回押しは/)).toBeTruthy();
     await enter();
 
     tap(recordField(), { key: "Escape", code: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "キーを追加" })).toBeNull();
+    expect(screen.queryByRole("group", { name: /の新しいキー$/ })).toBeNull();
     expect(closeSettings).not.toHaveBeenCalled();
   });
 
-  test("Esc で記録のダイアログだけが閉じ、何も変わらない（AC-K44）", () => {
+  test("Esc で記録だけが閉じ、何も変わらない（AC-K44）", () => {
     open();
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」にキーを追加" }));
     tap(recordField(), { key: "g", code: "KeyG", metaKey: true });
@@ -352,7 +347,7 @@ describe("記録のダイアログ", () => {
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
       );
     });
-    expect(screen.queryByRole("dialog", { name: "キーを追加" })).toBeNull();
+    expect(screen.queryByRole("group", { name: /の新しいキー$/ })).toBeNull();
     expect(closeSettings).not.toHaveBeenCalled();
     expect(disk.saves).toBe(0);
   });
@@ -362,9 +357,9 @@ describe("記録のダイアログ", () => {
     disk.failSave = true;
     fireEvent.click(within(row("次の手")).getByRole("button", { name: "「次の手」にキーを追加" }));
     tap(recordField(), { key: "g", code: "KeyG", metaKey: true });
-    fireEvent.click(within(dialog()).getByRole("button", { name: "追加" }));
+    fireEvent.click(within(recorder()).getByRole("button", { name: "追加" }));
     await settle();
-    expect(within(dialog()).getByRole("alert").textContent).toMatch(
+    expect(within(recorder()).getByRole("alert").textContent).toMatch(
       /^ファイルに書けなかったので、キーは変わっていません/,
     );
     expect(within(row("次の手")).queryByText("変更済み")).toBeNull();
@@ -377,14 +372,14 @@ describe("記録のダイアログ", () => {
     act(() => {
       adoptKeybindingsFile({ stage: "invalidJson", line: 1, column: 2 });
     });
-    expect(within(dialog()).getByRole("alert").textContent).toBe(
+    expect(within(recorder()).getByRole("alert").textContent).toBe(
       "キーの割り当てのファイルが読めなくなったので、いまは変更できません。ファイルを直してから、もう一度開いてください。",
     );
     expect(
-      (within(dialog()).getByRole("button", { name: "変更" }) as HTMLButtonElement).disabled,
+      (within(recorder()).getByRole("button", { name: "変更" }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(
-      (within(dialog()).getByRole("button", { name: "削除" }) as HTMLButtonElement).disabled,
+      (within(recorder()).getByRole("button", { name: /を削除$/ }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 
@@ -506,7 +501,7 @@ describe("フォーカス（押したものが消える操作の後も、設定�
     open();
     const opener = within(row("次の手")).getByRole("button", { name: "「次の手」にキーを追加" });
     press(opener);
-    fireEvent.click(within(dialog()).getByRole("button", { name: "キャンセル" }));
+    fireEvent.click(within(recorder()).getByRole("button", { name: "キャンセル" }));
     expect(document.activeElement).toBe(opener);
   });
 

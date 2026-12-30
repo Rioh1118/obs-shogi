@@ -49,28 +49,25 @@ export default function EngineField({
   const engineName = hasCurrentDefinitions(draft) ? draft.engineName : null;
 
   return (
-    <SField
-      label="エンジン"
-      error={error}
-      right={
-        library.hasRoot && (
+    <SField inline label="エンジン" error={error}>
+      <div className="presetDialog__inputRow">
+        <SSelect
+          value={draft.enginePath}
+          aria-label="エンジン"
+          onChange={(e) => onChosen(e.target.value)}
+          options={options.map((o) =>
+            o.value === draft.enginePath && engineName
+              ? { ...o, label: o.note ? `${engineName}（${o.note}）` : engineName }
+              : o,
+          )}
+          placeholder={placeholderOf(library, options.length)}
+          disabled={!isReady(library) || options.length === 0}
+          invalid={!!error}
+        />
+        {library.hasRoot && (
           <RescanButton loading={library.scan.status === "loading"} onClick={library.rescan} />
-        )
-      }
-    >
-      <SSelect
-        value={draft.enginePath}
-        aria-label="エンジン"
-        onChange={(e) => onChosen(e.target.value)}
-        options={options.map((o) =>
-          o.value === draft.enginePath && engineName
-            ? { ...o, label: o.note ? `${engineName}（${o.note}）` : engineName }
-            : o,
         )}
-        placeholder={placeholderOf(library, options.length)}
-        disabled={!isReady(library) || options.length === 0}
-        invalid={!!error}
-      />
+      </div>
       {draft.enginePath && <div className="presetDialog__enginePath">{draft.enginePath}</div>}
       {status && (
         <div

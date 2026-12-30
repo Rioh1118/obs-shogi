@@ -1,14 +1,16 @@
 import { formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { EMPTY_CANDIDATES, FROM_BOOK_TAG } from "@/widgets/analysis-pane/lib/labels";
 import type { CandidateRow } from "@/widgets/analysis-pane/lib/candidateRows";
 import "@/widgets/analysis-pane/ui/CandidateTable.scss";
 
 type Props = {
   rows: readonly CandidateRow[];
+  /** 見出しの行の右端に表示する内容。 */
+  meta?: ReactNode;
 };
 
-function CandidateTable({ rows }: Props) {
+function CandidateTable({ rows, meta }: Props) {
   const [selectedRank, setSelectedRank] = useState<number | null>(null);
 
   return (
@@ -22,7 +24,12 @@ function CandidateTable({ rows }: Props) {
             <th scope="col" className="candidate-table__th--score">
               評価値
             </th>
-            <th scope="col">読み筋</th>
+            <th scope="col">
+              <div className="candidate-table__head">
+                読み筋
+                {meta}
+              </div>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -52,9 +59,11 @@ function CandidateTable({ rows }: Props) {
               </td>
               <td className="candidate-table__score">{formatEvaluation(row.evaluation)}</td>
               <td className="candidate-table__pv">
-                {row.moves.map((m, i) => (
-                  <span key={i}>{m.move} </span>
-                ))}
+                <div className="candidate-table__line">
+                  {row.moves.map((m, i) => (
+                    <span key={i}>{m.move} </span>
+                  ))}
+                </div>
               </td>
             </tr>
           ))}

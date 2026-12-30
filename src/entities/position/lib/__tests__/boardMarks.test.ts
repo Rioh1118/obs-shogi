@@ -84,10 +84,10 @@ describe("重ねる予告", () => {
 describe("standMark", () => {
   const hirate = stateFromPreset("HIRATE");
 
-  test("何も掴んでいないとき、空の駒台は沈む", () => {
+  test("駒を選択していない場合は、空の駒台を薄くしない", () => {
     expect(standMark(hirate, null, null, Color.Black)).toEqual({
       drop: false,
-      blocked: true,
+      blocked: false,
       dest: false,
     });
   });

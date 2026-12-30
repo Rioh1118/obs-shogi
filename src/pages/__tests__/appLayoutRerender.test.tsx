@@ -2,11 +2,23 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
 type FakeGame = { hasKifu: boolean; revision: number; inTrial?: boolean };
 const FakeGameContext = createContext<FakeGame>({ hasKifu: true, revision: 0 });
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
+  const mocked = {
+    useAppConfig: (() => ({
+      config: null,
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
+});
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const useFakeGame = () => {
@@ -28,6 +40,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
   };
   const mocked = {
     ...actual,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => <>{children}</>,
     useGame: useFakeGame as unknown as typeof actual.useGame,
     useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
   };
@@ -54,6 +67,10 @@ function counter(name: string) {
   };
 }
 
+vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
+);
 vi.mock(
   "@/pages/AppModalLayer",
   () => counter("modalLayer") satisfies typeof import("@/pages/AppModalLayer"),
@@ -128,10 +145,18 @@ function FakeGameProvider({ children }: { children: ReactNode }) {
   return <FakeGameContext.Provider value={game}>{children}</FakeGameContext.Provider>;
 }
 
+let goTo: (url: string) => void = () => {};
+function Navigator() {
+  const navigate = useNavigate();
+  goTo = (url) => void navigate(url);
+  return null;
+}
+
 function mount() {
   return render(
     <FakeGameProvider>
       <MemoryRouter initialEntries={["/app"]}>
+        <Navigator />
         <Routes>
           <Route path="/app" element={<AppLayout />} />
         </Routes>
@@ -207,3 +232,22 @@ test("仕切りを動かしても作業画面の部品を描き直さず、大�
     expect(renders.get(name), `仕切りを動かすたびに ${name} が描き直されている`).toBe(1);
   }
 });
+
+test.each(["study-position-save", "game-start"])(
+  "入力するパネル（%s）の間だけ、作業画面とサイドバーを操作できなくする。中は描き直さない",
+  (modal) => {
+    const { container } = mount();
+    const inertClasses = () =>
+      [...container.querySelectorAll("[inert]")].map((element) => element.classList[0]);
+
+    act(() => goTo("/app?modal=position-search"));
+    expect(inertClasses()).toEqual([]);
+
+    act(() => goTo(`/app?modal=${modal}`));
+    expect(inertClasses()).toEqual(["app-layout__sidebar-slot", "workspace"]);
+
+    act(() => goTo("/app"));
+    expect(inertClasses()).toEqual([]);
+    for (const name of WORKSPACE) expect(renders.get(name), name).toBe(1);
+  },
+);

@@ -47,7 +47,7 @@ describe("engineFailureNoticeOf", () => {
 
     expect(notice?.body).toBe(
       "評価関数の型（HalfKA2 1024x2）がこのエンジンと合いません。" +
-        "「設定」の「エンジン管理」タブで、評価関数と同じ型の実行ファイルを選択してください。",
+        "「設定」の「エンジン」タブで、評価関数と同じ型の実行ファイルを選択してください。",
     );
     expect(notice?.retry).toBe(true);
     expect(

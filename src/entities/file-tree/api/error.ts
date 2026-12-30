@@ -9,7 +9,8 @@ type FsErrorSpec = {
   tier: Extract<VisibleTier, "warning" | "danger">;
   /**
    * 失敗を表示する場所。`nameInput` は、入力した名前を修正すると成功する失敗である。
-   * `conflictDialog` は、`FileConflictDialog` が処理するので、呼び出す側は表示しない
+   * `conflictDialog` は、名前の変更、移動、フォルダの作成では `FileConflictDialog` が処理する。
+   * 棋譜の作成では、呼び出す側が、名前の入力欄の下に表示する
    */
   shownIn: "notice" | "nameInput" | "conflictDialog";
   /** ディスクの変更は完了していて、その後の処理が失敗した場合に真にする */
@@ -188,8 +189,8 @@ export function makeFsError(code: FsErrorCode, message: string, path?: string): 
 }
 
 /**
- * 同じ名前がある場合のダイアログ（`FileConflictDialog`）が処理する失敗の場合に真を返す。真の
- * 場合は、呼び出す側は失敗を表示しない
+ * 同じ名前の項目がある失敗の場合に真を返す。名前の変更、移動、フォルダの作成では、
+ * `FileConflictDialog` が失敗を表示する
  */
 export function isResolvedByConflictDialog(code: FsErrorCode): boolean {
   return specOf(code).shownIn === "conflictDialog";

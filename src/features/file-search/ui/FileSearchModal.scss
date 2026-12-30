@@ -1,121 +1,120 @@
 @use "@/index.scss" as index;
 
-.file-search-modal {
-  --modal-height-cap: min(
-    54rem,
-    86vh
-  ); // scale-exempt: モーダルの高さの上限で、間隔のトークンに該当する値がない
-}
-
 .file-search {
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  max-height: var(--modal-height-cap);
-  min-height: 0;
   background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  line-height: index.$line-body;
 
   &__field {
     flex: none;
-    margin: index.$space-6 index.$space-10;
-    min-height: 4rem;
-    padding: 0 index.$space-6;
+    height: 5.2rem;
+    padding: 0 index.$space-4;
     display: flex;
     align-items: center;
-    gap: index.$space-4;
-
-    border: 1px solid index.$stroke-strong;
-    border-radius: index.$radius-control;
-    background: index.$surface-field;
-
-    &:focus-within {
-      outline: 2px solid index.$focus-ring;
-      outline-offset: 2px;
-    }
+    gap: index.$space-3;
+    border-bottom: 1px solid index.$stroke-weak;
   }
 
   &__icon {
     flex: none;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
+  // フォーカスは常にこの入力欄にあるので、フォーカスのリングを表示しない。
   &__input {
     flex: 1;
     min-width: 0;
+    height: 100%;
     border: 0;
     outline: none;
-    background: index.$surface-field;
+    background: index.$color-primary-dark;
     color: index.$color-text-primary;
     font-family: inherit;
-    font-size: index.$font-lead;
+    font-size: index.$font-section;
 
     &::placeholder {
-      color: index.$color-text-faint;
+      color: index.$color-text-muted;
+      opacity: 1;
     }
   }
 
   &__count {
     flex: none;
-    font-size: index.$font-hint;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
+  &__refused {
+    flex: none;
+    padding: index.$space-2 index.$space-4;
+    border-bottom: 1px solid index.$stroke-weak;
+    background: index.$color-primary-dark;
+    overflow-wrap: anywhere;
+
+    strong {
+      color: index.$color-danger;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
   &__list {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-height: 0;
     margin: 0;
     padding: 0;
     list-style: none;
     overflow-y: auto;
-    border-top: 1px solid index.$stroke-weak;
+    overscroll-behavior: contain;
+    @include index.scroll-more;
   }
 
   &__row {
-    padding: index.$space-4 index.$space-10;
+    padding: index.$space-2 index.$space-4;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: index.$space-1 index.$space-7;
+    column-gap: index.$space-3;
     align-items: baseline;
-
-    border-bottom: 1px solid index.$stroke-weak;
-    border-radius: index.$radius-row;
-    color: index.$color-text-primary;
     cursor: pointer;
 
-    &--active {
+    &:hover {
+      background: index.$surface-hover;
+    }
+
+    &--active,
+    &--active:hover {
       background: index.$surface-selected;
-      color: index.$color-text-strong;
     }
   }
 
   &__title {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 index.$space-5;
-    font-size: index.$font-body;
     overflow-wrap: anywhere;
   }
 
-  &__row--active &__title {
-    font-weight: index.$weight-strong;
+  &__part {
+    display: inline-block;
+    margin-right: index.$space-3;
   }
 
   &__date {
+    color: index.$color-text-muted;
     font-variant-numeric: tabular-nums;
   }
 
   &__event {
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
+    max-width: 24rem;
     text-align: right;
     overflow-wrap: anywhere;
-    max-width: 24rem;
   }
 
   &__place {
     grid-column: 1 / -1;
-    font-size: index.$font-aux;
     color: index.$color-text-muted;
     overflow-wrap: anywhere;
   }
@@ -123,44 +122,43 @@
   &__mark {
     font-weight: index.$weight-strong;
     text-decoration: underline;
-    text-underline-offset: 2px;
-  }
-
-  &__empty {
-    margin: 0;
-    padding: index.$space-10;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-    border-top: 1px solid index.$stroke-weak;
+    text-decoration-color: index.$color-secondary-dark;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
   }
 
   &__detail {
-    flex: none;
-    margin: 0;
-    padding: index.$space-5 index.$space-10;
+    grid-column: 1 / -1;
+    margin: index.$space-1 0 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: index.$space-1 index.$space-7;
-    border-top: 1px solid index.$stroke-weak;
-    font-size: index.$font-aux;
+    grid-template-columns: 7.2rem minmax(0, 1fr);
+    column-gap: index.$space-3;
 
     dt {
-      color: index.$color-text-label;
+      color: index.$color-text-muted;
     }
 
     dd {
       margin: 0;
-      color: index.$color-text-primary;
       overflow-wrap: anywhere;
     }
   }
 
-  &__status {
+  &__empty {
+    padding: index.$space-6 index.$space-4;
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    p {
+      margin: 0;
+      color: index.$color-text-muted;
+    }
+  }
+
+  &__note {
     flex: none;
     margin: 0;
-    padding: index.$space-3 index.$space-10;
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
+    padding: index.$space-2 index.$space-4;
     border-top: 1px solid index.$stroke-weak;
   }
 
@@ -168,15 +166,10 @@
     flex: none;
     display: flex;
     flex-wrap: wrap;
-    gap: 0 index.$space-8;
+    gap: 0 index.$space-5;
     margin: 0;
-    padding: index.$space-3 index.$space-10;
-    font-size: index.$font-hint;
-    color: index.$color-text-label;
+    padding: index.$space-2 index.$space-4;
     border-top: 1px solid index.$stroke-weak;
-  }
-
-  .notice--inline {
-    margin: index.$space-4 index.$space-10;
+    color: index.$color-text-muted;
   }
 }

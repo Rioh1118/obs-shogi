@@ -1,6 +1,5 @@
 import NodeBox from "@/widgets/file-tree/ui/NodeBox";
 import DirectoryToggleIcon from "@/widgets/file-tree/ui/DirectoryToggleIcon";
-import FileIcon from "@/widgets/file-tree/ui/FileIcon";
 import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
 
@@ -13,7 +12,6 @@ function NewDirectoryRow({ parentPath, level }: { parentPath: string; level: num
   return (
     <NodeBox level={level} nodePath={null}>
       <DirectoryToggleIcon />
-      <FileIcon type="folder" />
       <InlineNameEditor
         initialName=""
         selectMode="all"

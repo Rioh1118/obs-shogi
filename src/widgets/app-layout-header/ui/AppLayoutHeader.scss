@@ -6,10 +6,10 @@
   height: 100%;
   display: flex;
   align-items: center;
-  gap: index.$space-5;
-  padding-left: index.$space-9;
-  background: index.$surface-titlebar;
-  color: index.$color-text-strong;
+  gap: index.$space-2;
+  padding-left: index.$space-4;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
 
   &__toggle {
     flex: none;
@@ -19,38 +19,26 @@
     height: 2.8rem;
     border: 0;
     border-radius: index.$radius-control;
-    background: index.$surface-titlebar;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
     cursor: pointer;
 
     &:hover {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
-  }
-
-  &__brand {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: index.$space-4;
-  }
-
-  &__mark {
-    display: block;
-    width: 1.6rem;
-    height: auto;
   }
 
   &__doc {
     flex: 1 1 0;
     min-width: 9.6rem;
     height: 1.8rem;
-    margin-left: index.$space-3;
-    padding-left: index.$space-8;
+    margin-left: index.$space-2;
+    padding-left: index.$space-4;
     display: flex;
     align-items: center;
-    border-left: 1px solid index.$stroke;
+    gap: index.$space-1;
+    border-left: 1px solid index.$stroke-weak;
   }
 
   &__filename {
@@ -67,25 +55,6 @@
     }
   }
 
-  &__edit {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 2.4rem;
-    height: 2.4rem;
-    margin-left: index.$space-3;
-    border: 0;
-    border-radius: index.$radius-control;
-    background: index.$surface-titlebar;
-    color: index.$color-text-muted;
-    cursor: pointer;
-
-    &:hover {
-      background: index.$surface-hover;
-      color: index.$color-text-strong;
-    }
-  }
-
   &__actions {
     flex: none;
     display: flex;
@@ -94,22 +63,42 @@
   }
 
   &__action {
+    flex: none;
     display: inline-flex;
     align-items: center;
-    gap: index.$space-3;
+    gap: index.$space-2;
     height: 2.8rem;
-    padding: 0 index.$space-5;
+    padding: 0 index.$space-2;
     border: 0;
     border-radius: index.$radius-control;
-    background: index.$surface-titlebar;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
+    }
+
+    &:disabled {
+      color: index.$color-text-disabled;
+      cursor: default;
     }
   }
+}
+
+.app-header--behind-settings {
+  .app-header__toggle {
+    display: none;
+  }
+
+  .app-header__actions {
+    visibility: hidden;
+  }
+}
+
+.titlebar__slot:has(> .app-header--behind-settings) {
+  opacity: 1;
 }

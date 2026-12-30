@@ -3,9 +3,9 @@
 .sui-radio {
   display: grid;
 
-  &[data-layout="grid"] {
-    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-    gap: index.$space-4 index.$space-12;
+  &[data-layout="card"] {
+    grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr));
+    gap: index.$space-4;
   }
 
   &[data-layout="segment"] {
@@ -20,7 +20,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: index.$space-1 index.$space-5;
+  gap: index.$space-1 index.$space-2;
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -28,7 +28,7 @@
   cursor: pointer;
 
   &[data-checked="true"] {
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 }
 
@@ -64,12 +64,27 @@
 }
 
 .sui-radio__desc {
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   color: index.$color-text-muted;
 
-  .sui-radio[data-layout="grid"] & {
+  .sui-radio[data-layout="card"] & {
+    min-width: 0;
     flex-basis: 100%;
-    padding-left: calc(1.6rem + #{index.$space-5});
+  }
+}
+
+.sui-radio[data-layout="card"] .sui-radio__item {
+  padding: index.$space-3;
+  align-content: flex-start;
+  border: 1px solid index.$stroke-weak;
+  border-radius: index.$radius-surface;
+
+  &:hover {
+    background: index.$surface-hover;
+  }
+
+  &[data-checked="true"] {
+    border-color: index.$color-text-primary;
   }
 }
 

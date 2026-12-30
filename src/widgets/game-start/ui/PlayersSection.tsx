@@ -1,11 +1,12 @@
+import { ArrowDownUp } from "lucide-react";
 import type { EnginePreset } from "@/entities/engine-presets";
-import { sideLabel, SIDES, type Side } from "@/entities/game-session";
-import Button from "@/shared/ui/Button/Button";
+import { sideGlyph, sideLabel, SIDES, type Side } from "@/entities/game-session";
 import Select from "@/shared/ui/Form/Select";
 import TextInput from "@/shared/ui/Form/TextInput";
 import {
   choiceOfValue,
   choiceValueOf,
+  hasPlayablePreset,
   playerOptions,
   swappedPlayers,
   type Players,
@@ -27,28 +28,25 @@ function PlayerField({ side, player, presets, problem, onChange }: PlayerFieldPr
 
   return (
     <div className="game-start__player">
-      <div className="game-start__player-row">
-        <Select
-          label={label}
-          id={`game-start-${side}`}
-          options={playerOptions(choice, presets)}
-          value={choiceValueOf(choice)}
-          onChange={(value) => onChange({ ...player, choice: choiceOfValue(value, presets) })}
+      <span aria-hidden="true">{sideGlyph(side)}</span>
+      <Select
+        label={label}
+        id={`game-start-${side}`}
+        options={playerOptions(choice, presets)}
+        value={choiceValueOf(choice)}
+        onChange={(value) => onChange({ ...player, choice: choiceOfValue(value, presets) })}
+      />
+      {choice.kind === "human" && (
+        <TextInput
+          label={`${label}の名前`}
+          id={`game-start-${side}-name`}
+          placeholder="名前（任意）"
+          value={humanName}
+          onChange={(event) => onChange({ ...player, humanName: event.target.value })}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? problemId : undefined}
         />
-        {choice.kind === "human" && (
-          <div className="game-start__name">
-            <TextInput
-              label={`${label}の名前`}
-              id={`game-start-${side}-name`}
-              placeholder="名前（任意）"
-              value={humanName}
-              onChange={(event) => onChange({ ...player, humanName: event.target.value })}
-              aria-invalid={problem ? true : undefined}
-              aria-describedby={problem ? problemId : undefined}
-            />
-          </div>
-        )}
-      </div>
+      )}
       {problem && (
         <p className="game-start__refusal" id={problemId} role="alert">
           {problem}
@@ -66,8 +64,19 @@ type Props = {
 };
 
 export default function PlayersSection({ players, presets, problems, onChange }: Props) {
+  const swapButton = (
+    <button
+      type="button"
+      className="game-start__swap"
+      onClick={() => onChange(swappedPlayers(players))}
+    >
+      <ArrowDownUp size={14} aria-hidden="true" />
+      先後を入れ替える
+    </button>
+  );
+
   return (
-    <StartSection headingId="game-start-players" heading="対局者">
+    <StartSection headingId="game-start-players" heading="対局者" action={swapButton}>
       {SIDES.map((side) => (
         <PlayerField
           key={side}
@@ -78,11 +87,11 @@ export default function PlayersSection({ players, presets, problems, onChange }:
           onChange={(player) => onChange({ ...players, [side]: player })}
         />
       ))}
-      <div>
-        <Button size="sm" onClick={() => onChange(swappedPlayers(players))}>
-          先後を入れ替える
-        </Button>
-      </div>
+      {!hasPlayablePreset(presets) && (
+        <p className="game-start__note">
+          エンジンと対局する場合は、設定でプリセットを追加してください。
+        </p>
+      )}
     </StartSection>
   );
 }

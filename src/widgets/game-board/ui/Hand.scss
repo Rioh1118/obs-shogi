@@ -11,14 +11,24 @@
   display: grid;
   grid-template-rows: repeat(4, minmax(0, 1fr));
 
+  border-radius: index.$radius-control;
   background-image: url("/src/assets/hand.png");
   background-size: cover;
   background-position: center;
-  box-shadow: index.$shadow-board;
   user-select: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgba(index.$color-primary-dark, 0.42);
+    pointer-events: none;
+  }
 }
 
 .hand-row {
+  position: relative;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -42,11 +52,15 @@
 
   &__count {
     min-width: 1.2em;
-    font-size: index.$font-lead;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
     line-height: 1;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-variant-numeric: tabular-nums;
+
+    .game-board--rotated & {
+      transform: rotate(180deg);
+    }
   }
 }
 
@@ -83,10 +97,45 @@
 }
 
 .hand-container--dest {
-  outline: 2px solid index.$color-warning;
+  outline: 2px solid index.$color-danger;
   outline-offset: -2px;
 }
 
 .hand-container--blocked {
   cursor: not-allowed;
+}
+
+.hand-container--strip {
+  --cell: min(calc(var(--strip) - #{index.$space-2}), calc(var(--bw) * 0.102));
+
+  width: 100%;
+  height: var(--strip);
+  padding: 0 index.$space-1;
+  grid-template-rows: minmax(0, 1fr);
+  background-size: 100% 19.7rem;
+
+  .hand-stack {
+    position: relative;
+    flex: 0 0 calc(100% / 7);
+  }
+
+  .hand-stack__count:not(:empty) {
+    position: absolute;
+    right: 0;
+    bottom: 0.2rem;
+    z-index: 11;
+    min-width: 0;
+    padding: 0 0.3rem;
+    border-radius: index.$radius-control;
+    background: rgba(index.$color-primary-dark, 0.8);
+    line-height: 1.5rem;
+  }
+
+  .game-board--rotated & .hand-row {
+    flex-direction: row-reverse;
+  }
+
+  .game-board--rotated & .hand-stack__count:not(:empty) {
+    inset: 0.2rem auto auto 0;
+  }
 }

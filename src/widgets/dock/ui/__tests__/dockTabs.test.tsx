@@ -21,13 +21,13 @@ const config = vi.hoisted(() => ({
   setDisplayConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
 }));
 
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: config.current, setDisplayConfig: config.setDisplayConfig }),
 }));
 
 const { default: Dock } = await import("@/widgets/dock/ui/Dock");
 
-const throwing = { book: false, bookControls: false, analysisMeta: false, actions: false };
+const throwing = { book: false, bookControls: false, actions: false };
 
 function Actions() {
   if (throwing.actions) throw new Error("どのタブでも出す操作の中で落ちた");
@@ -38,10 +38,6 @@ const VIEWS = {
   analysis: {
     Body: () => <div data-testid="analysis-body" />,
     Controls: () => <div data-testid="analysis-controls" />,
-    Meta: () => {
-      if (throwing.analysisMeta) throw new Error("検討の添え書きの中で落ちた");
-      return <div data-testid="analysis-meta" />;
-    },
     boundary: BOUNDARY_LABELS.analysis,
     fallbackHint: "検討の案内",
   },
@@ -74,7 +70,6 @@ beforeEach(() => {
   config.setDisplayConfig.mockClear();
   throwing.book = false;
   throwing.bookControls = false;
-  throwing.analysisMeta = false;
   throwing.actions = false;
 });
 
@@ -140,15 +135,6 @@ describe("ドックのタブ", () => {
     expect(screen.getByTestId("analysis-body")).toBeTruthy();
   });
 
-  test("添え書きは、持っているビューを見ているときだけ出る", () => {
-    const { container } = mount();
-    expect(screen.getByTestId("analysis-meta")).toBeTruthy();
-
-    fireEvent.click(tab("定跡"));
-
-    expect(container.querySelector(".dock__meta")).toBeNull();
-  });
-
   test("URL の `dock=` が指すタブで開く", () => {
     mount("/app?dock=book");
 
@@ -193,15 +179,6 @@ describe("ドックのタブ", () => {
     mount("/app?dock=book");
 
     expect(screen.getByText("棋譜一覧を表示できませんでした。")).toBeTruthy();
-    expect(screen.getByRole("tablist")).toBeTruthy();
-  });
-
-  test("添え書きが落ちても、unmount されるのはドックの中だけで、タブ列は残る", () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    throwing.analysisMeta = true;
-    mount();
-
-    expect(screen.getByText("検討を表示できませんでした。")).toBeTruthy();
     expect(screen.getByRole("tablist")).toBeTruthy();
   });
 

@@ -25,9 +25,9 @@ export function useNotify(): NotificationActions {
  */
 export function useNotifications(): NotificationsView {
   const actions = useNotify();
-  const notifications = useContext(NotificationListContext);
-  if (!notifications) {
+  const list = useContext(NotificationListContext);
+  if (!list) {
     throw new Error("useNotifications must be used within NotificationProvider");
   }
-  return { ...actions, notifications };
+  return { ...actions, ...list };
 }

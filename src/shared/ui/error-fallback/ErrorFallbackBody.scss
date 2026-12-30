@@ -9,8 +9,8 @@
   flex-direction: column;
   align-items: safe center;
   justify-content: safe center;
-  gap: index.$space-6;
-  padding: index.$space-12;
+  gap: index.$space-3;
+  padding: index.$space-5;
   text-align: center;
 
   background-color: index.$color-primary-dark;
@@ -24,13 +24,13 @@
   > p:first-child {
     font-size: index.$font-section;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__detail {
     max-width: 60ch;
     color: index.$color-text-muted;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
@@ -44,18 +44,18 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   &__action {
     min-height: 3.2rem;
-    padding: 0 index.$space-6;
-    border: 1px solid index.$color-text-strong;
+    padding: 0 index.$space-3;
+    border: 1px solid index.$color-text-primary;
     border-radius: index.$radius-control;
     background-color: index.$color-primary-dark;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-family: inherit;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
     cursor: pointer;
 

@@ -3,125 +3,101 @@
     "$description": "基礎の値。semantic のトークンだけが参照する。製品のコードでは直接使用しない",
     "color": {
       "$type": "color",
-      "black": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0706,
-            0.0941,
-            0.102
-          ],
-          "hex": "#12181a"
-        },
-        "$description": "最も暗い緑系の黒。タイトルバー、入力欄、棋譜ペインの見出しの背景"
-      },
-      "dark": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0902,
-            0.1176,
-            0.1255
-          ],
-          "hex": "#171e20"
-        },
-        "$description": "緑系の黒。本文の背景"
-      },
-      "light": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1216,
-            0.1569,
-            0.1686
-          ],
-          "hex": "#1f282b"
-        },
-        "$description": "本文の背景より明るい緑系の黒"
-      },
-      "sand": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.8471,
-            0.8588,
-            0.8275
-          ],
-          "hex": "#d8dbd3"
-        },
-        "$description": "砂色。本文の文字と、確定のボタンの背景"
-      },
-      "sandHover": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.9137,
-            0.9059,
-            0.8667
-          ],
-          "hex": "#e9e7dd"
-        },
-        "$description": "確定のボタンにポインタを重ねた状態の背景。砂色より明るい"
-      },
-      "copper": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.6902,
-            0.4863,
-            0.3333
-          ],
-          "hex": "#b07c55"
-        },
-        "$description": "銅色。現在の局面を示す線"
-      },
-      "copperSolid": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.5608,
-            0.3882,
-            0.2784
-          ],
-          "hex": "#8f6347"
-        },
-        "$description": "白い文字の背景に使用する、暗い銅色"
-      },
-      "copperSolidHover": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.5255,
-            0.3529,
-            0.2471
-          ],
-          "hex": "#865a3f"
-        },
-        "$description": "白い文字の背景にポインタを重ねた状態の銅色。文字が白いので、暗くする"
-      },
-      "copperText": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7843,
-            0.6275,
-            0.4863
-          ],
-          "hex": "#c8a07c"
-        },
-        "$description": "暗い背景の上の、銅色の文字とフォーカスのリング"
-      },
       "ink": {
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0431,
-            0.0549,
-            0.0549
+            0.0824,
+            0.0941,
+            0.098
           ],
-          "hex": "#0b0e0e"
+          "hex": "#151819"
+        },
+        "$description": "墨。青緑を弱く残した、黒に近い色。全部のペインの背景。依頼者が比較して選択した"
+      },
+      "inkField": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1059,
+            0.1216,
+            0.1255
+          ],
+          "hex": "#1b1f20"
+        },
+        "$description": "入力欄の背景"
+      },
+      "inkRaised": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.1294,
+            0.1451,
+            0.1451
+          ],
+          "hex": "#212525"
+        },
+        "$description": "重ねた面と、ポインタを重ねた行の背景"
+      },
+      "inkSelected": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.149,
+            0.1686,
+            0.1725
+          ],
+          "hex": "#262b2c"
+        },
+        "$description": "選択した行の背景。青緑が目立たないように、色味の割合を小さくしている"
+      },
+      "inkOnStone": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.0902,
+            0.1059,
+            0.1098
+          ],
+          "hex": "#171b1c"
         },
         "$description": "明るい背景の上の、暗い文字"
+      },
+      "stone": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.9098,
+            0.8941,
+            0.8549
+          ],
+          "hex": "#e8e4da"
+        },
+        "$description": "石の色。ロゴの文字の色から決定した。本文の文字と、確定のボタンの背景"
+      },
+      "stoneDim": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.6627,
+            0.6745,
+            0.6784
+          ],
+          "hex": "#a9acad"
+        },
+        "$description": "補足の文字"
+      },
+      "stoneOff": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4471,
+            0.4667,
+            0.4706
+          ],
+          "hex": "#727778"
+        },
+        "$description": "無効の要素の文字"
       },
       "white": {
         "$value": {
@@ -133,9 +109,69 @@
           ],
           "hex": "#ffffff"
         },
-        "$description": "白"
+        "$description": "確定のボタンにポインタを重ねた状態の背景"
       },
-      "info": {
+      "lineWeak": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.2118,
+            0.2275,
+            0.2314
+          ],
+          "hex": "#363a3b"
+        },
+        "$description": "ペインの境界と、行の区切りの線"
+      },
+      "lineStrong": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.4745,
+            0.4941,
+            0.498
+          ],
+          "hex": "#797e7f"
+        },
+        "$description": "入力欄、ボタン、メニュー、モーダルの枠線"
+      },
+      "copper": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.8627,
+            0.6118,
+            0.4118
+          ],
+          "hex": "#dc9c69"
+        },
+        "$description": "銅色。ロゴの右下の色から決定した。盤に表示している局面と、現在使用しているものを示す"
+      },
+      "copperText": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            0.7843,
+            0.6275,
+            0.4863
+          ],
+          "hex": "#c8a07c"
+        },
+        "$description": "フォーカスのリングの色。固定値（locked.json）が参照するので、copper を変更した場合も変更しない"
+      },
+      "red": {
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [
+            1.0,
+            0.6118,
+            0.5961
+          ],
+          "hex": "#ff9c98"
+        },
+        "$description": "失敗と、取り消せない操作の色"
+      },
+      "steel": {
         "$value": {
           "colorSpace": "srgb",
           "components": [
@@ -145,115 +181,7 @@
           ],
           "hex": "#8fa5b4"
         },
-        "$description": "情報の通知の色"
-      },
-      "warning": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.8157,
-            0.6275,
-            0.4
-          ],
-          "hex": "#d0a066"
-        },
-        "$description": "警告の色。同じ操作をもう一度実行すると復旧できる場合"
-      },
-      "danger": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7098,
-            0.3922,
-            0.3608
-          ],
-          "hex": "#b5645c"
-        },
-        "$description": "失敗の色。別の操作が必要な場合と、取り消せない操作の確認"
-      },
-      "fatal": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.549,
-            0.2902,
-            0.2667
-          ],
-          "hex": "#8c4a44"
-        },
-        "$description": "アプリの再起動が必要な失敗の色"
-      },
-      "dangerSolid": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7255,
-            0.4275,
-            0.4
-          ],
-          "hex": "#b96d66"
-        },
-        "$description": "取り消せない操作のボタンの背景。暗い文字を使用する"
-      },
-      "dangerSolidHover": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7647,
-            0.5059,
-            0.4824
-          ],
-          "hex": "#c3817b"
-        },
-        "$description": "取り消せない操作のボタンにポインタを重ねた状態の背景。文字が暗いので、明るくする"
-      },
-      "dangerText": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.8157,
-            0.5608,
-            0.5294
-          ],
-          "hex": "#d08f87"
-        },
-        "$description": "暗い背景の上の、失敗の文字"
-      },
-      "fatalText": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7569,
-            0.5216,
-            0.502
-          ],
-          "hex": "#c18580"
-        },
-        "$description": "暗い背景の上の、アプリの再起動が必要な失敗の文字"
-      },
-      "sandStrong": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.9373,
-            0.9098,
-            0.8627
-          ],
-          "hex": "#efe8dc"
-        },
-        "$description": "最も明るい砂色。見出しと、現在の局面の行の文字"
-      },
-      "copperBright": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7804,
-            0.5725,
-            0.3882
-          ],
-          "hex": "#c79263"
-        },
-        "$description": "明るい銅色。適用中であることを示す点"
+        "$description": "評価値のグラフの後手の色"
       }
     }
   }

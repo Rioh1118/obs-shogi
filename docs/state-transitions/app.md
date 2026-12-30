@@ -53,7 +53,7 @@
 
 - E1 は、起動した時点の読み込み（`loadConfig`）の成功である。設定を読み込み直す処理の成功は、E1 に含めない
 - E2 は、`AppConfigProvider` の `error` を設定する失敗である。該当する処理は、起動した時点の読み込み、`chooseRootDir`（E3）、`setLastPresetId`（E6）の3つである。他の設定の書き込み（`setRootDir`、`chooseEngineRoot`、`setDisplayConfig`、`setMateSearchConfig`、`setGameStartConfig`、`setSaveDirConfig`）の失敗は、`error` を設定しないで、呼び出した側に失敗を返す。E2 に含めない
-- E3 は、フォルダを選択するダイアログで、フォルダを選択することである。A1 と A6 では、「フォルダを選択」のボタン（`ChooseWorkspaceButton`）で実行する。A2 から A5 では、設定の画面の「ワークスペース」タブの「保存場所」で実行する（`docs/spec/screens/settings.md`）。ダイアログを取り消した場合は、E3 は発生しない
+- E3 は、フォルダを選択するダイアログで、フォルダを選択することである。A1 と A6 では、「フォルダを選択…」のボタン（`ChooseWorkspaceButton`）で実行する。A2 から A5 では、設定の画面の「ワークスペース」タブの「保存場所」で実行する（`docs/spec/screens/settings.md`）。ダイアログを取り消した場合は、E3 は発生しない
 - E5 には、利用者の操作がない。ファイルツリーが `kifu_closed` を dispatch する場合は4つである。対局の記録先のファイルを破棄して、前に開いていた棋譜を開き直せない場合、開いている棋譜またはその上位のフォルダを削除した場合、`root_dir` が変わって、開いている棋譜が新しいワークスペースの外になった場合、ファイルツリーを読み込み直して、開いている棋譜がファイルツリーにない場合である
 - E9 の操作は、ドックの検討のビューのボタンと、割り当てを変更できる操作（`analysis.toggle`）である
 - E11 は、ファイルツリーで、ワークスペースのフォルダの名前を変更して、ディスクの名前の変更と、設定の書き込み（`setRootDir`）が成功することである。`config.root_dir` が、ウィンドウを読み込み直さないで変わる。設定の書き込みが失敗した場合は、E10 である

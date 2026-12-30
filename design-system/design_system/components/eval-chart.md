@@ -14,7 +14,7 @@
 - 横の線は、0が `color.border.strong`、他が `color.border.weak` である。縦の罫線は表示しない
 - 縦軸の文字は、`+2000`、`0`、`-2000` の3つである。`±1000` には線だけを表示する。文字は線の左に、右寄せで表示する
 - 横軸の文字の間隔は、44px 以上になる最小の手数（5、10、20、50、100、200、500のどれか）にする
-- 軸の文字は `font.size.hint` と `color.text.label` で、数字の幅をそろえる
+- 軸の文字は `font.size.body` と `color.text.subtle` で、数字の幅をそろえる
 - 先手の手の値は `color.chart.sente` の円、後手の手の値は `color.chart.gote` の四角で表示する。色だけで区別しない
 - 点を、太さ1.5px の直線で接続する
 - 点の半径は、隣の手との間隔が4px 以上の場合は2.5px、4px より小さい場合は2px である。四角は、円と同じ面積にする
@@ -22,9 +22,9 @@
 
 ## 状態
 
-- 盤の手数: `color.accent.default` の縦の線（1.5px）を表示する。点は半径4px で、`color.accent.bright` の2px の線で囲む
+- 盤の手数: `color.accent.default` の縦の線（1.5px）を表示する。点は半径4px で、`color.accent.default` の2px の線で囲む
 - ポインタを重ねた手数: `color.border.strong` の点線（1px）を表示する。点は半径4px にする。銅色は、盤の手数だけに使用する
-- ポインタを重ねた手数の説明: `color.surface.overlay` の背景、`color.border.default` の1px の枠線、`font.size.body`、`color.text.strong` で表示する。影は使用しない。グラフの左半分では線の右に、右半分では線の左に表示する。文の幅は指し手によって変わるので、幅を測定しないで、左右の位置だけで、グラフの範囲を超えないようにする
+- ポインタを重ねた手数の説明: `color.surface.raised` の背景、`color.border.weak` の1px の枠線、`font.size.body`、`color.text.default` で表示する。影は使用しない。グラフの左半分では線の右に、右半分では線の左に表示する。文の幅は指し手によって変わるので、幅を測定しないで、左右の位置だけで、グラフの範囲を超えないようにする
 - 値がない棋譜で軸を表示する場合は、0の線と目盛りも表示する
 
 ## 操作

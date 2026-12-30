@@ -106,6 +106,28 @@ describe("読み込み", () => {
     });
   });
 
+  it("読み込んだ後だけ isLoaded が真になり、書き込みに失敗しても真のまま", async () => {
+    const loading = deferred<{ positions: StudyPosition[] }>();
+    loadStudyPositions.mockReturnValue(loading.promise);
+    const view = renderHook(() => useStudyPositions(), { wrapper });
+    expect(view.result.current.state.isLoaded).toBe(false);
+
+    await act(async () => loading.resolve({ positions: [stored("a", SFEN_A)] }));
+    expect(view.result.current.state.isLoaded).toBe(true);
+
+    saveStudyPositions.mockRejectedValueOnce(new Error("書けない"));
+    await act(() => view.result.current.deletePosition("a").catch(() => {}));
+    expect(view.result.current.state).toMatchObject({ isLoaded: true, error: "書けない" });
+  });
+
+  it("読み込みに失敗したら isLoaded は偽のまま", async () => {
+    loadStudyPositions.mockRejectedValue(new Error("読めない"));
+    const view = renderHook(() => useStudyPositions(), { wrapper });
+
+    await waitFor(() => expect(view.result.current.state.error).toBe("読めない"));
+    expect(view.result.current.state.isLoaded).toBe(false);
+  });
+
   it("失敗の理由を error に残し、一覧は空のまま", async () => {
     loadStudyPositions.mockRejectedValue(new Error("読めない"));
     const view = renderHook(() => useStudyPositions(), { wrapper });
@@ -275,7 +297,9 @@ describe("addPosition", () => {
   it("壊れた SFEN は断り、書かない", async () => {
     const view = await mounted([]);
 
-    await expect(view.result.current.addPosition(input("壊れた"))).rejects.toThrow("Invalid SFEN");
+    await expect(view.result.current.addPosition(input("壊れた"))).rejects.toThrow(
+      "局面を読み取れません",
+    );
     expect(saveStudyPositions).not.toHaveBeenCalled();
   });
 
@@ -469,7 +493,7 @@ describe("updatePosition", () => {
     const view = await mounted([stored("a", SFEN_A), stored("b", SFEN_B)]);
 
     await expect(view.result.current.updatePosition({ id: "a", sfen: SFEN_B })).rejects.toThrow(
-      "already exists",
+      "もう保存されています",
     );
     expect(saveStudyPositions).not.toHaveBeenCalled();
   });
@@ -478,7 +502,7 @@ describe("updatePosition", () => {
     const view = await mounted([stored("a", SFEN_A)]);
 
     await expect(view.result.current.updatePosition({ id: "a", sfen: "壊れた" })).rejects.toThrow(
-      "Invalid SFEN",
+      "局面を読み取れません",
     );
     expect(saveStudyPositions).not.toHaveBeenCalled();
   });
@@ -487,7 +511,7 @@ describe("updatePosition", () => {
     const view = await mounted([]);
 
     await expect(view.result.current.updatePosition({ id: "x", label: "題" })).rejects.toThrow(
-      "not found",
+      "もう削除されています",
     );
   });
 

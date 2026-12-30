@@ -12,8 +12,8 @@
 
 ## 構成
 
-- 文字は `font.family.mono`、`font.size.aux`、`color.text.strong` である。背景は `color.background.sunken` である
-- 枠線は `color.border.default` の1px で、下の辺だけを2px にする。角丸は `radius.control` である
+- 文字は `font.family.mono`、`font.size.body`、`color.text.default` である。背景は `color.background.default` である
+- 枠線は `color.border.weak` の1px で、下の辺だけを2px にする。角丸は `radius.control` である
 - 余白は、左右が `space.3`、上下が `space.1` である。高さは指定しない
 - 1つの割り当てを、2行に折り返さない。2つの割り当てに見えるためである
 - 割り当てが2つ以上ある場合は、割り当てごとに `Key` を使用して、`space.2` の間隔で並べる。1つの `Key` の中に、「、」と「/」で並べない

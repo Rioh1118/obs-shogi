@@ -7,22 +7,19 @@ import {
   type TimeControl,
   type TimeField,
 } from "@/widgets/game-start/lib/timeControl";
-import SegmentButton from "@/widgets/game-start/ui/SegmentButton";
 import StartSection from "@/widgets/game-start/ui/StartSection";
 
-const TIME_GROUPS: readonly {
-  name: string;
-  fields: readonly { field: TimeField; label: string; unit: string }[];
+const TIME_FIELDS: readonly {
+  field: TimeField;
+  /** 入力欄の上に表示する名前。前の入力欄と同じ名前の場合は、省略する */
+  caption?: string;
+  label: string;
+  unit: string;
 }[] = [
-  {
-    name: "持ち時間",
-    fields: [
-      { field: "mainHours", label: "持ち時間（時間）", unit: "時間" },
-      { field: "mainMinutes", label: "持ち時間（分）", unit: "分" },
-    ],
-  },
-  { name: "秒読み", fields: [{ field: "byoyomiSeconds", label: "秒読み（秒）", unit: "秒" }] },
-  { name: "加算", fields: [{ field: "incrementSeconds", label: "加算（秒）", unit: "秒" }] },
+  { field: "mainHours", caption: "持ち時間", label: "持ち時間（時間）", unit: "時間" },
+  { field: "mainMinutes", label: "持ち時間（分）", unit: "分" },
+  { field: "byoyomiSeconds", caption: "秒読み", label: "秒読み（秒）", unit: "秒" },
+  { field: "incrementSeconds", caption: "加算", label: "加算（秒）", unit: "秒" },
 ];
 
 type Props = Pick<GameStartForm, "time" | "chip"> & {
@@ -37,37 +34,35 @@ export default function TimeSection({ time, chip, problem, onChange }: Props) {
 
   return (
     <StartSection headingId="game-start-time" heading="持ち時間">
-      <div className="game-start__seg" role="group" aria-label="持ち時間のチップ">
+      <div className="game-start__chips" role="group" aria-label="持ち時間の候補">
         {TIME_CHIPS.map(({ id, label, value }) => (
-          <SegmentButton
+          <button
             key={id}
-            on={chip === id}
+            type="button"
+            className={`game-start__chip${chip === id ? " is-on" : ""}`}
             aria-pressed={chip === id}
             onClick={() => onChange({ time: value, chip: id })}
           >
             {label}
-          </SegmentButton>
+          </button>
         ))}
       </div>
       <div className="game-start__time">
-        {TIME_GROUPS.map(({ name, fields }) => (
-          <div className="game-start__time-group" key={name}>
-            <span className="game-start__time-label" aria-hidden="true">
-              {name}
+        {TIME_FIELDS.map(({ field, caption, label, unit }) => (
+          <div className="game-start__time-field" key={field}>
+            <span className="game-start__caption" aria-hidden="true">
+              {caption}
             </span>
-            {fields.map(({ field, label, unit }) => (
-              <NumberField
-                key={field}
-                id={`game-start-${field}`}
-                label={label}
-                unit={unit}
-                value={time[field]}
-                invalid={problem !== null}
-                describedBy={problem ? "game-start-time-problem" : undefined}
-                onChange={(text) => handleTimeChange(withTimeField(time, field, text))}
-                onStep={(delta) => handleTimeChange(steppedTimeField(time, field, delta))}
-              />
-            ))}
+            <NumberField
+              id={`game-start-${field}`}
+              label={label}
+              unit={unit}
+              value={time[field]}
+              invalid={problem !== null}
+              describedBy={problem ? "game-start-time-problem" : undefined}
+              onChange={(text) => handleTimeChange(withTimeField(time, field, text))}
+              onStep={(delta) => handleTimeChange(steppedTimeField(time, field, delta))}
+            />
           </div>
         ))}
       </div>

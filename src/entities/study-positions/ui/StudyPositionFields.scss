@@ -1,0 +1,17 @@
+@use "@/index.scss" as index;
+
+.study-fields {
+  display: flex;
+  flex-direction: column;
+  gap: index.$space-4;
+  background: index.$color-primary-dark;
+  line-height: index.$line-body;
+
+  &__error {
+    margin: 0;
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}

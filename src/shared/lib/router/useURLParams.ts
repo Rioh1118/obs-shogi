@@ -7,7 +7,6 @@ export type ModalType =
   | "position-search"
   | "study-position-save"
   | "study-positions"
-  | "sfen-kifu-create"
   | "file-search"
   | "kifu-header"
   | "game-start";
@@ -16,7 +15,8 @@ export type ModalType =
 export type PovType = "gote";
 
 /** 全部のモーダルの、タブの名前。モーダルごとに有効な値は、モーダルが検査する */
-export type TabType = "workspace" | "engine" | "display" | "keybindings" | "create" | "import";
+export type TabType =
+  "engine" | "display" | "keybindings" | "workspace" | "update" | "create" | "import";
 
 export type DockViewType = "analysis" | "book" | "play" | "trend";
 
@@ -27,7 +27,7 @@ export type URLParams = {
   /** ドックに表示するビュー。`undefined` の場合は、設定の値を使用する */
   dock?: DockViewType;
   pov?: PovType;
-  /** 局面検索と課題局面の登録が使用する局面。`undefined` の場合は、盤に表示している局面を使用する */
+  /** 局面検索、課題局面の登録、棋譜の作成が使用する局面。`undefined` の場合は、局面検索と課題局面の登録では盤に表示している局面、棋譜の作成では平手を使用する */
   sfen?: string;
   /** モーダルを閉じた後に表示するモーダル */
   returnTo?: ModalType;

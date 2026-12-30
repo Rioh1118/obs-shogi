@@ -125,7 +125,7 @@ describe("置き換える知らせ（AC-K42）", () => {
 describe("足せる知らせ", () => {
   test("内側の場所の操作が先に受ける（AC-K63）。2件以上ならほか N件", () => {
     expect(verdict("s", "window.zoom")).toEqual({
-      notice: "課題局面の一覧の中では「その局面で局面検索を開く」が優先されます。",
+      notice: "課題局面の一覧の中では「局面がある棋譜をすべて表示」が優先されます。",
       primary: "commit",
     });
     expect(verdict("j", "window.zoom").notice).toBe(
@@ -158,15 +158,14 @@ describe("足せる知らせ", () => {
     expect(verdict("left", "kifu.previous", { entries: removedLeft }).notice).toBe(
       "ドックのタブ列にフォーカスがあるときは、← は「タブを移す」になります。",
     );
-    expect(verdict("enter", "studyPositions.open").notice).toBeNull();
+    expect(verdict("enter", "studyPositions.open").notice).toBe(
+      "局面検索の中では、固定のキーの「開く」が優先されます。",
+    );
     expect(verdict("space", "window.zoom").notice).toBe(
       "設定のプリセットの表にフォーカスがあるときは、Space は「適用する」になります。",
     );
-    expect(verdict("right", "studyPositions.next").notice).toBe(
-      "課題局面の一覧の状態のタブにフォーカスがあるときは、→ は「タブを移す」になります。",
-    );
     expect(verdict("down", "studyPositionSave.save").notice).toBe(
-      "局面の保存の研究状態にフォーカスがあるときは、↓ は「隣を選ぶ」になります。",
+      "課題局面の状態の欄にフォーカスがあるときは、↓ は「隣を選ぶ」になります。",
     );
     expect(verdict("home", "window.zoom").notice).toBe(
       "作業画面の中では「最初に戻る」が優先されます。",

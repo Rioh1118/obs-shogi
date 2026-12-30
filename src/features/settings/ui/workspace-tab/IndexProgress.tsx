@@ -19,7 +19,7 @@ export function IndexProgress({ idx }: { idx: IndexUiState }) {
 
       <div className="wsTab__progressMeta">
         <span className="wsTab__progressLeft">
-          {idx.doneFiles.toLocaleString()} / {total.toLocaleString()} files
+          {idx.doneFiles.toLocaleString()} / {total.toLocaleString()}件
           <span className="wsTab__pct">{pct}%</span>
         </span>
 

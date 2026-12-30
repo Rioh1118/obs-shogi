@@ -1,7 +1,7 @@
 @use "@/index.scss" as index;
 @use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
-$rows: index.$row-height * 3 + index.$space-3;
+$rows: index.$row-height * 3 + index.$space-2;
 
 .position-preview {
   container: position-preview / size;
@@ -22,7 +22,7 @@ $rows: index.$row-height * 3 + index.$space-3;
   &__turn {
     margin: 0;
     height: index.$row-height;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
   }
 
@@ -34,12 +34,12 @@ $rows: index.$row-height * 3 + index.$space-3;
   &__wait {
     margin: 0;
     place-self: center;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__hands {
     min-height: index.$row-height * 2;
-    margin-top: index.$space-3;
+    margin-top: index.$space-2;
   }
 }

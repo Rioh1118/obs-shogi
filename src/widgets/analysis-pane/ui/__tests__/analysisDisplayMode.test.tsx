@@ -84,7 +84,7 @@ vi.mock("@/features/board-orientation", () => ({
   useBoardOrientation: () => ({ isGotePov: false, toggle: vi.fn() }),
 }));
 vi.mock("@/features/settings/model/useOpenSettings", () => ({ useOpenSettings: () => vi.fn() }));
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({
     config: { analysis_display_mode: saved.mode, show_evaluation_bar: saved.bar },
     setDisplayConfig,

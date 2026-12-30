@@ -1,34 +1,23 @@
 // 変数と mixin だけを定義する。規則を記載すると、`@use` で読み込む全部のファイルの CSS に出力される
 @use "../design-system/dist/scss/tokens" as ds;
 
-$color-primary-light: ds.$lm-color-background-canvas;
 $color-primary-dark: ds.$lm-color-background-default;
-$color-primary-black: ds.$lm-color-background-sunken;
-$color-stage: ds.$lm-color-background-stage;
 $surface-hover: ds.$lm-color-background-hover;
 $surface-selected: ds.$lm-color-background-selected;
-$surface-now: ds.$lm-color-background-now;
-$surface-dock: ds.$lm-color-background-dock;
-$surface-dock-strip: ds.$lm-color-background-dock-strip;
+$surface-raised: ds.$lm-color-surface-raised;
+$surface-field: ds.$lm-color-surface-field;
+$surface-veil: ds.$lm-color-surface-veil;
 
 $color-secondary-dark: ds.$lm-color-accent-default;
-
-$color-accent-bright: ds.$lm-color-accent-bright;
-
-$color-secondary-solid: ds.$lm-color-accent-solid;
 $color-commit-solid: ds.$lm-color-commit-solid;
 $color-commit-solid-hover: ds.$lm-color-commit-solid-hover;
-$color-accent-text: ds.$lm-color-text-accent;
 
-$color-white: #ffffff;
-
-$color-text-strong: ds.$lm-color-text-strong;
 $color-text-primary: ds.$lm-color-text-default;
 $color-text-muted: ds.$lm-color-text-subtle;
-$color-text-label: ds.$lm-color-text-label;
-$color-text-faint: ds.$lm-color-text-faint;
-
+$color-text-disabled: ds.$lm-color-text-disabled;
 $color-text-dark-1: ds.$lm-color-text-inverse;
+
+$color-danger: ds.$lm-color-feedback-danger-default;
 
 // OS のウィンドウの操作のボタンに合わせた色。状態を示す色として使用しない
 $color-window-close: #ff5f57;
@@ -38,46 +27,22 @@ $color-window-maximize: #28c840;
 $color-chart-sente: ds.$lm-color-chart-sente;
 $color-chart-gote: ds.$lm-color-chart-gote;
 
-$color-info: ds.$lm-color-feedback-info-default;
-$color-warning: ds.$lm-color-feedback-warning-default;
-$color-danger: ds.$lm-color-feedback-danger-default;
-$color-fatal: ds.$lm-color-feedback-fatal-default;
-
-$color-danger-solid: ds.$lm-color-feedback-danger-solid;
-$color-danger-solid-hover: ds.$lm-color-feedback-danger-solid-hover;
-
-$color-danger-text: ds.$lm-color-feedback-danger-text;
-
-$color-fatal-text: ds.$lm-color-feedback-fatal-text;
-
-$surface-info: ds.$lm-color-feedback-info-surface;
-$surface-warning: ds.$lm-color-feedback-warning-surface;
-$surface-danger: ds.$lm-color-feedback-danger-surface;
-$surface-fatal: ds.$lm-color-feedback-fatal-surface;
-
-$surface-raised: ds.$lm-color-surface-raised;
-
-$surface-overlay: ds.$lm-color-surface-overlay;
-
-$surface-field: ds.$lm-color-surface-field;
-
-$font-hint: ds.$lm-font-size-hint;
-$font-aux: ds.$lm-font-size-aux;
 $font-body: ds.$lm-font-size-body;
-$font-lead: ds.$lm-font-size-lead;
 $font-section: ds.$lm-font-size-section;
 $font-title: ds.$lm-font-size-title;
 $font-display: ds.$lm-font-size-display;
-$font-hero: ds.$lm-font-size-hero;
+
+$line-body: ds.$lm-font-line-height-body;
+$line-section: ds.$lm-font-line-height-section;
+$line-title: ds.$lm-font-line-height-title;
+$line-display: ds.$lm-font-line-height-display;
 
 $weight-regular: ds.$lm-font-weight-regular;
-$weight-medium: ds.$lm-font-weight-medium;
 $weight-strong: ds.$lm-font-weight-strong;
-$weight-title: ds.$lm-font-weight-title;
-
-$font-mono: ds.$lm-font-family-mono;
 
 $font-sans: ds.$lm-font-family-sans;
+$font-heading: ds.$lm-font-family-heading;
+$font-mono: ds.$lm-font-family-mono;
 
 $space-1: ds.$lm-space-1;
 $space-2: ds.$lm-space-2;
@@ -86,24 +51,13 @@ $space-4: ds.$lm-space-4;
 $space-5: ds.$lm-space-5;
 $space-6: ds.$lm-space-6;
 $space-7: ds.$lm-space-7;
-$space-8: ds.$lm-space-8;
-$space-9: ds.$lm-space-9;
-$space-10: ds.$lm-space-10;
-$space-11: ds.$lm-space-11;
-$space-12: ds.$lm-space-12;
 
 $radius-row: ds.$lm-radius-row;
 $radius-control: ds.$lm-radius-control;
 $radius-surface: ds.$lm-radius-surface;
-$radius-modal: ds.$lm-radius-modal;
 $radius-circle: 50%;
 
-$duration-1: ds.$lm-duration-1;
-$duration-2: ds.$lm-duration-2;
 $duration-3: ds.$lm-duration-3;
-$duration-4: ds.$lm-duration-4;
-$duration-5: ds.$lm-duration-5;
-$duration-6: ds.$lm-duration-6;
 $duration-7: ds.$lm-duration-7;
 $ease: ds.$lm-easing-default;
 
@@ -118,22 +72,34 @@ $opacity-wait-floor: ds.$lm-opacity-wait-floor;
 $titlebar-height: 3.8rem;
 
 $row-height: 2.6rem;
+// ウィンドウの高さが800px以下の場合と、760px以下の場合の、行の高さ
+$row-height-low: 2.4rem;
+$row-height-min: 2.2rem;
 $table-head-height: 2.5rem;
 
-$dock-bar-height: 3.8rem;
-$dock-bar-height-low: 3.4rem;
-$dock-button-height: 3rem;
-$dock-button-height-low: 2.8rem;
-$dock-button-width: 3.4rem;
-$dock-button-width-narrow: 3.2rem;
+$candidate-row-height: 2.8rem;
+$candidate-best-height: 3.6rem;
+$candidate-best-height-low: 3.4rem;
+// 読み筋を3行で表示する、最善の候補手の行の高さ
+$candidate-best-height-tall: 6.8rem;
+
+// 盤の上下に配置する、1列の駒台の高さ
+$hand-strip-height: clamp(4.4rem, 6vh, 6rem);
+// 全画面の画面の、上端の見出しの高さ
+$page-head-height: 5.2rem;
+// 盤のペインの、盤の左右の余白の合計
+$board-pane-pad-x: 3.2rem;
+
+$dock-bar-height: 4rem;
+$dock-button-height: 2.8rem;
+$dock-button-width: 3.2rem;
 $control-hit-coarse: 4.4rem;
 $window-button-size: 1.2rem;
 $window-button-padding: 0.14rem;
 $window-button-flat-width: 4.6rem;
 $window-button-flat-icon-size: 1.2rem;
-$surface-titlebar: $color-primary-black;
 $floating-note-header-height: 2.6rem;
-$create-file-side-width: 32rem;
+$create-file-side-width: 36rem;
 
 $z-status-detail: ds.$lm-z-status-detail;
 $z-titlebar: ds.$lm-z-titlebar;
@@ -142,16 +108,12 @@ $z-notification: ds.$lm-z-notification;
 $z-error-fallback: ds.$lm-z-error-fallback;
 
 $shadow-overlay: ds.$lm-shadow-overlay;
-$shadow-board:
-  0 1px 0 rgba(0, 0, 0, 0.4),
-  0 8px 22px rgba(0, 0, 0, 0.33);
 
 // 行の強調の線。1つの行に2種類の強調を表示する場合は、左端と右端の両方を使用する
 $marker-bar: inset 2px 0 0 $color-secondary-dark;
 $marker-bar-end: inset -2px 0 0 $color-secondary-dark;
 
 $stroke-weak: ds.$lm-color-border-weak;
-$stroke: ds.$lm-color-border-default;
 $stroke-strong: ds.$lm-color-border-strong;
 
 $focus-ring: ds.$lm-focus-ring-color;
@@ -177,7 +139,7 @@ $focus-ring: ds.$lm-focus-ring-color;
   height: $size;
   flex: none;
   border-radius: $radius-circle;
-  border: $size-wait-stroke solid $stroke;
+  border: $size-wait-stroke solid $stroke-weak;
   border-top-color: $arc;
   animation: wait-ring-spin $duration-loop-spin linear infinite;
 
@@ -226,7 +188,7 @@ $focus-ring: ds.$lm-focus-ring-color;
 
 @mixin segment-item {
   min-height: 3rem;
-  padding: 0 $space-7;
+  padding: 0 $space-3;
 
   border: 0;
   border-radius: $radius-row;
@@ -237,12 +199,12 @@ $focus-ring: ds.$lm-focus-ring-color;
   cursor: pointer;
 
   & + & {
-    border-left: 1px solid $stroke;
+    border-left: 1px solid $stroke-weak;
   }
 
   &:hover {
     background: $surface-hover;
-    color: $color-text-strong;
+    color: $color-text-primary;
   }
 
   &:focus-visible {
@@ -257,7 +219,7 @@ $focus-ring: ds.$lm-focus-ring-color;
   &,
   &:hover {
     background: $surface-selected;
-    color: $color-text-strong;
+    color: $color-text-primary;
     font-weight: $weight-strong;
   }
 }
@@ -274,7 +236,7 @@ $focus-ring: ds.$lm-focus-ring-color;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    color: $color-text-strong;
+    color: $color-text-primary;
   }
 
   &:focus-visible {
@@ -284,8 +246,8 @@ $focus-ring: ds.$lm-focus-ring-color;
 }
 
 @mixin tab-on {
-  border-bottom-color: $color-secondary-dark;
-  background: $color-primary-light;
-  color: $color-text-strong;
+  border-bottom-color: $color-text-primary;
+  background: $color-primary-dark;
+  color: $color-text-primary;
   font-weight: $weight-strong;
 }

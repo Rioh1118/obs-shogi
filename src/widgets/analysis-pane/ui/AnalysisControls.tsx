@@ -1,22 +1,22 @@
-import { Play, Settings } from "lucide-react";
+import { Play } from "lucide-react";
+import { useWorkspaceLayout } from "@/entities/app-config";
 import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useMateSearch } from "@/entities/mate-search";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useEngineSfen } from "@/features/trial-board";
 import { useAnalysisToggle } from "@/widgets/analysis-pane/model/useAnalysisToggle";
-import { AnalysisIconButton } from "@/widgets/analysis-pane/ui/AnalysisIconButton";
+import { AnalysisButton } from "@/widgets/analysis-pane/ui/AnalysisButton";
 import { ControlsStatus } from "@/widgets/analysis-pane/ui/ControlsStatus";
 import { EngineAction } from "@/widgets/analysis-pane/ui/EngineAction";
 import { MateSearchButton } from "@/widgets/analysis-pane/ui/MateSearchButton";
-import { PositionTools } from "@/widgets/analysis-pane/ui/PositionTools";
-import { PovButton } from "@/widgets/analysis-pane/ui/PovButton";
+import { BoardTools } from "@/widgets/analysis-pane/ui/BoardTools";
 import "@/widgets/analysis-pane/ui/AnalysisControls.scss";
 
 function BackToAnalysisButton({ onClick }: { onClick: () => void }) {
   const analysisKey = useCommandKey("analysis.toggle");
   return (
-    <AnalysisIconButton
+    <AnalysisButton
       icon={Play}
       label="検討を開始"
       title={withKey("検討を開始", analysisKey)}
@@ -25,13 +25,18 @@ function BackToAnalysisButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** ドックの見出しの、状態の語と操作。 */
+/**
+ * 検討の状態の語と操作。
+ *
+ * 盤を広くする配置では、盤の局面を使用する操作を盤の下に、詰み探索を候補手の下に表示する。
+ */
 function AnalysisControls() {
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const { sfen: engineSfen } = useEngineSfen();
   const mate = useMateSearch();
   const analysis = useAnalysisToggle();
   const openSettings = useOpenSettings();
+  const isStandard = useWorkspaceLayout() === "standard";
   const openEngineSettings = () => openSettings("engine");
 
   const engineAction = (
@@ -48,31 +53,26 @@ function AnalysisControls() {
       onCancelStart={cancelStart}
     />
   );
-  const isTextAction = !mate.ownsTable && analysis.step !== "toggle";
-
   return (
     <div className="analysis-controls">
       <ControlsStatus onOpenSettings={openEngineSettings} />
 
-      <div className="analysis-controls__actions">
-        {isTextAction && engineAction}
-        <div className="analysis-controls__icons">
-          {/* WAI-ARIA の `toolbar` は矢印キーでの移動を要求するので、`group` を指定する。 */}
-          <div className="analysis-controls__group" role="group" aria-label="盤と検討">
-            <PovButton />
-            {mate.ownsTable ? (
-              <BackToAnalysisButton onClick={() => void analysis.backToAnalysis()} />
-            ) : (
-              !isTextAction && engineAction
-            )}
-            <MateSearchButton currentSfen={engineSfen} />
-          </div>
-
-          <PositionTools />
-
-          <AnalysisIconButton icon={Settings} label="エンジン管理" onClick={openEngineSettings} />
-        </div>
+      {/* WAI-ARIA の `toolbar` は矢印キーでの移動を要求するので、`group` を指定する。 */}
+      <div className="analysis-controls__group" role="group" aria-label="検討">
+        {mate.ownsTable ? (
+          <BackToAnalysisButton onClick={() => void analysis.backToAnalysis()} />
+        ) : (
+          engineAction
+        )}
+        {isStandard && <MateSearchButton currentSfen={engineSfen} />}
       </div>
+
+      {isStandard && (
+        <>
+          <span className="analysis-controls__divider" aria-hidden="true" />
+          <BoardTools />
+        </>
+      )}
     </div>
   );
 }

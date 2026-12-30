@@ -1,12 +1,14 @@
 import { useRef, type ReactNode } from "react";
 import { useCountAsOpenModal } from "@/shared/lib/openModals";
+import { useNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { useEscapeLayer } from "@/shared/ui/popover/useEscapeLayer";
 import { useFocusTrap } from "@/shared/ui/useFocusTrap";
 import "@/shared/ui/Modal.scss";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 
-type ModalVariant = "dialog" | "workspace";
+/** `page` は、タイトルバーより下の全体に表示する */
+type ModalVariant = "dialog" | "workspace" | "page";
 type ModalSize = "sm" | "md" | "lg" | "xl";
 type ModalScroll = "card" | "content" | "none";
 type ModalAnchor = "center" | "top";
@@ -19,10 +21,7 @@ type ModalProps = {
   variant?: ModalVariant;
   size?: ModalSize;
   scroll?: ModalScroll;
-  /**
-   * `top` は、内容の高さが変わっても、上端の位置を変えない。
-   * 高さの上限のカスタムプロパティ `--modal-height-cap` を、`className` の規則で宣言する必要がある
-   */
+  /** `top` は、ウィンドウの上端の近くに配置する。内容の高さが変わっても、上端の位置を変えない */
   anchor?: ModalAnchor;
   className?: string;
 
@@ -52,9 +51,11 @@ function Modal({
   showCloseButton = false,
 }: ModalProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const isTop = useEscapeLayer(closeOnEsc ? onClose : null);
   useCountAsOpenModal();
   useFocusTrap(cardRef, isTop);
+  useNoticeAnchor(overlayRef, { kind: "page", isActive: variant === "page" });
 
   const handleOverlayClick = () => {
     if (closeOnOverlay) onClose();
@@ -74,7 +75,7 @@ function Modal({
         .filter(Boolean)
         .join(" ")}
     >
-      <div className="modal__overlay" onClick={handleOverlayClick}>
+      <div ref={overlayRef} className="modal__overlay" onClick={handleOverlayClick}>
         <div
           ref={cardRef}
           className={`modal__card modal__card--scroll-${scroll}`}

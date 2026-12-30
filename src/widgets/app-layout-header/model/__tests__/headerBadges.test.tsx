@@ -95,6 +95,6 @@ describe("見出しの題", () => {
     const seen = mount();
 
     expect(seen.info!.hasKifu).toBe(false);
-    expect(seen.info!.tooltip).toBe("ファイル未選択");
+    expect(seen.info!.tooltip).toBe("棋譜を選択していません");
   });
 });

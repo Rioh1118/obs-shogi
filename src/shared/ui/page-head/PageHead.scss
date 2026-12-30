@@ -1,0 +1,44 @@
+@use "@/index.scss" as index;
+
+.page-head {
+  height: index.$page-head-height;
+  padding: 0 index.$space-4;
+  display: flex;
+  align-items: center;
+  gap: index.$space-3;
+
+  &__back {
+    padding: index.$space-1 index.$space-2;
+    display: inline-flex;
+    align-items: center;
+    gap: index.$space-1;
+    border: 0;
+    border-radius: index.$radius-control;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: index.$surface-hover;
+      color: index.$color-text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+
+  &__title {
+    margin: 0;
+    font-family: index.$font-heading;
+    font-size: index.$font-title;
+    font-weight: index.$weight-strong;
+    line-height: index.$line-title;
+  }
+
+  &__aside {
+    margin-left: auto;
+  }
+}

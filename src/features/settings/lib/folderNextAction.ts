@@ -29,7 +29,7 @@ export type FolderNextAction = {
 type Input = { hasRoot: boolean; scan: ScanState; contents: EngineFilesContents };
 
 const RESCAN: ActionButton = { label: "もう一度読み込む", action: "rescan" };
-const SELECT: ActionButton = { label: "選択…", action: "selectRoot" };
+const SELECT: ActionButton = { label: "別のフォルダを選択…", action: "selectRoot" };
 
 const FAILURE: Record<
   ScanFailureKind,
@@ -142,15 +142,13 @@ export function offersRescan(next: FolderNextAction | null): boolean {
   return next?.primary.action === "rescan" || next?.secondary?.action === "rescan";
 }
 
-export type FolderFoldsOpen = { folder: boolean; create: boolean; rules: boolean };
-
-/** 最初の読み込みの結果から、開いた状態で表示する節を返す。設定または走査の読み込みが完了していない場合は `null` を返す。 */
-export function foldsAtFirstRead({
+/** 最初の読み込みの結果から、フォルダの詳細を開いた状態で表示するかどうかを返す。設定または走査の読み込みが完了していない場合は `null` を返す。 */
+export function opensAtFirstRead({
   configLoaded,
   hasRoot,
   scan,
   contents,
-}: Input & { configLoaded: boolean }): FolderFoldsOpen | null {
+}: Input & { configLoaded: boolean }): boolean | null {
   if (!configLoaded) return null;
   if (hasRoot && (scan.status === "idle" || scan.status === "loading")) return null;
 
@@ -160,10 +158,5 @@ export function foldsAtFirstRead({
     engineCount: contents.engineNames.length,
     folderCount: contents.profiles.length,
   });
-  const failed = scan.status === "error";
-  return {
-    folder: todo || failed || contents.warnings.length > 0,
-    create: contents.profiles.length === 0,
-    rules: todo,
-  };
+  return todo || contents.warnings.length > 0;
 }

@@ -1,0 +1,19 @@
+@use "@/index.scss" as index;
+
+.sp-state-seg {
+  @include index.segment;
+
+  &__item {
+    font-family: inherit;
+    @include index.segment-item;
+
+    &:disabled {
+      color: index.$color-text-disabled;
+      cursor: default;
+    }
+  }
+
+  &__item--active {
+    @include index.segment-item-on;
+  }
+}

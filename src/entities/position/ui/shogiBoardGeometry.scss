@@ -9,6 +9,8 @@ $inset-y: 1.95rem;
 $position-border: 2px;
 $square-line: 1px;
 $line-color: #1a1208;
+// 木目の上で見分けられるように、強調の銅色より赤くした色
+$last-move-color: rgba(214, 112, 40, 0.42);
 
 @function pct($len, $base) {
   @return math.div($len, $base) * 100%;

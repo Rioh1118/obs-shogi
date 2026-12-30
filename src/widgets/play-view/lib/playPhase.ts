@@ -33,7 +33,7 @@ export function playPhaseOf(view: GameSessionView, record: GameRecordView): Play
   };
 }
 
-/** 対局の画面がない間も、棋譜を開いていない画面に表示する段階かどうかを返す。 */
+/** 棋譜を開いていない画面にも表示する段階かどうかを返す。 */
 export function isNoticePhase({ kind }: PlayPhase): boolean {
-  return kind === "preparing" || kind === "notCreated" || kind === "notStarted";
+  return kind !== "idle" && kind !== "live";
 }

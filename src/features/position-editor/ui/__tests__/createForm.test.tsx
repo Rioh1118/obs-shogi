@@ -72,7 +72,7 @@ const square = (x: number, y: number): HTMLElement => {
 };
 
 const nameInput = () => screen.getByLabelText("ファイル名");
-const createButton = () => screen.getByRole("button", { name: "作成" });
+const createButton = () => screen.getByRole("button", { name: "作成して開く" });
 
 const submit = async (name = "45角戦法") => {
   fireEvent.change(nameInput(), { target: { value: name } });
@@ -103,7 +103,7 @@ describe("出口に書く初期局面", () => {
 
   test("手番だけ変えても盤ごと書く", async () => {
     render(<EditorInModal />);
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    fireEvent.click(screen.getByRole("radio", { name: "後手番" }));
     await submit();
 
     const initial = createNewFile.mock.calls[0]![1].initialPosition;
@@ -129,8 +129,7 @@ describe("ファイルの欄", () => {
 
   test("拡張子は形式が決める", async () => {
     render(<EditorInModal />);
-    fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-format")!);
-    fireEvent.click(screen.getByRole("option", { name: "csa" }));
+    fireEvent.click(screen.getByRole("radio", { name: "csa" }));
     await submit();
 
     expect(createNewFile.mock.calls[0]![1].fileName).toBe("45角戦法.csa");
@@ -160,17 +159,22 @@ describe("ファイルの欄", () => {
 
   test("メモは開始局面のコメントとして渡る（AC-M23）", async () => {
     render(<EditorInModal />);
-    fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "先手良し\n要検討" } });
+    fireEvent.change(screen.getByLabelText("メモ（任意）"), {
+      target: { value: "先手良し\n要検討" },
+    });
     await submit();
 
     expect(createNewFile.mock.calls[0]![1].comment).toBe("先手良し\n要検討");
   });
 
   test.each([
-    ["先手名", "後手名"],
-    ["後手名", "先手名"],
+    ["先手（任意）", "後手（任意）"],
+    ["後手（任意）", "先手（任意）"],
   ])("%s、%s の順に入力しても、両方とも渡す", async (...order) => {
-    const names: Record<string, string> = { 先手名: "先手の人", 後手名: "後手の人" };
+    const names: Record<string, string> = {
+      "先手（任意）": "先手の人",
+      "後手（任意）": "後手の人",
+    };
     render(<EditorInModal />);
     for (const label of order) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: names[label] } });
@@ -206,7 +210,7 @@ describe("ファイルの欄", () => {
 });
 
 describe("断りが出ていても", () => {
-  test("「作成」は押せるまま", async () => {
+  test("「作成して開く」は押せるまま", async () => {
     render(<EditorInModal />);
     fireEvent.change(nameInput(), { target: { value: "45角戦法" } });
     fireEvent.click(square(8, 7));
@@ -221,11 +225,13 @@ describe("断りが出ていても", () => {
 });
 
 describe("失敗の見せ方", () => {
-  test("衝突はこのフォームに出さない", async () => {
+  test("同じ名前の棋譜がある場合は、名前の入力欄の下に示す", async () => {
     createNewFile.mockResolvedValue({ success: false, error: CONFLICT });
     render(<EditorInModal />);
     await submit();
 
+    expect(nameInput().getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("同じ名前の棋譜があります。別の名前を入力してください。")).toBeTruthy();
     expect(document.querySelector(".fsError")).toBeNull();
   });
 
@@ -234,7 +240,8 @@ describe("失敗の見せ方", () => {
     render(<EditorInModal />);
     await submit();
 
-    expect(document.querySelector(".fsError")).not.toBeNull();
+    expect(document.querySelector(".fsError")?.textContent).toContain("棋譜を作成できませんでした");
+    expect(nameInput().getAttribute("aria-invalid")).toBeNull();
   });
 
   test("失敗しても入力欄が残る", async () => {
@@ -282,7 +289,9 @@ test("保存先が無ければ、名前を打っても作成を押せない", ()
   fireEvent.change(nameInput(), { target: { value: "45角戦法" } });
 
   expect(screen.getByText("保存先がありません。先にワークスペースを開いてください")).toBeTruthy();
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成" }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成して開く" }).disabled).toBe(
+    true,
+  );
 });
 
 describe("作成中", () => {
@@ -304,13 +313,14 @@ describe("作成中", () => {
 
   const boardFace = () => document.querySelector<HTMLElement>(".pos-editor__main:not([hidden])")!;
 
-  test("盤のパネルを沈めて止め、ボタンが作成中を名乗る", async () => {
+  test("盤のパネルを止め、ボタンが作成中を名乗る", async () => {
     render(<EditorInModal />);
     const finish = pressCreatePending();
 
-    expect(boardFace().classList.contains("is-busy")).toBe(true);
     expect(boardFace().hasAttribute("inert")).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成中…" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成しています" }).disabled).toBe(
+      true,
+    );
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "キャンセル" }).disabled).toBe(
       true,
     );
@@ -325,9 +335,10 @@ describe("作成中", () => {
 
     await finish({ success: false, error: DENIED });
 
-    expect(boardFace().classList.contains("is-busy")).toBe(false);
     expect(boardFace().hasAttribute("inert")).toBe(false);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成" }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成して開く" }).disabled).toBe(
+      false,
+    );
 
     fireEvent.click(document.querySelector<HTMLElement>(".modal__overlay")!);
     expect(onClose).toHaveBeenCalledTimes(1);

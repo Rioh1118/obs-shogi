@@ -10,6 +10,8 @@ type Props = {
   topLeft: ReactNode;
   center: ReactNode;
   bottomRight: ReactNode;
+  /** 駒台の位置。`beside` は盤の左右、`stacked` は盤の上下である。 */
+  hands?: "beside" | "stacked";
   /** 後手の対局者名に対して、駒台と反対の側に表示する内容。 */
   goteAside?: ReactNode;
   /** 先手の対局者名に対して、駒台と反対の側に表示する内容。 */
@@ -37,27 +39,25 @@ function BoardAside({
   );
 }
 
-export default function GameBoard({ topLeft, center, bottomRight, goteAside, senteAside }: Props) {
+export default function GameBoard({
+  topLeft,
+  center,
+  bottomRight,
+  hands = "beside",
+  goteAside,
+  senteAside,
+}: Props) {
   const { view } = useGame();
   const { isGotePov } = useBoardOrientation();
   const isSenteTurn = view.currentTurn === Color.Black;
   const { sente: senteName, gote: goteName } = view.kifu?.playerNames() ?? NO_PLAYER_NAMES;
 
-  const gotePlacement = isGotePov ? "bottom" : "top";
-  const sentePlacement = isGotePov ? "top" : "bottom";
-
   return (
-    <div className={`game-board ${isGotePov ? "game-board--rotated" : ""}`}>
+    <div className={`game-board game-board--${hands}${isGotePov ? " game-board--rotated" : ""}`}>
       <div className="game-board__cluster">
         <div className="game-board__hand game-board__hand--topLeft">
           {topLeft}
-          <HandHeader
-            side="gote"
-            name={goteName}
-            boardRotated={isGotePov}
-            placement={gotePlacement}
-            isTurn={!isSenteTurn}
-          />
+          <HandHeader side="gote" name={goteName} boardRotated={isGotePov} isTurn={!isSenteTurn} />
           <BoardAside side="gote" rotated={isGotePov}>
             {goteAside}
           </BoardAside>
@@ -69,13 +69,7 @@ export default function GameBoard({ topLeft, center, bottomRight, goteAside, sen
           <BoardAside side="sente" rotated={isGotePov}>
             {senteAside}
           </BoardAside>
-          <HandHeader
-            side="sente"
-            name={senteName}
-            boardRotated={isGotePov}
-            placement={sentePlacement}
-            isTurn={isSenteTurn}
-          />
+          <HandHeader side="sente" name={senteName} boardRotated={isGotePov} isTurn={isSenteTurn} />
           {bottomRight}
         </div>
       </div>

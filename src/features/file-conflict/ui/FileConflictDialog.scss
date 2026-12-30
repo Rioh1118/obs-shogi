@@ -4,91 +4,11 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: index.$color-primary-dark;
-  color: index.$color-text-primary;
 
-  &__body {
-    min-height: 0;
-    padding: index.$space-8 index.$space-10;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-
-    display: flex;
-    flex-direction: column;
-    gap: index.$space-9;
-  }
-
-  &__meta {
+  &__place {
     margin: 0;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: index.$space-3 index.$space-7;
-    align-items: baseline;
     background: index.$color-primary-dark;
-    font-size: index.$font-body;
-  }
-
-  &__label {
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
-  }
-
-  &__value {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
-  &__path {
-    margin: 0;
-    font-family: index.$font-mono;
-    font-size: index.$font-aux;
-    color: index.$color-text-primary;
-    overflow-wrap: anywhere;
-  }
-
-  &__editor {
-    display: flex;
-    flex-direction: column;
-    gap: index.$space-3;
-  }
-
-  &__editorLabel {
-    font-size: index.$font-aux;
-    font-weight: index.$weight-medium;
     color: index.$color-text-muted;
-  }
-
-  &__input {
-    width: 100%;
-    min-height: 3.2rem;
-    padding: 0 index.$space-5;
-    border: 1px solid index.$stroke-strong;
-    border-radius: index.$radius-control;
-    background: index.$surface-field;
-    color: index.$color-text-primary;
-    font-family: inherit;
-    font-size: index.$font-body;
-
-    &:focus-visible {
-      outline: 2px solid index.$focus-ring;
-      outline-offset: 2px;
-    }
-
-    &:read-only {
-      background: index.$surface-raised;
-      cursor: default;
-    }
-  }
-
-  &__hint {
-    margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
-  }
-
-  &__error {
-    margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    overflow-wrap: anywhere;
   }
 }

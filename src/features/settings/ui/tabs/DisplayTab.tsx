@@ -7,6 +7,7 @@ import { useSaveDisplayConfig } from "@/features/settings/model/useSaveDisplayCo
 import { AnalysisViewSection } from "@/features/settings/ui/display-tab/AnalysisViewSection";
 import { DockTabsSection } from "@/features/settings/ui/display-tab/DockTabsSection";
 import { StartupTabSection } from "@/features/settings/ui/display-tab/StartupTabSection";
+import { WorkspaceLayoutSection } from "@/features/settings/ui/display-tab/WorkspaceLayoutSection";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 
 export default function DisplayTab() {
@@ -28,13 +29,14 @@ export default function DisplayTab() {
         />
       )}
 
+      <WorkspaceLayoutSection save={save} />
+      <AnalysisViewSection save={save} />
       <DockTabsSection tabs={tabs} savedStartupTab={config?.dock_startup_tab} save={save} />
       <StartupTabSection
         tabs={tabs}
         startupTab={resolveStartupTab(tabs, config?.dock_startup_tab)}
         save={save}
       />
-      <AnalysisViewSection save={save} />
     </div>
   );
 }

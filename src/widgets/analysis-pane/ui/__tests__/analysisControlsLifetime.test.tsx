@@ -15,6 +15,14 @@ const analysis = {
   stopAnalysis: vi.fn(),
 };
 
+vi.mock("@/entities/game-session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game-session")>();
+  const mocked = {
+    ...actual,
+    useGameSession: (() => ({ view: { kind: "idle" } })) as unknown as typeof actual.useGameSession,
+  };
+  return mocked satisfies typeof import("@/entities/game-session");
+});
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
   const mocked = {
     useMateSearch: () => ({
@@ -59,7 +67,7 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => ({
 vi.mock("@/features/board-orientation", () => ({
   useBoardOrientation: () => ({ isGotePov: false, toggle: vi.fn() }),
 }));
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: null, setDisplayConfig: vi.fn() }),
 }));
 

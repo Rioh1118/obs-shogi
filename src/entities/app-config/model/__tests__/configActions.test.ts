@@ -82,7 +82,8 @@ describe("状態の変化", () => {
   });
 
   it("読み込みを開始すると、前の失敗の文を消す", () => {
-    const failed = { config: CONFIG, isLoading: false, error: "失敗" };
+    const error = { title: "失敗", hint: "", detail: "" };
+    const failed = { config: CONFIG, isLoading: false, error };
     expect(configReducer(failed, { type: "loading" })).toEqual({
       config: CONFIG,
       isLoading: true,

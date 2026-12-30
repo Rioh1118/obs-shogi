@@ -10,10 +10,18 @@
 
   display: flex;
   align-items: center;
-  gap: index.$space-7;
+  gap: index.$space-3;
 
-  padding: 0 index.$space-4 0 index.$space-10;
-  background: index.$surface-dock-strip;
+  padding: 0 index.$space-2 0 index.$space-5;
+  background: index.$color-primary-dark;
+
+  // 見出しの行に、全部のタブで表示する操作と並べる幅がない場合は、内容の上端に配置する
+  @container dock (max-width: 72rem) {
+    grid-area: narrow-view;
+    height: var(--dock-bar-h);
+    margin: 0;
+    padding: 0 index.$space-2 0 var(--pane-px);
+  }
 
   &__status {
     flex: 1 1 auto;
@@ -21,7 +29,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    column-gap: index.$space-5;
+    column-gap: index.$space-2;
     height: var(--dock-btn-h);
     overflow: hidden;
 
@@ -47,7 +55,7 @@
 
   &__busy,
   &__idle {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__idle {
@@ -58,18 +66,18 @@
   &__count,
   &__dropped {
     flex: none;
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     white-space: nowrap;
   }
 
   &__count {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__dropped {
-    color: index.$color-warning;
+    color: index.$color-danger;
   }
 
   &__actions {
@@ -87,7 +95,7 @@
 
     border: none;
     border-radius: index.$radius-control;
-    background: index.$surface-dock-strip;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
 
     cursor: pointer;
@@ -97,11 +105,11 @@
 
     &:hover:not(:disabled) {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &:disabled {
-      opacity: 0.45;
+      color: index.$color-text-disabled;
       cursor: default;
     }
 

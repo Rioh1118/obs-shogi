@@ -1,65 +1,20 @@
 @use "@/index.scss" as index;
 
 .number-field {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: index.$space-3;
+  gap: index.$space-1;
+  min-width: 0;
 
-  &__box {
-    display: inline-flex;
-    align-items: stretch;
+  &__input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
     min-height: 3.2rem;
+    padding: 0 index.$space-2;
 
     border: 1px solid index.$stroke-strong;
     border-radius: index.$radius-control;
-    background: index.$surface-field;
-
-    &:focus-within {
-      outline: 2px solid index.$focus-ring;
-      outline-offset: 2px;
-    }
-
-    &--invalid {
-      border-color: index.$color-danger;
-    }
-  }
-
-  &__step {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    padding: 0;
-
-    border: 0;
-    background: index.$surface-field;
-    color: index.$color-text-muted;
-    cursor: pointer;
-
-    &:first-child {
-      border-right: 1px solid index.$stroke;
-    }
-
-    &:last-child {
-      border-left: 1px solid index.$stroke;
-    }
-
-    &:hover:not(:disabled) {
-      background: index.$surface-hover;
-      color: index.$color-text-strong;
-    }
-
-    &:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-  }
-
-  &__input {
-    width: 5.6rem;
-    padding: 0 index.$space-3;
-
-    border: 0;
     background: index.$surface-field;
     color: index.$color-text-primary;
     font-family: inherit;
@@ -67,16 +22,18 @@
     font-variant-numeric: tabular-nums;
     text-align: right;
 
-    &:focus {
-      outline: none;
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: 2px;
     }
 
-    &:disabled {
-      opacity: 0.45;
+    &[aria-invalid="true"] {
+      border-color: index.$color-danger;
     }
   }
 
   &__unit {
+    flex: none;
     font-size: index.$font-body;
     color: index.$color-text-muted;
   }

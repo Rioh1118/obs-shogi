@@ -4,7 +4,7 @@
   &__hand {
     display: grid;
     grid-template-columns: 4.8rem minmax(0, 1fr);
-    gap: index.$space-4;
+    gap: index.$space-2;
     min-height: index.$row-height;
     align-items: baseline;
     background: index.$color-primary-dark;
@@ -19,7 +19,7 @@
   &__hand-pieces {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 index.$space-5;
+    gap: 0 index.$space-2;
     min-width: 0;
     font-variant-numeric: tabular-nums;
   }

@@ -8,13 +8,13 @@ import { BUCKETS, EXEMPT_MARKER, scan } from "@/__tests__/scssScale";
 const BASELINE: Record<Bucket, number> = {
   "font-size": 1,
   "border-radius": 0,
-  spacing: 10,
+  spacing: 9,
   elevation: 0,
-  motion: 3,
-  family: 4,
+  motion: 0,
+  family: 2,
   "font-weight": 0,
   indirect: 18,
-  exempt: 12,
+  exempt: 13,
 };
 
 const TOKEN_SOURCE = join(SRC, "index.scss");

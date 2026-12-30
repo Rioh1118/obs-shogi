@@ -21,7 +21,7 @@ export default function DeleteStudyPosition({ record, isBusy, onDelete }: Props)
       {isConfirming && (
         <ConfirmDialog
           title={`「${record.label || "（タイトルなし）"}」を削除しますか？`}
-          subtitle="この操作は取り消せません"
+          subtitle="課題局面を削除します。元に戻せません。"
           onConfirm={onDelete}
           onCancel={() => setIsConfirming(false)}
           isLoading={isBusy}

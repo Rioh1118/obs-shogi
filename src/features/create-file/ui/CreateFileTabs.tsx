@@ -4,8 +4,8 @@ import { moveRovingFocus } from "@/shared/lib/rovingFocus";
 export type CreateFileTab = "board" | "import";
 
 const TABS: readonly { tab: CreateFileTab; label: string }[] = [
-  { tab: "board", label: "作成" },
-  { tab: "import", label: "インポート" },
+  { tab: "board", label: "新しく作成" },
+  { tab: "import", label: "テキストから取り込む" },
 ];
 
 type Props = {
@@ -22,9 +22,9 @@ export default function CreateFileTabs({ selected, disabled, onSelect }: Props) 
 
   return (
     <div
-      className="create-file-modal__tabs"
+      className="create-file__tabs"
       role="tablist"
-      aria-label="棋譜を作成"
+      aria-label="作成の方法"
       onKeyDown={handleKeyDown}
     >
       {TABS.map(({ tab, label }) => {
@@ -36,7 +36,7 @@ export default function CreateFileTabs({ selected, disabled, onSelect }: Props) 
             role="tab"
             aria-selected={isSelected}
             tabIndex={isSelected ? 0 : -1}
-            className={`create-file-modal__tab ${isSelected ? "is-active" : ""}`}
+            className={`create-file__tab ${isSelected ? "is-active" : ""}`}
             disabled={disabled}
             title={disabled ? "作成中は切り替えられません" : undefined}
             onClick={() => onSelect(tab, "press")}

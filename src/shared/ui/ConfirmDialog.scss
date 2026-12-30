@@ -1,25 +1,9 @@
 @use "@/index.scss" as index;
 
 .confirm-dialog {
-  display: flex;
-  flex-direction: column;
-  gap: index.$space-4;
-  padding: index.$space-10 index.$space-11 index.$space-9;
-
-  background: index.$color-primary-dark;
-  color: index.$color-text-primary;
-
-  &__title {
+  &__note {
     margin: 0;
-    font-size: index.$font-section;
-    font-weight: index.$weight-title;
-    color: index.$color-text-strong;
-    overflow-wrap: anywhere;
-  }
-
-  &__sub {
-    margin: 0;
-    font-size: index.$font-body;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
   }
 
@@ -27,33 +11,16 @@
     display: flex;
     flex-direction: column;
     gap: index.$space-1;
-    background: index.$surface-danger;
-    color: index.$color-danger-text;
-    font-size: index.$font-aux;
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
+    overflow-wrap: anywhere;
 
-    &:not(:empty) {
-      padding: index.$space-4 index.$space-5;
-      border-radius: index.$radius-surface;
+    &:empty {
+      display: none;
     }
   }
 
   &__errorHead {
     font-weight: index.$weight-strong;
-  }
-
-  &__errorCause {
-    font-size: index.$font-hint;
-    word-break: break-word;
-  }
-
-  &__errorHint {
-    font-size: index.$font-hint;
-  }
-
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: index.$space-3;
-    margin-top: index.$space-5;
   }
 }

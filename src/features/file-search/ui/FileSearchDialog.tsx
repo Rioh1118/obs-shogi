@@ -3,15 +3,12 @@ import { useFileTree } from "@/entities/file-tree";
 import { useLoadedKifuPath } from "@/entities/game";
 import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import ModalHead from "@/shared/ui/ModalHead";
-import Spinner from "@/shared/ui/Spinner";
-import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import { hitCountText, loadFailureText, noHitText } from "@/features/file-search/lib/catalogWords";
+import { getBaseName } from "@/shared/lib/path";
+import { catalogNote, countTextOf, emptyMessage } from "@/features/file-search/lib/catalogWords";
 import { optionId } from "@/features/file-search/lib/listboxIds";
 import { selectHint } from "@/features/file-search/lib/selectHint";
 import { useFileSearch } from "@/features/file-search/model/useFileSearch";
 import type { CatalogState } from "@/features/file-search/model/useKifuCatalog";
-import FileSearchDetail from "@/features/file-search/ui/FileSearchDetail";
 import FileSearchField from "@/features/file-search/ui/FileSearchField";
 import FileSearchResults from "@/features/file-search/ui/FileSearchResults";
 import "@/features/file-search/ui/FileSearchModal.scss";
@@ -31,6 +28,7 @@ export default function FileSearchDialog({ catalog, onOpened }: Props) {
 
   const search = useFileSearch(catalog.entries);
   const { query, searchedQuery, hits, activeIndex, activeHit, select, step, page } = search;
+  const activePath = activeHit?.entry.path;
   const [refusedPath, setRefusedPath] = useState<string | null>(null);
 
   const open = useCallback(
@@ -57,6 +55,10 @@ export default function FileSearchDialog({ catalog, onOpened }: Props) {
   );
   const nextKey = useCommandKey("fileSearch.selectNext");
   const previousKey = useCommandKey("fileSearch.selectPrevious");
+
+  const openSelected = useCallback(() => {
+    if (activePath !== undefined) open(activePath);
+  }, [activePath, open]);
 
   const openForQuery = () => {
     const hit = search.hitForQuery();
@@ -91,13 +93,15 @@ export default function FileSearchDialog({ catalog, onOpened }: Props) {
     action();
   };
 
-  const isRefused = refusedPath !== null && activeHit?.entry.path === refusedPath;
-  const failureText = loadFailureText(catalog);
-  const countText = searchedQuery.trim() === "" ? null : hitCountText(search.total, hits.length);
+  const refusedHit = activePath === refusedPath ? activeHit : undefined;
+  const note = catalogNote(catalog);
+  const empty = emptyMessage(searchedQuery, catalog);
+  const countText = catalog.treeMissing
+    ? null
+    : countTextOf(searchedQuery, catalog.entries.length, search.total, hits.length);
 
   return (
     <div className="file-search" ref={rootRef}>
-      <ModalHead title="棋譜検索" closable />
       <FileSearchField
         query={query}
         onChange={changeQuery}
@@ -106,41 +110,34 @@ export default function FileSearchDialog({ catalog, onOpened }: Props) {
         countText={countText}
       />
 
-      {hits.length > 0 ? (
-        <FileSearchResults hits={hits} activeIndex={activeIndex} onSelect={select} onOpen={open} />
-      ) : (
-        <p className="file-search__empty">
-          {catalog.treeMissing
-            ? "ワークスペースの棋譜をまだ読み込めていません。読み込めたあと、もう一度開いてください。"
-            : noHitText(searchedQuery, catalog)}
-        </p>
-      )}
-
-      {isRefused && (
-        <InlineNotice
-          tier="danger"
-          title="この棋譜を開けません"
-          body="ワークスペースの一覧にこの棋譜がありません。移動・削除された可能性があります。棋譜検索を開き直すと、いまの一覧で検索し直します。"
-        />
-      )}
-
-      {activeHit && <FileSearchDetail entry={activeHit.entry} />}
-
-      {catalog.pending > 0 && !catalog.loadError && (
-        <div className="file-search__status">
-          <Spinner
-            placement="inline"
-            label="棋譜の情報を読み込み中…"
-            count={`${catalog.pending.toLocaleString()}局`}
-          />
+      {refusedHit && (
+        <div className="file-search__refused" role="alert">
+          <strong>「{getBaseName(refusedHit.entry.relPath)}」を開けません</strong>
+          <p>移動または削除された可能性があります。</p>
         </div>
       )}
-      {failureText && <p className="file-search__status">{failureText}</p>}
+
+      {hits.length > 0 && (
+        <FileSearchResults
+          hits={hits}
+          activeIndex={activeIndex}
+          onSelect={select}
+          onOpenSelected={openSelected}
+        />
+      )}
+      {hits.length === 0 && (
+        <div className="file-search__empty">
+          <strong>{empty.title}</strong>
+          <p>{empty.body}</p>
+        </div>
+      )}
+
+      <div role="status">{note && <p className="file-search__note">{note}</p>}</div>
 
       <p className="file-search__keys">
         <span>{selectHint(nextKey, previousKey)}</span>
         <span>Enter 開く</span>
-        <span>Esc 閉じる</span>
+        <span>Esc {query === "" ? "閉じる" : "語を削除"}</span>
       </p>
     </div>
   );

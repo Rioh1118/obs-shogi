@@ -5,6 +5,7 @@ import {
   type Geometry,
   type ResizeEdge,
 } from "@/shared/ui/floating-note/floatingGeometry";
+import { subscribePublishedHeights } from "@/shared/ui/notification/usePublishedHeight";
 
 export type DragKind = "move" | ResizeEdge;
 
@@ -14,6 +15,14 @@ type Drag = { kind: DragKind; x: number; y: number; from: Geometry };
 export function useNoteDrag(panelRef: RefObject<HTMLElement | null>) {
   const [geometry, setGeometry] = useState<Geometry | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+
+  useEffect(
+    () =>
+      subscribePublishedHeights(() =>
+        setGeometry((current) => current && moveGeometry(current, { dx: 0, dy: 0 })),
+      ),
+    [],
+  );
 
   useEffect(() => {
     if (!drag) return;

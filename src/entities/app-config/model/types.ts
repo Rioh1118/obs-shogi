@@ -25,12 +25,14 @@ export type AppConfig = {
   show_evaluation_bar?: boolean | null;
   /** 候補手の表示モード。`resolveAnalysisDisplayMode` で変換してから使用する */
   analysis_display_mode?: string | null;
+  /** 作業画面の配置。`resolveWorkspaceLayout` で変換してから使用する */
+  workspace_layout?: string | null;
   mate_preset_id?: string | null;
   /** 詰み探索の時間の上限。`resolveMateSearchLimit` で変換してから使用する */
   mate_search_limit?: string | null;
   /** 最近開いた定跡のパス。先頭が最新である。`readRecentBooks` で変換してから使用する */
   book_recent_paths?: string[] | null;
-  /** 対局を開始するモーダルの、前回の設定。Rust は内容を検査しない */
+  /** 対局を開始するパネルの、前回の設定。Rust は内容を検査しない */
   game_start?: Record<string, unknown> | null;
   /**
    * 棋譜を作成するモーダルで、前回作成したフォルダ。ワークスペースからの相対パスで、
@@ -54,6 +56,7 @@ export type DisplayConfigPatch = Pick<
   | "dock_last_tab"
   | "show_evaluation_bar"
   | "analysis_display_mode"
+  | "workspace_layout"
   | "book_recent_paths"
 >;
 
@@ -68,6 +71,9 @@ type SaveDirConfigPatch = Pick<
 
 /** `force` が真の場合は、設定にフォルダがあっても、フォルダを選択するダイアログを表示する */
 export type ChooseOpts = { force?: boolean };
+
+/** 設定の読み込みまたは保存の失敗。`hint` は利用者が次に実行する操作、`detail` はエラーの内容である */
+export type AppConfigFailure = { title: string; hint: string; detail: string };
 
 /**
  * 設定と、設定を変更する関数。`chooseRootDir` と `setLastPresetId` の失敗は `error` に設定して、

@@ -1,1 +1,1 @@
-export { default as GameStartModal } from "@/widgets/game-start/ui/GameStartModal";
+export { default as GameStartPanel } from "@/widgets/game-start/ui/GameStartPanel";

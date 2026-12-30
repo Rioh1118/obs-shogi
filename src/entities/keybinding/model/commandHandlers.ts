@@ -7,6 +7,7 @@ import {
   type KeybindingScope,
   type PageScope,
 } from "@/entities/keybinding/model/commands";
+import { HOLDS_WORKSPACE_SELECTOR } from "@/shared/ui/side-panel/focusInPanel";
 
 /** 操作を実行した入力。`repeat` は、キーを押し続けた繰り返しの入力であることを示す */
 export type CommandPress = { repeat: boolean };
@@ -44,9 +45,9 @@ function notifyRegistrations(): void {
   registrationListeners.forEach((listener) => listener());
 }
 
-const COVERING_WORKSPACE = '[aria-modal="true"], [role="menu"]';
+const COVERING_WORKSPACE = `[aria-modal="true"], [role="menu"], ${HOLDS_WORKSPACE_SELECTOR}`;
 
-/** モーダルとメニューを表示していない場合に真を返す */
+/** モーダル、メニュー、作業画面を操作できなくするパネルを表示していない場合に真を返す */
 export function isWorkspaceUncovered(): boolean {
   return document.querySelector(COVERING_WORKSPACE) === null;
 }

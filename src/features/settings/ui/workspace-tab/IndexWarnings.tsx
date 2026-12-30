@@ -1,33 +1,47 @@
 import { useMemo } from "react";
 
 import { pickWarns, type IndexWarnPayload } from "@/entities/search";
+import Button from "@/shared/ui/Button/Button";
 import SoftBreakText from "@/shared/ui/SoftBreakText";
 
 const WARN_SLOTS = 5;
 
-export function IndexWarnings({ warns }: { warns: IndexWarnPayload[] }) {
+type Props = { warns: IndexWarnPayload[]; onClear: () => void };
+
+export function IndexWarnings({ warns, onClear }: Props) {
   const shownWarns = useMemo(() => pickWarns(warns, WARN_SLOTS), [warns]);
 
   return (
-    <div className="wsTab__warns">
-      <h4 className="wsTab__warnTitle">読み取り警告</h4>
+    <div>
+      <h4 className="wsTab__warnTitle">読み取り警告 {warns.length.toLocaleString()}件</h4>
+
+      <table className="wsTab__warns">
+        <thead>
+          <tr>
+            <th scope="col">場所</th>
+            <th scope="col">内容</th>
+          </tr>
+        </thead>
+        <tbody>
+          {shownWarns.map((w) => (
+            <tr key={`${w.kind}:${w.path}:${w.message}`}>
+              <td className="wsTab__warnPath">
+                <SoftBreakText text={w.path} />
+              </td>
+              <td>{w.message}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       {warns.length > shownWarns.length && (
-        <p className="wsTab__warnMore">
+        <p className="wsTab__note">
           {`ほか ${(warns.length - shownWarns.length).toLocaleString()} 件（読めなかった場所を先に、${shownWarns.length} 件だけ表示しています）`}
         </p>
       )}
-
-      <ul className="wsTab__warnList">
-        {shownWarns.map((w) => (
-          <li key={`${w.kind}:${w.path}:${w.message}`} className="wsTab__warnItem">
-            <span className="wsTab__warnMsg">{w.message}</span>
-            <span className="wsTab__warnPath">
-              <SoftBreakText text={w.path} />
-            </span>
-          </li>
-        ))}
-      </ul>
+      <Button className="wsTab__clear" onClick={onClear}>
+        警告をクリア
+      </Button>
     </div>
   );
 }

@@ -11,7 +11,6 @@ import {
   SPath,
   SSection,
   SSelect,
-  SStats,
 } from "@/features/settings/ui/kit";
 import SRadioGroup from "@/features/settings/ui/kit/SRadioGroup";
 import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
@@ -358,7 +357,7 @@ describe("SRadioGroup", () => {
     expect(container.querySelectorAll(".sui-radio__desc")).toHaveLength(1);
   });
 
-  test("並べ方の既定は縦で、列の数を持たない", () => {
+  test("並べ方の初期値は縦", () => {
     const { container } = render(
       <SRadioGroup name="n" value="a" onChange={() => {}} options={options} />,
     );
@@ -366,19 +365,11 @@ describe("SRadioGroup", () => {
     const group = container.querySelector<HTMLElement>(".sui-radio")!;
     expect(group.getAttribute("data-layout")).toBe("list");
     expect(group.querySelector(".sui-radio__item--segment")).toBeNull();
-    expect(group.style.getPropertyValue("--cols")).toBe("");
   });
 
-  test("区切りボタンでも、選んでいる値に印を付け、列の数を持たない", () => {
+  test("区切りボタンでも、選んでいる値に印を付ける", () => {
     const { container } = render(
-      <SRadioGroup
-        name="n"
-        value="b"
-        onChange={() => {}}
-        options={options}
-        layout="segment"
-        columns={3}
-      />,
+      <SRadioGroup name="n" value="b" onChange={() => {}} options={options} layout="segment" />,
     );
 
     const group = container.querySelector<HTMLElement>(".sui-radio")!;
@@ -386,7 +377,6 @@ describe("SRadioGroup", () => {
     expect(group.querySelectorAll(".sui-radio__item--segment")).toHaveLength(
       group.querySelectorAll(".sui-radio__item").length,
     );
-    expect(group.style.getPropertyValue("--cols")).toBe("");
     expect(
       [...container.querySelectorAll<HTMLElement>(".sui-radio__item")].map(
         (item) => item.dataset.checked,
@@ -394,43 +384,17 @@ describe("SRadioGroup", () => {
     ).toEqual(["false", "true"]);
   });
 
-  test("格子では列の数を渡す", () => {
+  test("カードの並びでは、選択している値に印を付ける", () => {
     const { container } = render(
-      <SRadioGroup
-        name="n"
-        value="a"
-        onChange={() => {}}
-        options={options}
-        layout="grid"
-        columns={3}
-      />,
+      <SRadioGroup name="n" value="a" onChange={() => {}} options={options} layout="card" />,
     );
 
-    const group = container.querySelector<HTMLElement>(".sui-radio")!;
-    expect(group.getAttribute("data-layout")).toBe("grid");
-    expect(group.style.getPropertyValue("--cols")).toBe("3");
-  });
-});
-
-describe("SStats", () => {
-  test("名前と値を並べ、次の一手は持つものにだけ添える", () => {
-    const { container } = render(
-      <SStats
-        items={[
-          { label: "エンジン", value: "0 件", hint: "engines/ に置いてください" },
-          { label: "警告", value: 0 },
-        ]}
-      />,
-    );
-
+    expect(container.querySelector(".sui-radio")!.getAttribute("data-layout")).toBe("card");
     expect(
-      [...container.querySelectorAll(".sui-stats__item")].map((item) =>
-        [...item.children].map((cell) => cell.textContent),
+      [...container.querySelectorAll<HTMLElement>(".sui-radio__item")].map(
+        (item) => item.dataset.checked,
       ),
-    ).toEqual([
-      ["エンジン", "0 件", "engines/ に置いてください"],
-      ["警告", "0"],
-    ]);
+    ).toEqual(["true", "false"]);
   });
 });
 

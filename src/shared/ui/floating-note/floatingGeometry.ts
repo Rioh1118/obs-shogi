@@ -20,18 +20,23 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/** タイトルバーと、その下に表示している通知のバーの、下端の位置（px）を返す。付箋の位置の上限に使用する。 */
-export function topBandsBottom(): number {
-  const bar = document.querySelector(".titlebar")?.getBoundingClientRect().bottom ?? 0;
+/** タイトルバーの下端の位置（px）を返す。付箋の位置の上限に使用する。 */
+function titlebarBottom(): number {
+  return document.querySelector(".titlebar")?.getBoundingClientRect().bottom ?? 0;
+}
+
+/** 画面の下端に重ねて表示している通知のバーの、上端の位置（px）を返す。付箋の位置の下限に使用する。 */
+export function bottomBandsTop(): number {
   const root = getComputedStyle(document.documentElement);
-  const band = (name: string) => Number.parseFloat(root.getPropertyValue(name)) || 0;
-  return bar + band("--notice-bands-h") + band("--update-band-h");
+  const heightOf = (name: string) => Number.parseFloat(root.getPropertyValue(name)) || 0;
+  return window.innerHeight - heightOf("--notice-bands-h") - heightOf("--update-band-h");
 }
 
 export function computeAnchoredPos(
   anchorEl: HTMLElement,
   width: number,
-  ceiling = topBandsBottom(),
+  ceiling = titlebarBottom(),
+  floor = bottomBandsTop(),
 ): AnchoredPos {
   const rect = anchorEl.getBoundingClientRect();
   const vw = window.innerWidth;
@@ -42,10 +47,10 @@ export function computeAnchoredPos(
   const w = Math.min(width, vw - margin * 2);
   const left = clamp(rect.left, margin, Math.max(margin, vw - w - margin));
 
-  const anchorTop = clamp(rect.top, ceiling, vh);
-  const anchorBottom = clamp(rect.bottom, ceiling, vh);
+  const anchorTop = clamp(rect.top, ceiling, floor);
+  const anchorBottom = clamp(rect.bottom, ceiling, floor);
 
-  const spaceBelow = vh - anchorBottom - gap - margin;
+  const spaceBelow = floor - anchorBottom - gap - margin;
   const spaceAbove = anchorTop - ceiling - gap - margin;
   const placeBelow = spaceBelow >= 180 || spaceBelow >= spaceAbove;
 
@@ -69,12 +74,13 @@ export function computeAnchoredPos(
 export function moveGeometry(
   start: Geometry,
   { dx, dy }: Offset,
-  ceiling = topBandsBottom(),
+  ceiling = titlebarBottom(),
+  floor = bottomBandsTop(),
 ): Geometry {
   const m = VIEWPORT_MARGIN;
   return {
     ...start,
-    top: clamp(start.top + dy, ceiling + m, window.innerHeight - start.height - m),
+    top: clamp(start.top + dy, ceiling + m, floor - start.height - m),
     left: clamp(start.left + dx, m, window.innerWidth - start.width - m),
   };
 }
@@ -83,7 +89,8 @@ export function resizeGeometry(
   start: Geometry,
   edge: ResizeEdge,
   { dx, dy }: Offset,
-  ceiling = topBandsBottom(),
+  ceiling = titlebarBottom(),
+  floor = bottomBandsTop(),
 ): Geometry {
   const m = VIEWPORT_MARGIN;
   const { top, left, width, height } = start;
@@ -97,7 +104,7 @@ export function resizeGeometry(
     next.width = left + width - next.left;
   }
   if (edge.includes("s")) {
-    next.height = clamp(height + dy, MIN_HEIGHT, window.innerHeight - top - m);
+    next.height = clamp(height + dy, MIN_HEIGHT, floor - top - m);
   }
   if (edge.includes("n")) {
     next.top = clamp(top + dy, ceiling + m, top + height - MIN_HEIGHT);

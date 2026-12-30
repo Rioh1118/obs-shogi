@@ -1,25 +1,20 @@
 @use "@/index.scss" as index;
 
 .wsTab {
+  max-width: 76rem;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
   font-size: index.$font-body;
 
   &__word {
-    margin: 0;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: index.$space-3;
-    font-size: index.$font-lead;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    gap: index.$space-2;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
 
     &--warn {
-      color: index.$color-warning;
-    }
-
-    &--work {
-      color: index.$color-text-muted;
+      color: index.$color-danger;
     }
   }
 
@@ -29,7 +24,7 @@
 
   &__progress {
     display: grid;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__bar {
@@ -43,9 +38,9 @@
 
   &__progressMeta {
     display: flex;
-    gap: index.$space-7;
+    gap: index.$space-3;
     min-width: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
@@ -55,7 +50,7 @@
   }
 
   &__pct {
-    margin-left: index.$space-4;
+    margin-left: index.$space-2;
   }
 
   &__progressPath {
@@ -65,95 +60,62 @@
     white-space: nowrap;
   }
 
-  &__warnTitle {
+  &__summary,
+  &__note {
     margin: 0;
-    font-size: index.$font-body;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
   }
 
-  &__warnMore {
-    margin: index.$space-2 0 0;
-    font-size: index.$font-aux;
+  &__note {
     color: index.$color-text-muted;
   }
 
-  &__warnList {
-    margin: index.$space-3 0 0;
-    padding: 0;
-    list-style: none;
+  &__warnTitle {
+    margin: 0 0 index.$space-1;
+    font-size: index.$font-body;
+    font-weight: index.$weight-regular;
+    color: index.$color-text-primary;
   }
 
-  &__warnItem {
-    display: grid;
-    gap: index.$space-1;
-    padding: index.$space-3 0;
-    border-top: 1px solid index.$stroke-weak;
+  &__warns {
+    width: 100%;
+    margin-bottom: index.$space-2;
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: index.$space-1 index.$space-3;
+      border-bottom: 1px solid index.$stroke-weak;
+      text-align: left;
+      vertical-align: top;
+      font-weight: index.$weight-regular;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      color: index.$color-text-muted;
+    }
   }
 
   &__warnPath {
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
-    overflow-wrap: anywhere;
+    width: 40%;
     user-select: text;
+  }
+
+  &__clear.uiBtn {
+    margin-top: index.$space-2;
   }
 
   &__pathRow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: index.$space-7;
+    gap: index.$space-2;
   }
 
   &__change {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: index.$space-4 index.$space-10;
-  }
-
-  &__changeNote {
-    margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
-  }
-
-  &__confirm {
-    padding: index.$space-7;
-    border-radius: index.$radius-surface;
-    background: index.$surface-danger;
-  }
-
-  &__confirmTitle {
-    margin: 0;
-    font-size: index.$font-body;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
-  }
-
-  &__confirmDesc {
-    margin: index.$space-2 0 index.$space-5;
-    font-size: index.$font-body;
-  }
-
-  &__confirmButtons {
-    margin-top: index.$space-5;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: index.$space-4;
-  }
-
-  &__updateResult {
-    margin: 0;
-  }
-
-  &__updateSkipped {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 }
