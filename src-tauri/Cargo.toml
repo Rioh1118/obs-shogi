@@ -22,7 +22,7 @@ oxshogi-usi = "=0.3.0"
 oxshogi-book = "=0.3.0"
 tokio = { version = "1.45.1", features = ["full"] }
 parking_lot = "0.13"
-walkdir = "2.5.0"
+walkdir = "3.1.1"
 notify = "9.0.0"
 tokio-util = { version = "0.7.18", default-features = false }
 
