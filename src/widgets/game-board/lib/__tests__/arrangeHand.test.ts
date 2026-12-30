@@ -1,7 +1,8 @@
 import type { Kind } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 
-import { arrangeHand, stackHand } from "@/widgets/game-board/lib/arrangeHand";
+import { stackHand } from "@/entities/position/lib/stackHand";
+import { arrangeHand } from "@/widgets/game-board/lib/arrangeHand";
 
 const piecesOf = (...kinds: string[]) => kinds as Kind[];
 const many = (kind: string, n: number) => Array<string>(n).fill(kind);

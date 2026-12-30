@@ -77,7 +77,7 @@ URL で開くモーダルを追加する場合は、`ModalType` に値を追加�
 
 ### `returnTo`
 
-課題局面の一覧から、局面検索、課題局面の保存と編集、課題局面からの棋譜の作成を開く場合は、`returnTo=study-positions` を付ける。
+課題局面の一覧から、課題局面からの棋譜の作成を開く場合は、`returnTo=study-positions` を付ける。
 
 - `closeModal` は、`returnTo` がある場合に、`returnTo` のモーダルを開く
 - 結果を確定して閉じる場合（例: 局面検索でヒットを開く）は、`closeModal({ skipReturn: true })` を呼び出して、`returnTo` のモーダルを開かないで閉じる

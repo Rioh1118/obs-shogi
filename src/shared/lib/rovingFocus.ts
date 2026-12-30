@@ -3,15 +3,15 @@ import { isUnmodified } from "@/shared/lib/keyEvent";
 
 type ArrowKeyEvent = Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey">;
 
-/** 項目の `role`。`tab` は左右の矢印キーだけ、`radio` は上下の矢印キーも使用する（WAI-ARIA APG の Tabs と Radio Group） */
-export type RovingRole = "tab" | "radio";
+/** 項目の `role`。`tab` は左右の矢印キーだけ、他は上下の矢印キーも使用する（WAI-ARIA APG の Tabs、Radio Group、Menu） */
+export type RovingRole = "tab" | "radio" | "menuitemradio" | "menuitemcheckbox";
 
 function stepOf(e: ArrowKeyEvent, role: RovingRole): 1 | -1 | 0 {
   if (!isUnmodified(e)) return 0;
   if (e.key === "ArrowRight") return 1;
   if (e.key === "ArrowLeft") return -1;
-  if (role === "radio" && e.key === "ArrowDown") return 1;
-  if (role === "radio" && e.key === "ArrowUp") return -1;
+  if (role !== "tab" && e.key === "ArrowDown") return 1;
+  if (role !== "tab" && e.key === "ArrowUp") return -1;
   return 0;
 }
 

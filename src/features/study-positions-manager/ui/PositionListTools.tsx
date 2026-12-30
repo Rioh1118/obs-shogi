@@ -1,99 +1,119 @@
-import { useRef } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { ArrowDownUp, ChevronDown } from "lucide-react";
+import {
+  STUDY_POSITION_STATES,
+  studyPositionStateLabel,
+} from "@/entities/study-positions/model/types";
+import { SORT_OPTIONS } from "@/features/study-positions-manager/lib/positionFilters";
 import type { PositionFilters } from "@/features/study-positions-manager/model/usePositionFilters";
-import type { SortKey } from "@/features/study-positions-manager/lib/positionFilters";
 import ActiveFilterChips from "@/features/study-positions-manager/ui/ActiveFilterChips";
+import { FilterMenu } from "@/features/study-positions-manager/ui/FilterMenu";
+import { FilterMenuItem } from "@/features/study-positions-manager/ui/FilterMenuItem";
 import SearchField from "@/features/study-positions-manager/ui/SearchField";
-import SortMenu from "@/features/study-positions-manager/ui/SortMenu";
-import TagFilterPanel from "@/features/study-positions-manager/ui/TagFilterPanel";
+import { TagMenu } from "@/features/study-positions-manager/ui/TagMenu";
+
+const ALL_STATES = "すべての状態";
+
+function StateMenu({ filters }: { filters: PositionFilters }) {
+  const { state, stateCounts, totalCount } = filters;
+  const options = [{ value: null, label: ALL_STATES }, ...STUDY_POSITION_STATES];
+
+  return (
+    <FilterMenu
+      name="状態"
+      label={
+        state === null
+          ? ALL_STATES
+          : `${studyPositionStateLabel(state)}（${stateCounts[state] ?? 0}）`
+      }
+      icon={ChevronDown}
+      look="field"
+      itemRole="menuitemradio"
+    >
+      {(close) =>
+        options.map(({ value, label }) => {
+          const select = () => {
+            filters.setState(value);
+            close();
+          };
+          return (
+            <FilterMenuItem
+              key={label}
+              role="menuitemradio"
+              isOn={value === state}
+              onSelect={select}
+              count={value === null ? totalCount : (stateCounts[value] ?? 0)}
+            >
+              {label}
+            </FilterMenuItem>
+          );
+        })
+      }
+    </FilterMenu>
+  );
+}
+
+function SortMenu({ filters }: { filters: PositionFilters }) {
+  return (
+    <FilterMenu
+      name="並べ替え"
+      label={SORT_OPTIONS.find((o) => o.value === filters.sort)?.label ?? ""}
+      icon={ArrowDownUp}
+      look="plain"
+      itemRole="menuitemradio"
+    >
+      {(close) =>
+        SORT_OPTIONS.map(({ value, label }) => {
+          const select = () => {
+            filters.setSort(value);
+            close();
+          };
+          return (
+            <FilterMenuItem
+              key={value}
+              role="menuitemradio"
+              isOn={value === filters.sort}
+              onSelect={select}
+            >
+              {label}
+            </FilterMenuItem>
+          );
+        })
+      }
+    </FilterMenu>
+  );
+}
 
 type Props = {
   filters: PositionFilters;
-  isTagPanelOpen: boolean;
-  onTagPanelOpenChange: (open: boolean) => void;
-  isSortMenuOpen: boolean;
-  onSortMenuOpenChange: (open: boolean) => void;
+  /** 件数を表示するかどうか。一覧を読み込むまでは偽にする */
+  showsCount: boolean;
 };
 
-export default function PositionListTools({
-  filters,
-  isTagPanelOpen,
-  onTagPanelOpenChange,
-  isSortMenuOpen,
-  onSortMenuOpenChange,
-}: Props) {
-  const searchRef = useRef<HTMLInputElement>(null);
-  const { query, tags } = filters;
-  const isNarrowed = query !== "" || tags.length > 0;
-
-  const handleClearQuery = () => {
-    filters.setQuery("");
-    searchRef.current?.focus();
-  };
-
-  const handleSelectSort = (sort: SortKey) => {
-    filters.setSort(sort);
-    onSortMenuOpenChange(false);
-  };
+export default function PositionListTools({ filters, showsCount }: Props) {
+  const { visible, totalCount, isNarrowed } = filters;
 
   return (
     <div className="sp-manager__tools">
-      <div className="sp-manager__searchRow">
-        <SearchField
-          ref={searchRef}
-          value={query}
-          onChange={filters.setQuery}
-          placeholder="ラベル・メモを検索"
-        >
-          {query !== "" && (
-            <button
-              type="button"
-              className="sp-manager__searchClear"
-              onClick={handleClearQuery}
-              aria-label="検索クリア"
-            >
-              <X size={12} />
-            </button>
-          )}
-        </SearchField>
-        <button
-          type="button"
-          className={`sp-manager__filterBtn ${tags.length > 0 ? "sp-manager__filterBtn--active" : ""}`}
-          onClick={() => onTagPanelOpenChange(!isTagPanelOpen)}
-          title="タグで絞り込む"
-          aria-label="タグで絞り込む"
-        >
-          <SlidersHorizontal size={14} aria-hidden="true" />
-          {tags.length > 0 && <span className="sp-manager__filterBadge">{tags.length}</span>}
-        </button>
-      </div>
-
-      <ActiveFilterChips
-        tags={tags}
-        onRemoveTag={filters.toggleTag}
-        onClearAll={filters.clearTags}
+      <SearchField
+        value={filters.query}
+        onChange={filters.setQuery}
+        label="課題局面を検索"
+        placeholder="タイトル、メモ、タグで検索"
       />
-
-      {isTagPanelOpen && (
-        <TagFilterPanel
-          contextualTags={filters.contextualTags}
-          frequentTags={filters.frequentTags}
-          selectedTags={tags}
+      <div className="sp-manager__filters">
+        <StateMenu filters={filters} />
+        <TagMenu
+          tagCounts={filters.tagCounts}
+          selectedTags={filters.tags}
           onToggleTag={filters.toggleTag}
-          onClose={() => onTagPanelOpenChange(false)}
         />
-      )}
-
+      </div>
+      <ActiveFilterChips tags={filters.tags} onRemoveTag={filters.toggleTag} />
       <div className="sp-manager__sortRow">
-        <SortMenu
-          value={filters.sort}
-          open={isSortMenuOpen}
-          onToggle={() => onSortMenuOpenChange(!isSortMenuOpen)}
-          onSelect={handleSelectSort}
-        />
-        <span className="sp-manager__count">
-          {filters.visible.length}件{isNarrowed && ` / ${filters.inStateCount}件中`}
+        <span className="sp-manager__count" role="status">
+          {showsCount && `${visible.length}件${isNarrowed ? ` / ${totalCount}件` : ""}`}
         </span>
+        <SortMenu filters={filters} />
       </div>
     </div>
   );

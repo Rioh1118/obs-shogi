@@ -1,4 +1,3 @@
-import { ArrowLeft } from "lucide-react";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useSettingsLeave } from "@/features/settings/model/settingsLeave";
 import { TABS, type TabKey } from "@/features/settings/model/tabs";
@@ -10,6 +9,7 @@ import EngineTab from "@/features/settings/ui/tabs/EngineTab";
 import WorkspaceTab from "@/features/settings/ui/tabs/WorkspaceTab";
 import AppUpdateSection from "@/features/settings/ui/update-tab/AppUpdateSection";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
+import { PageHead } from "@/shared/ui/page-head/PageHead";
 import "@/features/settings/ui/SettingsPanel.scss";
 
 function isTabKey(value: unknown): value is TabKey {
@@ -29,13 +29,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="settings">
-      <header className="settings__head">
-        <button type="button" className="settings__back" onClick={onClose}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          作業画面に戻る
-        </button>
-        <h2 className="settings__title">設定</h2>
-      </header>
+      <PageHead title="設定" onBack={onClose} />
 
       <div className="settings__body">
         <nav className="settings__nav" aria-label="設定のタブ">

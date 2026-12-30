@@ -19,6 +19,18 @@ function membersOf(source: string, name: string): string[] | null {
 
 type Source = { path: string; text: string };
 
+/** `model` の中のファイルのうち、`useContext` を呼び出すフックを使用して、Context の値を使用するファイルを返す */
+function readersInModel(inside: Source[]): Source[] {
+  const hooks = inside
+    .filter((file) => /\buseContext\(/.test(file.text))
+    .flatMap((file) => [...file.text.matchAll(/export function (use\w+)/g)].map((m) => m[1]));
+  return inside.filter(
+    (file) =>
+      !/\buseContext\(|\bcreateContext\b/.test(file.text) &&
+      hooks.some((hook) => new RegExp(`\\b${hook}\\(`).test(file.text)),
+  );
+}
+
 function productionSources(): Source[] {
   return tsFiles(SRC)
     .filter((path) => !/(__tests__|\.test\.tsx?$)/.test(path))
@@ -34,7 +46,10 @@ function scan() {
   for (const slice of readdirSync(ENTITIES)) {
     const model = join(ENTITIES, slice, "model");
     const inside = files.filter((file) => file.path.startsWith(`${model}/`));
-    const outside = files.filter((file) => !file.path.startsWith(`${model}/`));
+    const outside = [
+      ...files.filter((file) => !file.path.startsWith(`${model}/`)),
+      ...readersInModel(inside),
+    ];
 
     for (const name of inside.flatMap((file) => contextTypeNames(file.text))) {
       contexts += 1;

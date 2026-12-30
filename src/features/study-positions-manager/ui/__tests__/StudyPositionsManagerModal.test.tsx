@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
+import type { KifuListSlot } from "@/features/study-positions-manager/ui/StudyPositionsManager";
 
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
@@ -27,14 +28,19 @@ vi.mock(
 );
 
 const deletePosition = vi.fn();
+const updatePosition = vi.fn();
 let positions: StudyPosition[] = [];
+let isLoaded = true;
+let error: string | null = null;
 
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   const mocked = {
     useStudyPositions: () =>
       ({
-        state: { positions, error: null },
+        state: { positions, isLoaded, error },
         deletePosition,
+        updatePosition,
+        findBySfen: (sfen: string) => positions.find((p) => p.sfen === sfen) ?? null,
       }) as unknown as ReturnType<
         typeof import("@/entities/study-positions/model/useStudyPositions").useStudyPositions
       >,
@@ -42,9 +48,20 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   return mocked satisfies typeof import("@/entities/study-positions/model/useStudyPositions");
 });
 
-const { default: StudyPositionsManagerModal } =
+const { default: Screen } =
   await import("@/features/study-positions-manager/ui/StudyPositionsManagerModal");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+const slots: KifuListSlot[] = [];
+const slot = () => slots[slots.length - 1];
+
+function StudyPositionsManagerModal() {
+  const renderKifuList = (next: KifuListSlot) => {
+    slots.push(next);
+    return <p>{next.isExpanded ? "全部の棋譜" : "一部の棋譜"}</p>;
+  };
+  return <Screen renderKifuList={renderKifuList} />;
+}
 
 function KeybindingReceiver() {
   useKeybindingReceiver();
@@ -104,9 +121,13 @@ beforeEach(() => {
   params.modal = "study-positions";
   params.returnTo = undefined;
   positions = [KAKU, YAGURA, FURI];
+  isLoaded = true;
+  error = null;
+  slots.length = 0;
   closeModal.mockReset();
   openModal.mockReset();
   deletePosition.mockReset();
+  updatePosition.mockReset();
   render(<KeybindingReceiver />);
 });
 afterEach(cleanup);
@@ -121,13 +142,24 @@ const selectedLabel = () =>
     .getAllByRole("option")
     .find((row) => row.getAttribute("aria-selected") === "true")
     ?.querySelector(".sp-list-item__label")?.textContent;
-const detailTitle = () => document.querySelector(".sp-detail__label")?.textContent;
-const searchInput = () => screen.getByPlaceholderText<HTMLInputElement>("ラベル・メモを検索");
+const detailTitle = () => document.querySelector(".sp-detail__title")?.textContent;
+const searchInput = () =>
+  screen.getByPlaceholderText<HTMLInputElement>("タイトル、メモ、タグで検索");
 const root = () => screen.getByRole("region", { name: "課題局面" });
 
 function type(value: string) {
   fireEvent.change(searchInput(), { target: { value } });
 }
+
+const openMenu = (name: string) =>
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}: `) }));
+const pick = (menu: string, item: RegExp) => {
+  openMenu(menu);
+  fireEvent.click(
+    screen.getByRole(/タグ/.test(menu) ? "menuitemcheckbox" : "menuitemradio", { name: item }),
+  );
+};
+const count = () => document.querySelector(".sp-manager__count")?.textContent;
 
 function key(target: Element, k: string, init: KeyboardEventInit = {}) {
   const code = /^[a-z]$/.test(k) ? `Key${k.toUpperCase()}` : k;
@@ -150,13 +182,9 @@ describe("StudyPositionsManagerModal", () => {
     expect(selectedLabel()).toBe("四間飛車");
   });
 
-  test("見ている状態のタブと、選んだ行だけを塗る", () => {
+  test("選んだ行だけを塗る", () => {
     render(<StudyPositionsManagerModal />);
 
-    const activeTabs = screen
-      .getAllByRole("tab")
-      .filter((tab) => tab.className.includes("state-tab-nav__tab--active"));
-    expect(activeTabs.map((tab) => tab.textContent)).toEqual(["全て3"]);
     const rows = within(list())
       .getAllByRole("option")
       .filter((row) => row.className.includes("sp-list-item--selected"));
@@ -165,46 +193,48 @@ describe("StudyPositionsManagerModal", () => {
     ]);
   });
 
-  test("詳細は、題・研究状態と更新日・タグ・メモを出す", () => {
+  test("詳細は、タイトル・状態とタグ・メモ・手数と更新日を出す", () => {
+    positions = [{ ...KAKU, sfen: AFTER_76 }];
     render(<StudyPositionsManagerModal />);
 
-    const facts = () =>
-      [...document.querySelectorAll(".sp-detail__facts")].map((row) => row.textContent);
-    expect(facts()[0]).toMatch(/^研究中.* 更新$/);
-    expect(facts()[1]).toBe("#角換わり#急所");
+    expect(detailTitle()).toBe("角換わり");
+    expect(
+      [...document.querySelectorAll(".sp-detail__labels > span")].map((s) => s.textContent),
+    ).toEqual(["研究中", "角換わり", "急所"]);
     expect(document.querySelector(".sp-detail__memo")?.textContent).toBe("腰掛銀の急所");
+    expect(document.querySelector(".sp-detail__meta")?.textContent).toMatch(
+      /^2手目更新 2026-01-0\d$/,
+    );
   });
 
-  test("タグもメモも無い局面では、その行を出さない", () => {
+  test("メモが無い局面では、無いことを書く", () => {
     positions = [{ ...KAKU, tags: [], description: "" }];
     render(<StudyPositionsManagerModal />);
 
-    expect(document.querySelectorAll(".sp-detail__facts")).toHaveLength(1);
     expect(document.querySelector(".sp-detail__memo")).toBeNull();
+    expect(screen.getByText("メモはありません")).toBeTruthy();
   });
 
-  test("タグを選ぶまで、絞り込みのボタンに数を出さない", () => {
+  test("タグを選ぶと、ボタンに選んだ数を出す", () => {
     render(<StudyPositionsManagerModal />);
-    const button = screen.getByTitle("タグで絞り込む");
-    expect(button.textContent).toBe("");
-    expect(button.className).not.toContain("sp-manager__filterBtn--active");
+    const button = () => screen.getByRole("button", { name: /^タグ: / });
+    expect(button().textContent).toBe("タグ");
 
-    fireEvent.click(button);
-    fireEvent.click(screen.getByRole("button", { name: "急所" }));
-    expect(button.textContent).toBe("1");
-    expect(button.className).toContain("sp-manager__filterBtn--active");
-    expect(
-      [...document.querySelectorAll(".tag-panel__chip--selected")].map((chip) => chip.textContent),
-    ).toContain("急所");
+    pick("タグ", /^急所/);
+    expect(button().textContent).toBe("タグ（1）");
+    const item = screen.getByRole("menuitemcheckbox", { name: /^急所/ });
+    expect(item.getAttribute("aria-checked")).toBe("true");
   });
 
-  test("並べ替えの一覧は、いまの順だけを塗る", () => {
+  test("並べ替えのメニューは、いまの順だけに印を付けて、そこにフォーカスを入れる", () => {
     render(<StudyPositionsManagerModal />);
-    fireEvent.click(document.querySelector(".sp-manager__sortTrigger")!);
+    openMenu("並べ替え");
 
-    expect(
-      [...document.querySelectorAll(".sp-manager__sortOption--active")].map((o) => o.textContent),
-    ).toEqual(["更新日↓"]);
+    const on = screen
+      .getAllByRole("menuitemradio")
+      .filter((item) => item.getAttribute("aria-checked") === "true");
+    expect(on.map((item) => item.textContent)).toEqual(["新しい順"]);
+    expect(document.activeElement).toBe(on[0]);
   });
 
   test("既定は更新日の新しい順で、先頭を選ぶ", () => {
@@ -215,28 +245,25 @@ describe("StudyPositionsManagerModal", () => {
     expect(detailTitle()).toBe("角換わり");
   });
 
-  test("状態のタブは絞り込む前の件数を出し、押すとその状態だけにする", () => {
+  test("状態のメニューは絞り込む前の件数を出し、押すとその状態だけにする", () => {
     render(<StudyPositionsManagerModal />);
     type("角");
-
-    const tabs = screen.getByRole("tablist", { name: "研究状態" });
-    const countOf = (name: string) =>
-      within(tabs)
-        .getAllByRole("tab")
-        .find((t) => t.querySelector(".state-tab-nav__label")?.textContent === name)
-        ?.querySelector(".state-tab-nav__count")?.textContent;
-    expect(countOf("全て")).toBe("3");
-    expect(countOf("研究中")).toBe("2");
-    expect(countOf("完了")).toBe("1");
-    expect(countOf("未整理")).toBe("0");
+    openMenu("状態");
+    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual([
+      "すべての状態3",
+      "未整理0",
+      "研究中2",
+      "資料0",
+      "完了1",
+    ]);
 
     type("");
-    fireEvent.click(
-      within(tabs)
-        .getAllByRole("tab")
-        .find((t) => t.textContent?.startsWith("完了"))!,
-    );
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^完了/ }));
     expect(rowLabels()).toEqual(["四間飛車"]);
+    expect(screen.queryByRole("menu")).toBeNull();
+    const button = screen.getByRole("button", { name: /^状態: / });
+    expect(button.textContent).toBe("完了（1）");
+    expect(document.activeElement).toBe(button);
   });
 
   test("本文の検索はラベル、メモ、タグを大文字小文字を区別せずに見る", () => {
@@ -255,82 +282,99 @@ describe("StudyPositionsManagerModal", () => {
     expect(rowLabels()).toEqual(["Opening"]);
   });
 
-  test("絞り込んだ件数は、状態で絞った件数に対して出す", () => {
+  test("絞り込んでいる間だけ、全部の件数も出す", () => {
     render(<StudyPositionsManagerModal />);
-    const count = () => document.querySelector(".sp-manager__count")?.textContent;
 
     expect(count()).toBe("3件");
     type("急所");
-    expect(count()).toBe("2件 / 3件中");
+    expect(count()).toBe("2件 / 3件");
+    type("");
+    pick("状態", /^研究中/);
+    expect(count()).toBe("2件 / 3件");
   });
 
-  test("タグは全部を満たす局面だけに絞り、候補は本文の結果から数える", () => {
+  test("タグは全部を満たす局面だけに絞り、件数は全部の課題局面から多い順に数える", () => {
     render(<StudyPositionsManagerModal />);
     type("矢倉");
-    fireEvent.click(screen.getByTitle("タグで絞り込む"));
+    openMenu("タグ");
+    expect(screen.getAllByRole("menuitemcheckbox").map((item) => item.textContent)).toEqual([
+      "急所2",
+      "角換わり1",
+      "矢倉1",
+      "振り飛車1",
+    ]);
 
-    const section = (name: string) =>
-      [...document.querySelectorAll<HTMLElement>(".tag-panel__section")].find(
-        (s) => s.querySelector(".tag-panel__sectionLabel")?.textContent === name,
-      );
-    const chipsOf = (name: string) =>
-      [...(section(name)?.querySelectorAll(".tag-panel__chip") ?? [])].map((c) => c.textContent);
-    expect(chipsOf("現在の結果に多いタグ")).toEqual(["矢倉", "急所"]);
-    expect(chipsOf("よく使うタグ")).toEqual(["角換わり", "振り飛車"]);
-
-    fireEvent.click(within(section("現在の結果に多いタグ")!).getByRole("button", { name: "急所" }));
     type("");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^急所/ }));
     expect(rowLabels()).toEqual(["角換わり", "矢倉"]);
-    expect(chipsOf("現在の結果に多いタグ")[0]).toBe("急所");
-    fireEvent.click(
-      within(section("現在の結果に多いタグ")!).getByRole("button", { name: "角換わり" }),
-    );
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^角換わり/ }));
     expect(rowLabels()).toEqual(["角換わり"]);
-    expect(document.querySelector(".sp-manager__filterBadge")?.textContent).toBe("2");
   });
 
-  test("選んだタグはチップで外せ、クリアで全部外れる", () => {
+  test("タグは8件まで出し、9件以上あれば語で全部から探せる", () => {
+    positions = [{ ...KAKU, tags: ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "Ninth"] }];
     render(<StudyPositionsManagerModal />);
-    fireEvent.click(screen.getByTitle("タグで絞り込む"));
-    fireEvent.click(screen.getAllByRole("button", { name: "急所" })[0]);
-    fireEvent.click(screen.getAllByRole("button", { name: "矢倉" })[0]);
+    openMenu("タグ");
+    expect(screen.getAllByRole("menuitemcheckbox")).toHaveLength(8);
+
+    fireEvent.change(screen.getByLabelText("タグを検索"), { target: { value: "nin" } });
+    expect(screen.getAllByRole("menuitemcheckbox").map((item) => item.textContent)).toEqual([
+      "Ninth1",
+    ]);
+    fireEvent.change(screen.getByLabelText("タグを検索"), { target: { value: "無い" } });
+    expect(screen.getByText("一致するタグがありません")).toBeTruthy();
+  });
+
+  test("タグが8件以下なら、検索の欄を出さない", () => {
+    render(<StudyPositionsManagerModal />);
+    openMenu("タグ");
+
+    expect(screen.queryByLabelText("タグを検索")).toBeNull();
+  });
+
+  test("選んだタグはチップで外せる", () => {
+    render(<StudyPositionsManagerModal />);
+    pick("タグ", /^急所/);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /^矢倉/ }));
     expect(rowLabels()).toEqual(["矢倉"]);
 
     fireEvent.click(screen.getByRole("button", { name: "矢倉を解除" }));
     expect(rowLabels()).toEqual(["角換わり", "矢倉"]);
-    fireEvent.click(screen.getByRole("button", { name: "クリア" }));
-    expect(rowLabels()).toEqual(["角換わり", "四間飛車", "矢倉"]);
   });
 
-  test("タグの欄の Escape は、語があれば消し、無ければパネルを閉じる", () => {
+  test("メニューの Escape は、メニューだけを閉じて、ボタンにフォーカスを戻す", () => {
     render(<StudyPositionsManagerModal />);
-    fireEvent.click(screen.getByTitle("タグで絞り込む"));
-    const input = screen.getByPlaceholderText("タグを検索");
-    fireEvent.change(input, { target: { value: "急" } });
+    openMenu("タグ");
 
-    expect(key(input, "Escape")).toBe(false);
-    expect((input as HTMLInputElement).value).toBe("");
-    expect(key(input, "Escape")).toBe(false);
-    expect(document.querySelector(".tag-panel")).toBeNull();
+    key(document.activeElement!, "Escape");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^タグ: / }));
+    expect(closeModal).not.toHaveBeenCalled();
+  });
+
+  test("メニューの中では矢印で項目を移り、一覧の選択は動かない", () => {
+    render(<StudyPositionsManagerModal />);
+    openMenu("状態");
+
+    key(document.activeElement!, "ArrowDown");
+    expect(document.activeElement?.textContent).toBe("未整理0");
+    key(document.activeElement!, "j");
+    expect(selectedLabel()).toBe("角換わり");
   });
 
   test("並べ替えを選ぶと、その順に並べて一覧を閉じる", () => {
     render(<StudyPositionsManagerModal />);
-    const pick = (label: string) => {
-      fireEvent.click(document.querySelector(".sp-manager__sortTrigger")!);
-      fireEvent.click(screen.getByRole("button", { name: label }));
-    };
 
-    pick("更新日↑");
+    pick("並べ替え", /^古い順/);
     expect(rowLabels()).toEqual(["矢倉", "四間飛車", "角換わり"]);
-    expect(document.querySelector(".sp-manager__sortMenu")).toBeNull();
-    pick("作成日↓");
+    expect(screen.queryByRole("menu")).toBeNull();
+    pick("並べ替え", /^作成日の新しい順/);
     expect(rowLabels()).toEqual(["矢倉", "角換わり", "四間飛車"]);
-    pick("ラベル順");
+    pick("並べ替え", /^タイトル順/);
     expect(rowLabels()).toEqual(
       [...rowLabels()].sort((a, b) => (a ?? "").localeCompare(b ?? "", "ja")),
     );
-    expect(document.querySelector(".sp-manager__sortTrigger")?.textContent).toBe("ラベル順");
+    expect(screen.getByRole("button", { name: "並べ替え: タイトル順" })).toBeTruthy();
   });
 
   test("j / k と矢印で選択が動き、端で止まる", () => {
@@ -356,20 +400,16 @@ describe("StudyPositionsManagerModal", () => {
     expect(selectedLabel()).toBe("角換わり");
   });
 
-  test("s と e は選んだ局面で検索と編集を開き、戻り先を一覧にする", () => {
+  test("s は選んだ局面がある棋譜を全部出し、選択を移すと一部に戻る", () => {
     render(<StudyPositionsManagerModal />);
     key(root(), "j");
+    expect(slot()).toMatchObject({ sfen: AFTER_34, isExpanded: false });
 
     expect(key(root(), "s")).toBe(false);
-    expect(openModal).toHaveBeenLastCalledWith("position-search", {
-      sfen: AFTER_34,
-      returnTo: "study-positions",
-    });
-    expect(key(root(), "e")).toBe(false);
-    expect(openModal).toHaveBeenLastCalledWith("study-position-save", {
-      sfen: AFTER_34,
-      returnTo: "study-positions",
-    });
+    expect(slot()).toMatchObject({ sfen: AFTER_34, isExpanded: true });
+    key(root(), "j");
+    expect(slot()).toMatchObject({ sfen: AFTER_76, isExpanded: false });
+    expect(openModal).not.toHaveBeenCalled();
   });
 
   test("扱わない鍵は止めない", () => {
@@ -389,22 +429,12 @@ describe("StudyPositionsManagerModal", () => {
     expect(selectedLabel()).toBe("角換わり");
   });
 
-  test("詳細のボタンは選んだ局面で対話を開く", () => {
+  test("「棋譜を作成」は、選んだ局面で画面を開き、戻り先を一覧にする", () => {
     render(<StudyPositionsManagerModal />);
     fireEvent.click(within(list()).getByText("矢倉"));
 
-    fireEvent.click(screen.getByRole("button", { name: "編集" }));
-    expect(openModal).toHaveBeenLastCalledWith("study-position-save", {
-      sfen: AFTER_76,
-      returnTo: "study-positions",
-    });
     fireEvent.click(screen.getByRole("button", { name: "棋譜を作成" }));
     expect(openModal).toHaveBeenLastCalledWith("sfen-kifu-create", {
-      sfen: AFTER_76,
-      returnTo: "study-positions",
-    });
-    fireEvent.click(screen.getByRole("button", { name: "局面検索" }));
-    expect(openModal).toHaveBeenLastCalledWith("position-search", {
       sfen: AFTER_76,
       returnTo: "study-positions",
     });
@@ -422,15 +452,14 @@ describe("StudyPositionsManagerModal", () => {
     expect(selectedLabel()).toBe("角換わり");
   });
 
-  test("削除の確認を出したまま選択が動いたら、確認を閉じる", () => {
+  test("削除の確認の中の矢印では、一覧の選択を動かさない", () => {
     render(<StudyPositionsManagerModal />);
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
-    expect(screen.getByText("「角換わり」を削除しますか？")).toBeTruthy();
 
     key(screen.getByRole("button", { name: "キャンセル" }), "ArrowDown");
 
-    expect(selectedLabel()).toBe("四間飛車");
-    expect(screen.queryByText(/を削除しますか？/)).toBeNull();
+    expect(selectedLabel()).toBe("角換わり");
+    expect(screen.getByText("「角換わり」を削除しますか？")).toBeTruthy();
   });
 
   test("削除の確認が上に重なっている間は、一覧のレジストリの操作（j）は効かない", () => {
@@ -468,49 +497,74 @@ describe("StudyPositionsManagerModal", () => {
     render(<StudyPositionsManagerModal />);
     type("角");
 
-    fireEvent.click(screen.getByRole("button", { name: "検索クリア" }));
+    fireEvent.click(screen.getByRole("button", { name: "語を削除" }));
     expect(searchInput().value).toBe("");
     expect(document.activeElement).toBe(searchInput());
   });
 
-  test("1件も無ければ保存の案内を出し、詳細は選ぶよう促す", () => {
+  test("1件も無ければ、保存の方法と、作業画面に戻るボタンを出す", () => {
     positions = [];
     render(<StudyPositionsManagerModal />);
 
-    expect(screen.getByText("課題局面がまだ保存されていません")).toBeTruthy();
-    expect(screen.getByText("局面を選択してください")).toBeTruthy();
-    expect(screen.queryByText("この条件に一致する局面はありません")).toBeNull();
+    expect(screen.getByRole("heading", { name: "課題局面がまだありません" })).toBeTruthy();
+    expect(screen.queryByText("条件に合う課題局面はありません")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "作業画面に戻る" })[1]);
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("読み込みが終わるまでは、0件と書かない", () => {
+    positions = [];
+    isLoaded = false;
+    render(<StudyPositionsManagerModal />);
+
+    expect(screen.getByText("課題局面を読み込んでいます")).toBeTruthy();
+    expect(screen.queryByText("課題局面がまだありません")).toBeNull();
+    expect(count()).toBe("");
+  });
+
+  test("読み込みに失敗したら、理由を出し、0件と書かない", () => {
+    positions = [];
+    isLoaded = false;
+    error = "権限がありません";
+    render(<StudyPositionsManagerModal />);
+
+    expect(screen.getByRole("heading", { name: "課題局面を読み込めませんでした" })).toBeTruthy();
+    expect(screen.getByText("権限がありません")).toBeTruthy();
+    expect(screen.queryByText("課題局面を読み込んでいます")).toBeNull();
+    expect(screen.queryByText("課題局面がまだありません")).toBeNull();
+    expect(count()).toBe("");
+  });
+
+  test("読み込んだ後の書き込みの失敗では、読み込みの失敗を出さない", () => {
+    error = "書き込めません";
+    render(<StudyPositionsManagerModal />);
+
+    expect(screen.queryByText("課題局面を読み込めませんでした")).toBeNull();
+    expect(selectedLabel()).toBe("角換わり");
   });
 
   test("絞り込みで0件なら、条件をクリアで状態、本文、タグを全部外す", () => {
     render(<StudyPositionsManagerModal />);
-    fireEvent.click(screen.getByTitle("タグで絞り込む"));
-    fireEvent.click(screen.getAllByRole("button", { name: "急所" })[0]);
-    fireEvent.click(
-      within(screen.getByRole("tablist"))
-        .getAllByRole("tab")
-        .find((t) => t.textContent?.startsWith("研究中"))!,
-    );
+    pick("タグ", /^急所/);
+    key(document.activeElement!, "Escape");
+    pick("状態", /^研究中/);
     type("存在しない");
-    expect(screen.getByText("この条件に一致する局面はありません")).toBeTruthy();
+    expect(screen.getByText("条件に合う課題局面はありません")).toBeTruthy();
+    expect(document.querySelector(".sp-detail")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "条件をクリア" }));
+    expect(document.activeElement).toBe(root());
     expect(rowLabels()).toEqual(["角換わり", "四間飛車", "矢倉"]);
     expect(searchInput().value).toBe("");
   });
 
-  test("行は手番と手数を出し、タグは2つまでと残りの数を出す", () => {
+  test("行は状態、更新日、手数を出し、タグは2つまでと残りの数を出す", () => {
     positions = [{ ...KAKU, sfen: AFTER_76, tags: ["a", "b", "c", "d"] }];
     render(<StudyPositionsManagerModal />);
 
     const row = within(list()).getByRole("option");
     expect(row.querySelector(".sp-list-item__state")?.textContent).toBe("研究中");
-    expect(row.querySelector(".sp-list-item__meta")?.textContent).toBe("後手 2手目");
-    expect([...row.querySelectorAll(".sp-list-item__tag")].map((t) => t.textContent)).toEqual([
-      "#a",
-      "#b",
-    ]);
-    expect(row.querySelector(".sp-list-item__tagMore")?.textContent).toBe("+2");
+    expect(row.querySelector(".sp-list-item__facts")?.textContent).toMatch(/^01-0\d2手目a、b \+2$/);
   });
 
   test("閉じたら絞り込みを捨てる", () => {
@@ -585,52 +639,25 @@ describe("StudyPositionsManagerModal", () => {
     expect(deletePosition).toHaveBeenCalledWith("yagura");
   });
 
-  test("詳細の「編集」「局面検索」の説明に、それぞれの操作のキーを出す（AC-K35）", () => {
+  test("詳細の「編集」の説明に、操作のキーを出す（AC-K35）", () => {
     render(<StudyPositionsManagerModal />);
 
     expect(screen.getByRole("button", { name: "編集" }).title).toBe("編集（E）");
-    expect(screen.getByRole("button", { name: "局面検索" }).title).toBe("局面検索（S）");
   });
 
-  test("絞り込んだ件数は、状態のタブの件数に対して出す（タグだけで絞った場合も）", () => {
-    render(<StudyPositionsManagerModal />);
-    fireEvent.click(
-      within(screen.getByRole("tablist"))
-        .getAllByRole("tab")
-        .find((t) => t.textContent?.startsWith("研究中"))!,
-    );
-    fireEvent.click(screen.getByTitle("タグで絞り込む"));
-    fireEvent.click(screen.getAllByRole("button", { name: "矢倉" })[0]);
-
-    expect(document.querySelector(".sp-manager__count")?.textContent).toBe("1件 / 2件中");
-  });
-
-  test("「よく使うタグ」は、本文で絞り込んでも、全部の課題局面から数える", () => {
-    render(<StudyPositionsManagerModal />);
-    type("矢倉");
-    fireEvent.click(screen.getByTitle("タグで絞り込む"));
-
-    const sections = [...document.querySelectorAll(".tag-panel__section")].map((section) => [
-      section.querySelector(".tag-panel__sectionLabel")?.textContent,
-      [...section.querySelectorAll(".tag-panel__chip")].map((chip) => chip.textContent),
-    ]);
-    expect(sections).toEqual([
-      ["現在の結果に多いタグ", ["矢倉", "急所"]],
-      ["よく使うタグ", ["角換わり", "振り飛車"]],
-    ]);
-  });
-
-  test("局面として読めない SFEN の行には、手番と手数を出さない", () => {
+  test("局面として読めない SFEN の行には、手数を出さない", () => {
     positions = [{ ...KAKU, sfen: "読めない" }];
     render(<StudyPositionsManagerModal />);
 
-    expect(within(list()).getByRole("option").querySelector(".sp-list-item__meta")).toBeNull();
+    expect(within(list()).getByRole("option").querySelector(".sp-list-item__tesuu")).toBeNull();
   });
 
   test("タグが2つ以下の行には、残りの数を出さない", () => {
     render(<StudyPositionsManagerModal />);
 
-    expect(document.querySelector(".sp-list-item__tagMore")).toBeNull();
+    expect(
+      [...document.querySelectorAll(".sp-list-item__tags")].map((tags) => tags.textContent),
+    ).toEqual(["角換わり、急所", "振り飛車", "矢倉、急所"]);
   });
 
   test("検索の欄で修飾キーを足した Escape では、語を消さない", () => {
@@ -642,7 +669,7 @@ describe("StudyPositionsManagerModal", () => {
     expect(searchInput().value).toBe("角");
   });
 
-  test("削除が終わったら、確認を閉じる", async () => {
+  test("削除を始めると次の行を選び、終わったら確認を閉じる", async () => {
     deletePosition.mockResolvedValue(undefined);
     render(<StudyPositionsManagerModal />);
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
@@ -652,6 +679,105 @@ describe("StudyPositionsManagerModal", () => {
     });
 
     expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
+    expect(selectedLabel()).toBe("四間飛車");
+  });
+
+  test("最後の行を削除すると、前の行を選ぶ", async () => {
+    deletePosition.mockResolvedValue(undefined);
+    render(<StudyPositionsManagerModal />);
+    fireEvent.click(within(list()).getByText("矢倉"));
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+    });
+
+    expect(selectedLabel()).toBe("四間飛車");
+  });
+
+  test("削除に失敗したら、確認の中に理由を出し、削除する局面を選んだままにする", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    deletePosition.mockRejectedValue("書き込めません");
+    render(<StudyPositionsManagerModal />);
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+    });
+
+    expect(screen.getByRole("alert").textContent).toContain("書き込めません");
+    expect(selectedLabel()).toBe("角換わり");
+  });
+
+  describe("詳細の中の編集", () => {
+    const titleInput = () => screen.getByLabelText<HTMLInputElement>("タイトル");
+    const openEdit = () => {
+      render(<StudyPositionsManagerModal />);
+      key(root(), "e");
+    };
+
+    test("e で入力欄を出し、タイトルにフォーカスを入れる。操作のボタンと一覧は操作できない", () => {
+      openEdit();
+
+      expect(document.activeElement).toBe(titleInput());
+      expect(titleInput().value).toBe("角換わり");
+      expect(screen.queryByRole("button", { name: "編集" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "削除" })).toBeNull();
+      expect(document.querySelector(".sp-manager__left")?.hasAttribute("inert")).toBe(true);
+    });
+
+    test("保存すると、入力欄を閉じて、同じ局面を選んだままにする", async () => {
+      updatePosition.mockResolvedValue(KAKU);
+      openEdit();
+      fireEvent.change(titleInput(), { target: { value: "新しい題" } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      });
+
+      expect(updatePosition).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: "kaku", label: "新しい題" }),
+      );
+      expect(screen.queryByLabelText("タイトル")).toBeNull();
+      expect(selectedLabel()).toBe("角換わり");
+      expect(document.activeElement).toBe(root());
+    });
+
+    test("失敗したら、入力を残して、入力欄の上に理由を出す", async () => {
+      updatePosition.mockRejectedValue("書き込めません");
+      openEdit();
+      fireEvent.change(titleInput(), { target: { value: "新しい題" } });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      });
+
+      expect(screen.getByRole("alert").textContent).toBe(
+        "保存できませんでした。入力した内容は残っています。\n書き込めません",
+      );
+      expect(titleInput().value).toBe("新しい題");
+    });
+
+    test("Escape は編集だけを取り消し、次の Escape で閉じる", () => {
+      openEdit();
+      fireEvent.change(titleInput(), { target: { value: "新しい題" } });
+
+      key(titleInput(), "Escape");
+      expect(screen.queryByLabelText("タイトル")).toBeNull();
+      expect(updatePosition).not.toHaveBeenCalled();
+      expect(closeModal).not.toHaveBeenCalled();
+      key(document.activeElement!, "Escape");
+      expect(closeModal).toHaveBeenCalledTimes(1);
+    });
+
+    test("入力欄の外でも、編集の間は選択を動かさない", () => {
+      openEdit();
+
+      key(screen.getByRole("button", { name: "キャンセル" }), "ArrowDown");
+      key(screen.getByRole("button", { name: "キャンセル" }), "j");
+      expect(selectedLabel()).toBe("角換わり");
+      expect(titleInput()).toBeTruthy();
+    });
   });
 
   describe("選択した行までのスクロール", () => {

@@ -2,15 +2,12 @@ import { useCallback, useMemo, useState } from "react";
 import { matchesQuery } from "@/entities/study-positions/lib/matchesQuery";
 import type { StudyPosition, StudyPositionState } from "@/entities/study-positions/model/types";
 import {
-  computeTagCounts,
   countByState,
+  countTags,
   hasEveryTag,
   sortPositions,
-  topTags,
   type SortKey,
 } from "@/features/study-positions-manager/lib/positionFilters";
-
-const SUGGESTED_TAGS = 8;
 
 /** 課題局面の一覧の、絞り込みと並べ替えの条件と、適用した結果を返す。 */
 export function usePositionFilters(positions: StudyPosition[]) {
@@ -37,19 +34,11 @@ export function usePositionFilters(positions: StudyPosition[]) {
   );
 
   const stateCounts = useMemo(() => countByState(positions), [positions]);
-  const contextualTags = useMemo(
-    () => topTags(computeTagCounts(matched), SUGGESTED_TAGS),
-    [matched],
-  );
-  const frequentTags = useMemo(
-    () => topTags(computeTagCounts(positions), SUGGESTED_TAGS),
-    [positions],
-  );
+  const tagCounts = useMemo(() => countTags(positions), [positions]);
 
   const toggleTag = useCallback((tag: string) => {
     setTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
   }, []);
-  const clearTags = useCallback(() => setTags([]), []);
   const clearAll = useCallback(() => {
     setQuery("");
     setTags([]);
@@ -63,19 +52,17 @@ export function usePositionFilters(positions: StudyPosition[]) {
     setQuery,
     tags,
     toggleTag,
-    clearTags,
     sort,
     setSort,
     clearAll,
     /** 絞り込みと並べ替えを適用した課題局面 */
     visible,
-    /** 状態のタブだけを適用した件数 */
-    inStateCount: inState.length,
+    /** 絞り込む前の件数 */
+    totalCount: positions.length,
+    isNarrowed: state !== null || query !== "" || tags.length > 0,
     stateCounts,
-    /** タグを適用する前の結果に多いタグ */
-    contextualTags,
-    /** 全部の課題局面に多いタグ */
-    frequentTags,
+    /** 件数が多い順の、全部のタグ。絞り込む前の課題局面から数える */
+    tagCounts,
   };
 }
 

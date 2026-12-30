@@ -1,16 +1,13 @@
 @use "@/index.scss" as index;
 
 .sp-list-item {
-  padding: index.$space-2 index.$space-5;
+  padding: index.$space-2 index.$space-4;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: index.$space-1 index.$space-3;
-  align-items: baseline;
+  column-gap: index.$space-3;
 
-  border-bottom: 1px solid index.$stroke-weak;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
-  font-size: index.$font-body;
   cursor: pointer;
   user-select: none;
 
@@ -23,36 +20,25 @@
     color: index.$color-text-primary;
   }
 
-  &__label {
-    font-size: index.$font-body;
-    overflow-wrap: anywhere;
+  &__label,
+  &__tags {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  &--selected &__label {
-    font-weight: index.$weight-strong;
-  }
-
-  &__date,
-  &__meta {
+  &__state,
+  &__facts {
+    background: transparent;
     color: index.$color-text-muted;
-    text-align: right;
+  }
+
+  &__facts {
+    grid-column: 1 / -1;
+    min-width: 0;
+    display: flex;
+    gap: index.$space-3;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
-  }
-
-  &__tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 index.$space-2;
-    min-width: 0;
-    color: index.$color-text-muted;
-  }
-
-  &__state {
-    color: index.$color-text-primary;
-  }
-
-  &__tag {
-    overflow-wrap: anywhere;
   }
 }

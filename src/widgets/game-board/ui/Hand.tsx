@@ -1,10 +1,11 @@
 import { useMemo, useState, type MouseEvent, type PointerEvent } from "react";
 import { useGame } from "@/entities/game";
 import { standMark } from "@/entities/position/lib/boardMarks";
+import { stackHand } from "@/entities/position/lib/stackHand";
 import { handAreaMarker } from "@/features/clear-board-selection";
 import { useTrialRearrange } from "@/features/trial-board";
 import { Color, type Kind } from "@/shared/lib/shogi/values";
-import { arrangeHand, numberPieces, stackHand } from "@/widgets/game-board/lib/arrangeHand";
+import { arrangeHand, numberPieces } from "@/widgets/game-board/lib/arrangeHand";
 import HandPiece from "@/widgets/game-board/ui/HandPiece";
 import "@/widgets/game-board/ui/Hand.scss";
 

@@ -1,105 +1,126 @@
 @use "@/index.scss" as index;
+@use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
 .sp-detail {
-  container: sp-detail / inline-size;
+  container: sp-detail / size;
   height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+  padding: 0 index.$space-5;
+  display: grid;
+  grid-template-rows: index.$page-head-height minmax(0, 1fr);
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
-  &--empty {
-    align-items: center;
-    justify-content: center;
-  }
-
-  &__emptyText {
-    margin: 0;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-  }
-
-  &__main {
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(28rem, 5fr) minmax(20rem, 4fr);
-  }
-
-  &__preview {
-    min-height: 0;
-    padding: index.$space-4 0 index.$space-4 index.$space-5;
-  }
-
-  &__meta {
-    min-width: 0;
-    min-height: 0;
-    padding: index.$space-4 index.$space-5;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-    @include index.thin-scrollbar;
-
+  &__head {
     display: flex;
-    flex-direction: column;
-    gap: index.$space-2;
+    align-items: center;
+    justify-content: space-between;
+    gap: index.$space-4;
   }
 
-  &__label {
+  &__title {
     margin: 0;
+    min-width: 0;
+    max-height: index.$page-head-height;
+    overflow: hidden;
     font-size: index.$font-section;
     font-weight: index.$weight-strong;
-    color: index.$color-text-primary;
+    line-height: index.$line-section;
     overflow-wrap: anywhere;
     word-break: auto-phrase;
   }
 
-  &__facts {
-    margin: 0;
+  &__actions {
+    flex: none;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 index.$space-2;
-    font-size: index.$font-body;
+    align-items: center;
+    gap: index.$space-2;
+  }
+
+  &__body {
+    --board-w: min(
+      calc(
+        (
+            100cqh - #{index.$page-head-height} - 2 * #{index.$hand-strip-height} - 2 *
+              #{index.$space-1} - #{index.$space-5}
+          ) /
+          #{geo.board-inv-aspect()}
+      ),
+      55cqw
+    );
+
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--board-w) minmax(0, 1fr);
+    column-gap: index.$space-5;
+    align-items: start;
+  }
+
+  &__noBoard {
+    margin: 0;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
   }
 
+  &__side {
+    max-height: 100%;
+    padding-bottom: index.$space-5;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-4;
+    @include index.scroll-more;
+
+    > * {
+      flex: none;
+      margin: 0;
+    }
+  }
+
+  &__labels {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-1 index.$space-2;
+  }
+
   &__state {
+    padding: index.$space-1 index.$space-2;
+    border-radius: index.$radius-control;
+    background: index.$surface-selected;
     color: index.$color-text-primary;
   }
 
   &__tag {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   &__memo {
-    margin: 0;
-    padding-top: index.$space-2;
-    border-top: 1px solid index.$stroke-weak;
-    font-size: index.$font-body;
-    line-height: 1.7;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     user-select: text;
   }
 
-  @container sp-detail (max-width: 52rem) {
-    &__main {
-      grid-template-columns: minmax(0, 1fr);
-      grid-auto-rows: min-content;
-      overflow: hidden auto;
-    }
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 index.$space-3;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+    font-variant-numeric: tabular-nums;
+  }
 
-    &__preview {
-      height: 38rem;
-      padding-right: index.$space-5;
-    }
+  &__edit {
+    // 入力欄のフォーカスのリングが、スクロールする要素の端で切れない幅
+    padding: index.$space-1;
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-4;
+  }
 
-    &__meta {
-      overflow: visible;
-      padding-top: 0;
-    }
+  &__editActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: index.$space-2;
   }
 }

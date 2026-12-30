@@ -70,7 +70,7 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
 const { default: StudyPositionSaveModal } =
   await import("@/features/study-position-save/ui/StudyPositionSaveModal");
 
-const tagsInput = () => document.querySelector<HTMLInputElement>("#sp-save-tags")!;
+const tagsInput = () => document.querySelector<HTMLInputElement>("#study-position-tags")!;
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {
@@ -247,6 +247,17 @@ describe("StudyPositionSaveModal", () => {
     );
   });
 
+  test("保存が終わる前に閉じたら、終わっても、後から開いた画面を閉じない", async () => {
+    let finish = (_: StudyPosition) => {};
+    addPosition.mockReturnValue(new Promise<StudyPosition>((resolve) => (finish = resolve)));
+    const view = render(<StudyPositionSaveModal />);
+    await press("保存");
+    view.unmount();
+
+    await act(async () => finish(SAVED));
+    expect(closeModal).not.toHaveBeenCalled();
+  });
+
   test("保存に失敗しても、打ちかけだった文字はタグのまま残る", async () => {
     addPosition.mockRejectedValue(new Error("書き込めませんでした"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -267,7 +278,9 @@ describe("StudyPositionSaveModal", () => {
     fireEvent.change(titleInput(), { target: { value: "急所" } });
     await press("保存");
 
-    expect(screen.getByRole("alert").textContent).toBe("書き込めませんでした");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "保存できませんでした。入力した内容は残っています。\n書き込めませんでした",
+    );
     expect(titleInput().value).toBe("急所");
     expect(closeModal).not.toHaveBeenCalled();
   });
@@ -377,7 +390,7 @@ describe("StudyPositionSaveModal", () => {
     saved = null;
     await act(async () => reject(new Error("書き込めませんでした")));
 
-    expect(screen.getByText("書き込めませんでした")).toBeTruthy();
+    expect(screen.getByText(/書き込めませんでした$/)).toBeTruthy();
     expect(titleInput().value).toBe("急所");
   });
 
@@ -419,7 +432,7 @@ describe("StudyPositionSaveModal", () => {
     await press("保存");
     view.rerender(<StudyPositionSaveModal />);
 
-    expect(screen.getByText("書き込めませんでした")).toBeTruthy();
+    expect(screen.getByText(/書き込めませんでした$/)).toBeTruthy();
     expect(titleInput().value).toBe("急所");
   });
 
@@ -673,7 +686,7 @@ describe("StudyPositionSaveModal", () => {
     view.rerender(<StudyPositionSaveModal />);
 
     expect(titleInput().value).toBe("別の記録");
-    expect(screen.queryByText("書き込めませんでした")).toBeNull();
+    expect(screen.queryByText(/書き込めませんでした$/)).toBeNull();
     expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
   });
 });

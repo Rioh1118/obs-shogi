@@ -5,7 +5,7 @@ import KifuHeaderModal from "@/features/edit-kifu-header/ui/KifuHeaderModal";
 import { FileSearchModal } from "@/features/file-search";
 import SettingsModal from "@/features/settings/ui/SettingsModal";
 import StudyPositionSaveModal from "@/features/study-position-save/ui/StudyPositionSaveModal";
-import StudyPositionsManagerModal from "@/features/study-positions-manager/ui/StudyPositionsManagerModal";
+import StudyPositionsPage from "@/pages/StudyPositionsPage";
 import { GameStartModal } from "@/widgets/game-start";
 import GameOverModal from "@/widgets/play-view/ui/GameOverModal";
 
@@ -17,7 +17,7 @@ export const UrlModals = memo(function UrlModals() {
       <SfenKifuCreateModal />
       <SettingsModal />
       <StudyPositionSaveModal />
-      <StudyPositionsManagerModal />
+      <StudyPositionsPage />
       <FileSearchModal />
       <KifuHeaderModal />
       <GameStartModal />

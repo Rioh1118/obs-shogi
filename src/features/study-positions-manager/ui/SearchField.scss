@@ -1,0 +1,55 @@
+@use "@/index.scss" as index;
+
+.sp-search {
+  min-height: 2.8rem;
+  display: flex;
+  align-items: center;
+
+  border: 1px solid index.$stroke-strong;
+  border-radius: index.$radius-control;
+  background: index.$surface-field;
+  color: index.$color-text-primary;
+
+  &:focus-within {
+    outline: 2px solid index.$focus-ring;
+    outline-offset: -1px;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    padding: 0 index.$space-2;
+    border: 0;
+    outline: none;
+    background: index.$surface-field;
+    color: index.$color-text-primary;
+    font: inherit;
+
+    &::placeholder {
+      color: index.$color-text-muted;
+    }
+  }
+
+  &__clear {
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: index.$radius-control;
+    background: index.$surface-field;
+    color: index.$color-text-muted;
+    cursor: pointer;
+
+    &:hover {
+      background: index.$surface-hover;
+      color: index.$color-text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+}

@@ -54,21 +54,6 @@
     gap: index.$space-4;
   }
 
-  &__field {
-    max-width: 64rem;
-    display: flex;
-    flex-direction: column;
-  }
-
-  &__error {
-    flex: none;
-    margin: 0;
-    padding: index.$space-2 index.$space-5;
-    background: index.$surface-raised;
-    color: index.$color-text-primary;
-    overflow-wrap: anywhere;
-  }
-
   @media (max-width: 640px) {
     &__body {
       grid-template-columns: minmax(0, 1fr);

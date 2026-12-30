@@ -37,6 +37,8 @@ export type StudyPositionsFile = {
 
 export type StudyPositionsState = {
   positions: StudyPosition[];
+  /** ファイルを読み込んだかどうか。偽で `error` がある場合は、読み込みに失敗している */
+  isLoaded: boolean;
   error: string | null;
 };
 

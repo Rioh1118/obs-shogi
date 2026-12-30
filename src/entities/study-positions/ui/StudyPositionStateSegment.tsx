@@ -4,7 +4,7 @@ import {
 } from "@/entities/study-positions/model/types";
 import type { KeyboardEvent } from "react";
 import { moveRovingFocus } from "@/shared/lib/rovingFocus";
-import "@/features/study-position-save/ui/StudyPositionStateSegment.scss";
+import "@/entities/study-positions/ui/StudyPositionStateSegment.scss";
 
 type Props = {
   value: StudyPositionState;
@@ -19,7 +19,7 @@ export default function StudyPositionStateSegment({ value, onChange, disabled = 
   };
 
   return (
-    <div className="sp-state-seg" role="radiogroup" aria-label="研究状態" onKeyDown={handleKeyDown}>
+    <div className="sp-state-seg" role="radiogroup" aria-label="状態" onKeyDown={handleKeyDown}>
       {STUDY_POSITION_STATES.map((opt) => (
         <button
           key={opt.value}

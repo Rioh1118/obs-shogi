@@ -9,9 +9,9 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 
 import { useSaveTarget } from "@/features/study-position-save/model/useSaveTarget";
-import { useStudyPositionForm } from "@/features/study-position-save/model/useStudyPositionForm";
+import { useStudyPositionForm } from "@/entities/study-positions/model/useStudyPositionForm";
 import DeleteStudyPosition from "@/features/study-position-save/ui/DeleteStudyPosition";
-import StudyPositionFields from "@/features/study-position-save/ui/StudyPositionFields";
+import StudyPositionFields from "@/entities/study-positions/ui/StudyPositionFields";
 
 import "@/features/study-position-save/ui/StudyPositionSaveModal.scss";
 
@@ -70,15 +70,9 @@ export default function StudyPositionSaveDialog({ urlSfen, onClose }: Props) {
           </aside>
 
           <div className="sp-save__right">
-            <StudyPositionFields form={form} onChange={change} disabled={isBusy} />
+            <StudyPositionFields form={form} onChange={change} error={error} disabled={isBusy} />
           </div>
         </div>
-
-        {error && (
-          <p className="sp-save__error" role="alert">
-            {error}
-          </p>
-        )}
 
         <ModalFoot
           start={

@@ -1,72 +1,76 @@
-import { useMemo } from "react";
-
-import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
+import { FilePlus, Pencil, Trash2 } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
-import {
-  studyPositionStateLabel,
-  type StudyPosition,
-} from "@/entities/study-positions/model/types";
-import { formatDate } from "@/shared/lib/date";
-import PositionActions, {
-  type PositionTask,
-} from "@/features/study-positions-manager/ui/PositionActions";
+import PositionBoard from "@/entities/position/ui/PositionBoard";
+import type { StudyPosition } from "@/entities/study-positions/model/types";
+import { titleOf } from "@/features/study-positions-manager/lib/positionTitle";
+import { PositionEdit } from "@/features/study-positions-manager/ui/PositionEdit";
+import { PositionFacts } from "@/features/study-positions-manager/ui/PositionFacts";
+import { useScrollMore } from "@/shared/lib/useScrollMore";
+import Button from "@/shared/ui/Button/Button";
+import IconButton from "@/shared/ui/IconButton";
 import "@/features/study-positions-manager/ui/PositionDetail.scss";
 
 type Props = {
-  position: StudyPosition | null;
-  onOpenTask: (task: PositionTask, sfen: string) => void;
-  onDelete: (id: string) => Promise<void>;
+  position: StudyPosition;
+  isEditing: boolean;
+  kifuList: ReactNode;
+  onCreateKifu: () => void;
+  onEdit: () => void;
+  onEditClose: () => void;
+  onDelete: () => void;
 };
 
-export default function PositionDetail({ position, onOpenTask, onDelete }: Props) {
-  const sfen = position?.sfen;
-  const previewData = useMemo(
-    () => (sfen === undefined ? null : buildPreviewDataFromSfen(sfen)),
-    [sfen],
-  );
-
-  if (!position) {
-    return (
-      <div className="sp-detail sp-detail--empty">
-        <p className="sp-detail__emptyText">{"局面を選択してください"}</p>
-      </div>
-    );
-  }
-
-  const title = position.label || "（タイトルなし）";
+export default function PositionDetail({
+  position,
+  isEditing,
+  kifuList,
+  onCreateKifu,
+  onEdit,
+  onEditClose,
+  onDelete,
+}: Props) {
+  const { id, sfen } = position;
+  const editKey = useCommandKey("studyPositions.edit");
+  const preview = useMemo(() => buildPreviewDataFromSfen(sfen), [sfen]);
+  const sideRef = useScrollMore<HTMLDivElement>();
 
   return (
     <div className="sp-detail">
-      <div className="sp-detail__main">
-        <div className="sp-detail__preview">
-          <PositionPreviewPane previewData={previewData} />
-        </div>
+      <header className="sp-detail__head">
+        <h3 className="sp-detail__title">{titleOf(position)}</h3>
+        {!isEditing && (
+          <div className="sp-detail__actions">
+            <Button onClick={onCreateKifu}>
+              <FilePlus size={16} aria-hidden="true" />
+              棋譜を作成
+            </Button>
+            <Button onClick={onEdit} title={editKey ? withKey("編集", editKey) : undefined}>
+              <Pencil size={16} aria-hidden="true" />
+              編集
+            </Button>
+            <IconButton ariaLabel="削除" title="削除" onClick={onDelete}>
+              <Trash2 size={16} aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
+      </header>
 
-        <div className="sp-detail__meta">
-          <h3 className="sp-detail__label">{title}</h3>
-          <p className="sp-detail__facts">
-            <span className="sp-detail__state">{studyPositionStateLabel(position.state)}</span>
-            <span>{formatDate(position.updatedAt)} 更新</span>
-          </p>
-          {position.tags.length > 0 && (
-            <p className="sp-detail__facts">
-              {position.tags.map((tag) => (
-                <span key={tag} className="sp-detail__tag" title={tag}>
-                  #{tag}
-                </span>
-              ))}
-            </p>
+      <div className="sp-detail__body">
+        {preview ? (
+          <PositionBoard position={preview} />
+        ) : (
+          <p className="sp-detail__noBoard">この局面を表示できません</p>
+        )}
+        <div className="sp-detail__side" key={id} ref={sideRef}>
+          {isEditing ? (
+            <PositionEdit position={position} onClose={onEditClose} />
+          ) : (
+            <PositionFacts position={position} kifuList={kifuList} />
           )}
-          {position.description && <p className="sp-detail__memo">{position.description}</p>}
         </div>
       </div>
-
-      <PositionActions
-        position={position}
-        title={title}
-        onOpenTask={onOpenTask}
-        onDelete={onDelete}
-      />
     </div>
   );
 }

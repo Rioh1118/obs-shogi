@@ -85,6 +85,8 @@ $candidate-best-height-tall: 6.8rem;
 
 // 盤の上下に配置する、1列の駒台の高さ
 $hand-strip-height: clamp(4.4rem, 6vh, 6rem);
+// 全画面の画面の、上端の見出しの高さ
+$page-head-height: 5.2rem;
 // 盤のペインの、盤の左右の余白の合計
 $board-pane-pad-x: 3.2rem;
 

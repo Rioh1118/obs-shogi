@@ -312,7 +312,7 @@ const AI_INDEX_EMPTY = {
 const at = (ply) => sfens[String(ply)];
 const study = (id, ply, label, state, tags, description, updatedAt) => ({
   id,
-  sfen: at(ply),
+  sfen: at(ply).replace(/\d+$/, String(ply)),
   label,
   description,
   state,
@@ -558,6 +558,10 @@ export const FIXTURES = {
       scan_engine_root: `engine_root does not exist: ${AI}`,
     },
   },
+
+  studyLoading: { ...base, hang: ['load_study_positions'] },
+  studyBroken: { ...base, fail: { load_study_positions: 'Permission denied (os error 13)' } },
+  studySaveBroken: { ...base, fail: { save_study_positions: 'Permission denied (os error 13)' } },
 
   watchLost: { ...base, watchStatus: 'lost' },
   saveBroken: { ...base, fail: { write_kifu_to_file: 'Permission denied (os error 13)' } },

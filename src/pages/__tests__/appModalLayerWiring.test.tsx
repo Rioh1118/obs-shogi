@@ -60,7 +60,7 @@ for (const path of [
   "@/features/create-file/ui/CreateFileModal",
   "@/features/create-file/ui/SfenKifuCreateModal",
   "@/features/study-position-save/ui/StudyPositionSaveModal",
-  "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
+  "@/pages/StudyPositionsPage",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",
   "@/widgets/play-view/ui/GameOverModal",
 ]) {

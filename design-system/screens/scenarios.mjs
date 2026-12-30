@@ -722,8 +722,37 @@ export const SCENARIOS = [
   { id: 'sfen-create', screen: '課題局面から棋譜を作成', state: '通常', fixture: 'normal', url: modal('sfen-kifu-create', { sfen: STUDY_SFEN }) },
   { id: 'study-edit', screen: '局面を保存', state: '編集', fixture: 'long', url: modal('study-position-save', { sfen: STUDY_SFEN }) },
   { id: 'study-tags', screen: '課題局面', state: 'タグで絞り込む', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
-      await page.locator('[title="タグで絞り込む"]').click();
-      await page.locator('.tag-panel__chip').first().click();
+      await page.getByRole('button', { name: /^タグ/ }).click();
+      await page.getByRole('menuitemcheckbox').first().click();
+      await settle(page, 300);
+    } },
+  { id: 'study-states', screen: '課題局面', state: '状態を選択する', fixture: 'many', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: /^状態/ }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-none', screen: '課題局面', state: '絞り込みの0件', fixture: 'normal', url: modal('study-positions'), steps: async (page) => {
+      await page.getByLabel('課題局面を検索').fill('右玉');
+      await settle(page, 300);
+    } },
+  { id: 'study-loading', screen: '課題局面', state: '読み込み中', fixture: 'studyLoading', url: modal('study-positions') },
+  { id: 'study-broken', screen: '課題局面', state: '読み込みの失敗', fixture: 'studyBroken', url: modal('study-positions') },
+  { id: 'study-all-kifu', screen: '課題局面', state: '棋譜をすべて表示', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
+      await settle(page, 400);
+      await page.getByRole('button', { name: 'すべて表示' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-change', screen: '課題局面', state: '編集', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: '編集' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-change-error', screen: '課題局面', state: '編集の失敗', fixture: 'studySaveBroken', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: '編集' }).click();
+      await page.getByRole('button', { name: '保存' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'study-delete-error', screen: '課題局面', state: '削除の失敗', fixture: 'studySaveBroken', url: modal('study-positions'), steps: async (page) => {
+      await page.getByRole('button', { name: '削除' }).click();
+      await page.getByRole('button', { name: '削除する' }).click();
       await settle(page, 300);
     } },
   { id: 'file-conflict', screen: '名前の衝突', state: '通常', fixture: 'conflict', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {

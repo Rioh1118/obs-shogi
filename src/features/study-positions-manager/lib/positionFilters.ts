@@ -3,10 +3,10 @@ import type { StudyPosition, StudyPositionState } from "@/entities/study-positio
 export type SortKey = "updatedAt_desc" | "updatedAt_asc" | "createdAt_desc" | "label_asc";
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
-  { value: "updatedAt_desc", label: "更新日↓" },
-  { value: "updatedAt_asc", label: "更新日↑" },
-  { value: "createdAt_desc", label: "作成日↓" },
-  { value: "label_asc", label: "ラベル順" },
+  { value: "updatedAt_desc", label: "新しい順" },
+  { value: "updatedAt_asc", label: "古い順" },
+  { value: "createdAt_desc", label: "作成日の新しい順" },
+  { value: "label_asc", label: "タイトル順" },
 ];
 
 export function hasEveryTag(p: StudyPosition, tags: readonly string[]): boolean {
@@ -36,20 +36,13 @@ export function countByState(
   return counts;
 }
 
-export function computeTagCounts(positions: StudyPosition[]): Map<string, number> {
-  const map = new Map<string, number>();
-  for (const p of positions) {
-    for (const t of p.tags) {
-      map.set(t, (map.get(t) ?? 0) + 1);
-    }
-  }
-  return map;
-}
+export type TagCount = { tag: string; count: number };
 
-/** 件数が多い順に、最大 `limit` 件のタグを返す。件数が同じ場合は、`tagCounts` の順序である。 */
-export function topTags(tagCounts: Map<string, number>, limit: number): string[] {
-  return [...tagCounts.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([tag]) => tag);
+/** 全部のタグを、件数が多い順に返す。件数が同じ場合は、`positions` に現れる順序である。 */
+export function countTags(positions: readonly StudyPosition[]): TagCount[] {
+  const counts = new Map<string, number>();
+  for (const { tags } of positions) {
+    for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return [...counts].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count);
 }

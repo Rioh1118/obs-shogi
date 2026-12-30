@@ -67,16 +67,12 @@
 
 .tags-input__content {
   display: flex;
-  flex-direction: column;
-  gap: index.$space-2;
-  width: 100%;
+  flex-wrap: wrap;
+  gap: index.$space-1;
 }
 
 .tags-input__tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: index.$space-2;
-  align-items: center;
+  display: contents;
 }
 
 .tag {
@@ -117,7 +113,7 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    color: index.$color-text-disabled;
     cursor: default;
   }
 }
@@ -126,7 +122,7 @@
   display: flex;
   align-items: center;
   gap: index.$space-2;
-  flex: 1;
+  flex: 1 1 8rem;
 }
 
 .tags-input__input {
@@ -145,7 +141,7 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    color: index.$color-text-disabled;
     cursor: default;
   }
 }
@@ -172,7 +168,7 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    color: index.$color-text-disabled;
     cursor: default;
   }
 }

@@ -1,0 +1,88 @@
+@use "@/index.scss" as index;
+
+.kifu-hits {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+
+  &__head {
+    align-self: stretch;
+    margin-bottom: index.$space-1;
+    padding-bottom: index.$space-1;
+    display: flex;
+    align-items: baseline;
+    gap: index.$space-2;
+    border-bottom: 1px solid index.$stroke-weak;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: index.$font-body;
+    font-weight: index.$weight-strong;
+  }
+
+  &__count,
+  &__tesuu,
+  &__note {
+    background: transparent;
+    color: index.$color-text-muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__note {
+    margin: 0;
+    padding: index.$space-1 0;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+  }
+
+  &__detail {
+    display: block;
+  }
+
+  &__all {
+    align-self: stretch;
+    max-height: 48rem;
+    overscroll-behavior: contain;
+  }
+
+  &__row {
+    width: 100%;
+    height: 3.2rem;
+    padding: 0 index.$space-4 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: index.$space-3;
+
+    border: 0;
+    border-radius: index.$radius-row;
+    background: index.$color-primary-dark;
+    color: index.$color-text-primary;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: index.$surface-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+
+  &__file {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__tesuu {
+    flex: none;
+  }
+}

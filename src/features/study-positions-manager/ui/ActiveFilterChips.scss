@@ -44,26 +44,4 @@
       outline-offset: -2px;
     }
   }
-
-  &__clearAll {
-    min-height: 2.4rem;
-    padding: 0 index.$space-2;
-    border: 0;
-    border-radius: index.$radius-control;
-    background: index.$color-primary-dark;
-    color: index.$color-text-muted;
-    font-family: inherit;
-    font-size: index.$font-body;
-    cursor: pointer;
-
-    &:hover {
-      background: index.$surface-hover;
-      color: index.$color-text-primary;
-    }
-
-    &:focus-visible {
-      outline: 2px solid index.$focus-ring;
-      outline-offset: -2px;
-    }
-  }
 }
