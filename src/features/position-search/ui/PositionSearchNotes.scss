@@ -1,0 +1,42 @@
+@use "@/index.scss" as index;
+
+.pos-search-notes {
+  &__row {
+    flex: none;
+    padding: 0 index.$space-4 index.$space-2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: index.$space-2;
+
+    > .uiBtn {
+      flex: none;
+    }
+  }
+
+  &__error {
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
+    overflow-wrap: anywhere;
+  }
+
+  &__note {
+    margin: 0;
+    padding: 0 index.$space-4 index.$space-2;
+    display: flex;
+    gap: index.$space-1;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+    word-break: auto-phrase;
+
+    > svg {
+      flex: none;
+      height: index.$line-body;
+      color: index.$color-danger;
+    }
+
+    &--problem {
+      color: index.$color-text-primary;
+    }
+  }
+}

@@ -8,6 +8,7 @@ import { paneLengthIn } from "@/pages/paneLength";
 import WelcomeScreen from "@/pages/WelcomeScreen";
 import { Workspace } from "@/pages/Workspace";
 import { WorkspaceCommands } from "@/pages/WorkspaceCommands";
+import { WorkspacePanels } from "@/pages/WorkspacePanels";
 import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
@@ -82,6 +83,7 @@ function AppLayout() {
             }
             workspace={<Workspace dockHeight={dockHeight} />}
           />
+          <WorkspacePanels />
         </main>
       </div>
     </BoardSelectionClearer>

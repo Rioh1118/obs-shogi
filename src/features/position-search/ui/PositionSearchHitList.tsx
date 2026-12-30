@@ -3,16 +3,18 @@ import { List, useDynamicRowHeight } from "react-window";
 import { useAppConfig } from "@/entities/app-config";
 import { useLoadedKifuPath } from "@/entities/game";
 import type { IndexHealth, PositionHit } from "@/entities/search";
-import { noHitText } from "@/features/position-search/lib/searchWords";
+import { noHitMessage } from "@/features/position-search/lib/searchWords";
+import type { Continuation } from "@/features/position-search/model/useContinuation";
 import { useFollowActiveRow } from "@/features/position-search/model/useFollowActiveRow";
 import { PositionHitItem, type HitRowProps } from "@/features/position-search/ui/PositionHitItem";
 import "@/features/position-search/ui/PositionSearchHitList.scss";
 
-const DEFAULT_ROW_HEIGHT = 72;
+const DEFAULT_ROW_HEIGHT = 56;
 
 type HitsProps = {
   hits: PositionHit[];
   activeIndex: number;
+  continuation: Continuation;
   onActiveIndexChange: (next: number) => void;
   onAccept: (hit: PositionHit) => void;
   resolveAbsPath: (hit: PositionHit) => string | null;
@@ -21,6 +23,7 @@ type HitsProps = {
 function VirtualHits({
   hits,
   activeIndex,
+  continuation,
   onActiveIndexChange,
   onAccept,
   resolveAbsPath,
@@ -39,10 +42,20 @@ function VirtualHits({
       loadedAbsPath,
       rootDir,
       resolveAbsPath,
+      continuation,
       onSelect: onActiveIndexChange,
       onAccept,
     }),
-    [hits, activeIndex, loadedAbsPath, rootDir, resolveAbsPath, onActiveIndexChange, onAccept],
+    [
+      hits,
+      activeIndex,
+      loadedAbsPath,
+      rootDir,
+      resolveAbsPath,
+      continuation,
+      onActiveIndexChange,
+      onAccept,
+    ],
   );
 
   return (
@@ -80,28 +93,19 @@ export default function PositionSearchHitList({
   sessionStale,
   ...hitsProps
 }: Props) {
-  if (hitsProps.hits.length === 0) {
-    return (
-      <section className="pos-search__results" aria-label="検索結果">
-        <div
-          className={["pos-search__empty", error ? "pos-search__empty--error" : ""].join(" ")}
-          role="status"
-          aria-live="polite"
-        >
-          {noHitText({ hasQuery, isSearching, error, indexHealth, sessionStale })}
-        </div>
-      </section>
-    );
-  }
+  if (hitsProps.hits.length > 0) return <VirtualHits {...hitsProps} />;
 
+  const { title, detail } = noHitMessage({
+    hasQuery,
+    isSearching,
+    error,
+    indexHealth,
+    sessionStale,
+  });
   return (
-    <section className="pos-search__results" aria-label="検索結果">
-      {error && (
-        <div className="pos-search__notice" role="status" aria-live="polite">
-          途中で失敗したので、これで全部とは限りません: {error}
-        </div>
-      )}
-      <VirtualHits {...hitsProps} />
-    </section>
+    <div className="pos-search__empty" role="status">
+      <p className="pos-search__emptyTitle">{title}</p>
+      {detail && <p>{detail}</p>}
+    </div>
   );
 }

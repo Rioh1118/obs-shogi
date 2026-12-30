@@ -618,6 +618,12 @@ const REVEAL_DENIED = { 'plugin:opener|reveal_item_in_dir': 'denied' };
 FIXTURES.revealBroken = { ...FIXTURES.normal, fail: REVEAL_DENIED };
 FIXTURES.revealBrokenLong = { ...FIXTURES.long, fail: { ...FIXTURES.long.fail, ...REVEAL_DENIED } };
 
+FIXTURES.searchNone = { ...FIXTURES.normal, search: { files: [], hits: [], error: null } };
+FIXTURES.searchBroken = {
+  ...FIXTURES.normal,
+  search: { ...FIXTURES.normal.search, error: '索引を読めませんでした（権限がありません）' },
+};
+
 for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard']) {
   const fixture = FIXTURES[name];
   FIXTURES[`${name}WideBoard`] = {

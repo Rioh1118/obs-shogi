@@ -100,15 +100,15 @@ export function installTauriMock(fx) {
       const requestId = searchId;
       later(30, () => emit('position-search-begin', { requestId, stale: false }));
       later(60, () => {
-        if (fx.search.error) {
-          emit('position-search-error', { requestId, message: fx.search.error });
-          return;
-        }
         emit('position-search-chunk', {
           requestId,
           chunk: fx.search.hits,
           files: fx.search.files,
         });
+        if (fx.search.error) {
+          emit('position-search-error', { requestId, message: fx.search.error });
+          return;
+        }
         emit('position-search-end', { requestId });
       });
       return { requestId };

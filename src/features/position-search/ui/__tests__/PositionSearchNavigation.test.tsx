@@ -96,32 +96,28 @@ vi.mock("@/entities/search/model/usePositionSearch", () => {
   return mocked satisfies typeof import("@/entities/search/model/usePositionSearch");
 });
 
-vi.mock("@/entities/position/ui/PositionPreviewPane", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/entities/position/ui/PositionPreviewPane");
-});
-vi.mock("@/features/position-search/ui/PositionSearchContinuation", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/position-search/ui/PositionSearchContinuation");
+vi.mock("@/features/position-search/model/useContinuation", () => {
+  const mocked = { useContinuation: () => ({ status: "read" as const, moves: [] }) };
+  return mocked satisfies typeof import("@/features/position-search/model/useContinuation");
 });
 
-const { default: PositionSearchModal } =
-  await import("@/features/position-search/ui/PositionSearchModal");
+const { default: PositionSearchPanel } =
+  await import("@/features/position-search/ui/PositionSearchPanel");
 
 afterEach(cleanup);
 
-test("別の棋譜のヒットを開くと、モーダルを閉じた後に棋譜を読み込んでも、ヒットの局面に移動する", async () => {
-  const { rerender } = render(<PositionSearchModal />);
+test("別の棋譜のヒットを開くと、パネルを閉じた後に棋譜を読み込んでも、ヒットの局面に移動する", async () => {
+  const { rerender } = render(<PositionSearchPanel />);
   await screen.findByRole("listbox");
   fireEvent.keyDown(screen.getByRole("option"), { key: "Enter" });
   expect(closeModal).toHaveBeenCalled();
 
-  rerender(<PositionSearchModal />);
-  expect(screen.queryByRole("dialog")).toBeNull();
+  rerender(<PositionSearchPanel />);
+  expect(screen.queryByLabelText("局面検索")).toBeNull();
   expect(applyCursor).not.toHaveBeenCalled();
 
   board.loadedAbsPath = "/root/2.kif";
-  rerender(<PositionSearchModal />);
+  rerender(<PositionSearchPanel />);
 
   expect(applyCursor).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ tesuu: 30 }));
 });

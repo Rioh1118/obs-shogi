@@ -175,7 +175,9 @@ export function measureScreen(opts = {}) {
         const b = cur.getBoundingClientRect();
         const cutY = box.bottom - b.bottom > 3 || b.top - box.top > 3;
         const clamped = s.webkitLineClamp && s.webkitLineClamp !== 'none';
-        if (cutY && !clamped && box.bottom - box.top < 60) {
+        // 行数の上限で省略した文字は、外側の要素でも欠けとして数えない
+        if (cutY && clamped) handled = true;
+        else if (cutY && box.bottom - box.top < 60) {
           push('cut', cur, text, { overY: Math.round(Math.max(box.bottom - b.bottom, b.top - box.top)) });
           handled = true;
         }

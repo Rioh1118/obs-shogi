@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { StrictMode } from "react";
+import { StrictMode, useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -109,34 +109,23 @@ vi.mock("@/features/position-search/lib/hitKey", async (importOriginal) => {
   };
 });
 
-vi.mock("@/shared/ui/Modal", () => ({
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-const seenPreviews: unknown[] = [];
-vi.mock("@/entities/position/ui/PositionPreviewPane", () => ({
-  default: ({ previewData }: { previewData: unknown }) => {
-    seenPreviews.push(previewData);
-    return null;
-  },
-}));
 const seenActiveHits: (PositionHit | null)[] = [];
 const seenPrefetch: (string | null)[] = [];
-vi.mock("@/features/position-search/ui/PositionSearchContinuation", () => ({
-  default: ({
-    activeHit,
-    prefetchAbsPath,
-  }: {
-    activeHit: PositionHit | null;
-    prefetchAbsPath: string | null;
-  }) => {
-    seenActiveHits.push(activeHit);
-    seenPrefetch.push(prefetchAbsPath);
-    return null;
-  },
-}));
+vi.mock("@/features/position-search/model/useContinuation", () => {
+  const mocked = {
+    useContinuation: (hit: PositionHit | null, _abs: string | null, prefetch: string | null) => {
+      useEffect(() => {
+        seenActiveHits.push(hit);
+        seenPrefetch.push(prefetch);
+      });
+      return { status: "read" as const, moves: [] };
+    },
+  };
+  return mocked satisfies typeof import("@/features/position-search/model/useContinuation");
+});
 
-const { default: PositionSearchModal } =
-  await import("@/features/position-search/ui/PositionSearchModal");
+const { default: PositionSearchPanel } =
+  await import("@/features/position-search/ui/PositionSearchPanel");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {
@@ -160,7 +149,7 @@ function pressEnter() {
 }
 
 async function renderWithHits() {
-  const view = render(<PositionSearchModal />);
+  const view = render(<PositionSearchPanel />);
   await screen.findByRole("listbox");
   return view;
 }
@@ -188,14 +177,13 @@ beforeEach(() => {
   gameView.pieces = null;
   gameView.trial = null;
   gameState.cursor = null;
-  seenPreviews.length = 0;
   urlParams.modal = "position-search";
   urlParams.sfen = SFEN_A;
 });
 
 afterEach(() => cleanup());
 
-describe("PositionSearchModal のヒットを開く", () => {
+describe("PositionSearchPanel のヒットを開く", () => {
   test("移動できたら閉じる", async () => {
     startNavigationToHit.mockReturnValue("started");
     await renderWithHits();
@@ -231,7 +219,7 @@ describe("PositionSearchModal のヒットを開く", () => {
   });
 
   test("要求が立つまでヒットは1件も無く、Enter は何もしない", () => {
-    render(<PositionSearchModal />);
+    render(<PositionSearchPanel />);
 
     pressEnter();
 
@@ -242,14 +230,14 @@ describe("PositionSearchModal のヒットを開く", () => {
 
   test("チャンクが届いて並び替わっても、断りは押した行に付いたまま", async () => {
     startNavigationToHit.mockReturnValue("not-in-tree");
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     await screen.findByRole("listbox");
 
     pressEnter();
     expect(screen.getByRole("alert").textContent).toContain(NOTICE);
 
     hitsState.current = [hitAt(9, 5), ...HITS];
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     expect(screen.getByRole("alert").textContent).toContain(NOTICE);
   });
@@ -261,12 +249,12 @@ describe("PositionSearchModal のヒットを開く", () => {
     hitKeyCalls.mockReset();
 
     hitsState.current = [...Array.from({ length: 500 }, (_, i) => hitAt(100 + i, i)), ...HITS];
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     expect(hitKeyCalls.mock.calls.length).toBeLessThanOrEqual(8);
   });
 
-  test("モーダルを unmount するとき、進行中の検索を取り下げたうえで結果も捨てる", async () => {
+  test("パネルを unmount するとき、進行中の検索を取り下げたうえで結果も捨てる", async () => {
     const { unmount } = await renderWithHits();
 
     unmount();
@@ -281,7 +269,7 @@ describe("PositionSearchModal のヒットを開く", () => {
       () => new Promise((resolve) => (settleLaunch = resolve as typeof settleLaunch)),
     );
 
-    const { unmount } = render(<PositionSearchModal />);
+    const { unmount } = render(<PositionSearchPanel />);
     unmount();
 
     await act(async () => {
@@ -304,29 +292,28 @@ describe("PositionSearchModal のヒットを開く", () => {
 
     const sameFileHit = hitAt(99, 7);
     hitsState.current = [...HITS, sameFileHit];
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     expect(seenActiveHits.every((h) => h === HITS[1])).toBe(true);
     expect(seenActiveHits.length).toBeGreaterThan(0);
   });
 
-  test("捨てた起動が解決しても、走っている起動は「検索中」のまま", async () => {
+  test("捨てた起動が解決しても、走っている起動は「検索しています」のまま", async () => {
     const settlers: ((out: { status: "started"; requestId: number }) => void)[] = [];
     searchPosition.mockImplementation(
       () => new Promise((resolve) => settlers.push(resolve as (typeof settlers)[number])),
     );
 
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     urlParams.sfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     expect(settlers).toHaveLength(2);
 
     await act(async () => {
       settlers[0]({ status: "started", requestId: 41 });
     });
 
-    expect(screen.getByLabelText("局面検索").textContent).not.toContain("待機中");
-    expect(screen.queryByText("一致する棋譜がありません")).toBeNull();
+    expect(screen.getByText("検索しています")).toBeTruthy();
   });
 
   test("捨てた起動が失敗しても、走っている起動にエラーは出ない", async () => {
@@ -335,9 +322,9 @@ describe("PositionSearchModal のヒットを開く", () => {
       () => new Promise((_resolve, reject) => rejecters.push(reject as (typeof rejecters)[number])),
     );
 
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     urlParams.sfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     await act(async () => {
       rejecters[0](new Error("search app handle not ready"));
@@ -353,17 +340,17 @@ describe("PositionSearchModal のヒットを開く", () => {
     searchPosition.mockResolvedValueOnce({ status: "superseded" });
     searchPosition.mockResolvedValue({ status: "started", requestId: REQUEST_ID });
 
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     await act(async () => {});
 
-    expect(screen.queryByText("一致する棋譜がありません")).toBeNull();
+    expect(screen.queryByText("この局面がある棋譜はありません")).toBeNull();
 
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     await screen.findByRole("listbox");
     expect(searchPosition).toHaveBeenCalledTimes(2);
   });
 
-  test("unmount して張り直されても、「検索中…」で固まらない", async () => {
+  test("unmount して張り直されても、「検索しています」で固まらない", async () => {
     const settlers: ((out: { status: "started"; requestId: number }) => void)[] = [];
     searchPosition.mockImplementation(
       () => new Promise((resolve) => settlers.push(resolve as (typeof settlers)[number])),
@@ -371,7 +358,7 @@ describe("PositionSearchModal のヒットを開く", () => {
 
     render(
       <StrictMode>
-        <PositionSearchModal />
+        <PositionSearchPanel />
       </StrictMode>,
     );
 
@@ -395,51 +382,53 @@ describe("PositionSearchModal のヒットを開く", () => {
   });
 });
 
-describe("PositionSearchModal の検索の状態と後始末", () => {
-  function statusBar() {
-    return screen.getByLabelText("検索状態", { selector: "section.pos-search-status" });
-  }
+describe("PositionSearchPanel の検索の状態と後始末", () => {
+  const panel = () => screen.getByLabelText("局面検索");
 
-  test("起動が解決するまでは「検索中…」、届いて終われば「完了」", async () => {
+  test("起動が解決するまでは「検索しています」、届いた後は件数を表示する", async () => {
     let settleLaunch!: (out: { status: "started"; requestId: number }) => void;
     searchPosition.mockImplementation(
       () => new Promise((resolve) => (settleLaunch = resolve as typeof settleLaunch)),
     );
 
-    render(<PositionSearchModal />);
-    expect(screen.getByLabelText("選択中の棋譜").textContent).toBe("選択中未選択現在a.kif");
-    expect(statusBar().textContent).toContain("検索中…");
-    expect(screen.getByTitle("検索中")).toBeTruthy();
-    expect(screen.getByLabelText("検索結果").textContent).toBe("検索中…");
+    render(<PositionSearchPanel />);
+    expect(screen.getByText("検索しています")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "開く" }).disabled).toBe(true);
 
     await act(async () => {
       settleLaunch({ status: "started", requestId: REQUEST_ID });
     });
 
-    expect(statusBar().textContent).toContain("完了");
-    expect(screen.queryByTitle("検索中")).toBeNull();
-    expect(statusBar().textContent).toContain(`一致: ${HITS.length}`);
+    expect(screen.queryByText("検索しています")).toBeNull();
+    expect(screen.getByText(`${HITS.length}件`)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "開く" }).disabled).toBe(false);
   });
 
-  test("起動が失敗したら「エラー」と理由を出す", async () => {
-    searchPosition.mockRejectedValue(new Error("索引が無い"));
+  test("起動が失敗したら、理由と、もう一度検索する操作を表示する", async () => {
+    searchPosition.mockRejectedValueOnce(new Error("索引が無い"));
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    render(<PositionSearchModal />);
+    render(<PositionSearchPanel />);
     await act(async () => {});
 
-    expect(statusBar().textContent).toContain("エラー");
-    expect(screen.getByText("検索に失敗しました: 索引が無い")).toBeTruthy();
+    expect(screen.getByText("検索できませんでした")).toBeTruthy();
+    expect(screen.getByText("索引が無い")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "もう一度検索" }));
+    await screen.findByRole("listbox");
+
+    expect(searchPosition).toHaveBeenCalledTimes(2);
+    expect(searchPosition).toHaveBeenLastCalledWith(expect.objectContaining({ sfen: SFEN_A }));
+    expect(screen.queryByText("検索できませんでした")).toBeNull();
   });
 
-  test("検索する局面が無ければ検索を立てず、「待機中」のまま", async () => {
+  test("検索する局面がない場合は、検索しないで、ないことを表示する", async () => {
     urlParams.sfen = undefined;
 
-    render(<PositionSearchModal />);
+    render(<PositionSearchPanel />);
     await act(async () => {});
 
     expect(searchPosition).not.toHaveBeenCalled();
-    expect(statusBar().textContent).toContain("待機中");
     expect(screen.getByText("検索する局面がありません")).toBeTruthy();
   });
 
@@ -460,7 +449,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
 
     searchPosition.mockResolvedValue({ status: "started", requestId: REQUEST_ID + 1 });
     urlParams.sfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     await screen.findByRole("listbox");
 
     expect(cancelSearch).toHaveBeenCalledWith(REQUEST_ID);
@@ -477,14 +466,14 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(screen.getByRole("alert").textContent).toContain(NOTICE);
 
     urlParams.modal = "";
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(cancelSearch).toHaveBeenCalledWith(REQUEST_ID);
     expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
 
     urlParams.modal = "position-search";
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     await screen.findByRole("listbox");
 
     expect(searchPosition).toHaveBeenCalledTimes(2);
@@ -515,27 +504,97 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/1.kif", HITS[0].cursor);
   });
 
-  test("局面を渡されたときの見出しは「検索対象の局面」、渡されなければ「現在の局面」", async () => {
-    const { rerender } = await renderWithHits();
-    expect(screen.getByText("検索対象の局面")).toBeTruthy();
+  test("題の横に、検索した局面の名前を表示する", async () => {
+    await renderWithHits();
+    expect(screen.getByText("課題局面")).toBeTruthy();
+    cleanup();
 
     urlParams.sfen = undefined;
-    rerender(<PositionSearchModal />);
-    expect(screen.getByText("現在の局面")).toBeTruthy();
+    gameView.currentSfen = SFEN_B;
+    gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
+    await renderWithHits();
+    expect(screen.getByText("24手目の局面")).toBeTruthy();
+    cleanup();
+
+    gameState.cursor = null;
+    await renderWithHits();
+    expect(screen.getByText("開始局面")).toBeTruthy();
   });
 
-  test("行き先の欄は選んだ行の棋譜と、いま開いている棋譜をルートからの相対で出す", async () => {
+  test("盤の局面が変わっても検索し直さないで、「今の局面で検索」で検索し直す", async () => {
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_A;
+    const { rerender } = await renderWithHits();
+    expect(screen.queryByText("盤の局面が変わりました")).toBeNull();
+
+    gameView.currentSfen = SFEN_B;
+    rerender(<PositionSearchPanel />);
+    await act(async () => {});
+
+    expect(searchPosition).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("盤の局面が変わりました")).toBeTruthy();
+    expect(screen.getByRole("listbox")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "今の局面で検索" }));
+    await screen.findByRole("listbox");
+
+    expect(searchPosition).toHaveBeenLastCalledWith(expect.objectContaining({ sfen: SFEN_B }));
+    expect(screen.queryByText("盤の局面が変わりました")).toBeNull();
+  });
+
+  test("盤の局面を元に戻したら、局面が変わったことを表示しない", async () => {
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_A;
+    const { rerender } = await renderWithHits();
+    gameView.currentSfen = SFEN_B;
+    rerender(<PositionSearchPanel />);
+    gameView.currentSfen = SFEN_A;
+    rerender(<PositionSearchPanel />);
+
+    expect(screen.queryByText("盤の局面が変わりました")).toBeNull();
+    expect(searchPosition).toHaveBeenCalledTimes(1);
+  });
+
+  test("局面を指定して開いた場合は、盤の局面が変わったことを表示しない", async () => {
+    gameView.currentSfen = SFEN_A;
+    const { rerender } = await renderWithHits();
+    gameView.currentSfen = SFEN_B;
+    rerender(<PositionSearchPanel />);
+
+    expect(screen.queryByText("盤の局面が変わりました")).toBeNull();
+  });
+
+  test("「開く」と、「閉じる」と、Escape", async () => {
+    startNavigationToHit.mockReturnValue("started");
     await renderWithHits();
 
-    const card = screen.getByLabelText("選択中の棋譜");
-    expect(card.textContent).toBe("選択中1.kif現在a.kif");
+    fireEvent.click(screen.getByRole("button", { name: "開く" }));
+    expect(startNavigationToHit).toHaveBeenCalledExactlyOnceWith("/root/1.kif", HITS[0].cursor);
+    expect(closeModal).toHaveBeenLastCalledWith({ skipReturn: true });
+
+    closeModal.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(closeModal).toHaveBeenCalledExactlyOnceWith();
+
+    closeModal.mockClear();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(closeModal).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  test("「閉じる」にフォーカスがある場合の Enter では、棋譜を開かない", async () => {
+    await renderWithHits();
+
+    const close = screen.getByRole("button", { name: "閉じる" });
+    expect(fireEvent.keyDown(close, { key: "Enter" })).toBe(true);
+
+    expect(startNavigationToHit).not.toHaveBeenCalled();
   });
 
   test("閉じた後に unmount されても、同じ検索を2度は取り下げない", async () => {
     const { rerender, unmount } = await renderWithHits();
 
     urlParams.modal = "";
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     unmount();
 
     expect(cancelSearch).toHaveBeenCalledTimes(1);
@@ -547,7 +606,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(searchPosition).toHaveBeenCalledTimes(1);
 
     urlParams.sfen = undefined;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     await act(async () => {});
 
     expect(searchPosition).toHaveBeenCalledTimes(1);
@@ -568,33 +627,29 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(searchPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: SFEN_B }));
   });
 
-  test("検討盤の間は、盤の局面を見本にし、棋譜の手数と位置を付けない（trial-board.md の AC-T3）", async () => {
+  test("検討盤を表示している間は、検討盤の局面を検索する（trial-board.md の AC-T3）", async () => {
     urlParams.sfen = undefined;
     gameView.currentSfen = SFEN_B;
-    gameView.pieces = { board: [], hands: {} };
     gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
     gameView.trial = { rows: [], selected: 0 };
     await renderWithHits();
 
-    expect(seenPreviews[seenPreviews.length - 1]).toMatchObject({
-      tesuu: 0,
-      nodeId: "sfen-preview",
-    });
+    expect(screen.getByText("検討盤の局面")).toBeTruthy();
     expect(searchPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: SFEN_B }));
   });
 
-  test("検索の途中で索引が動いたら、状況バーで言う", async () => {
+  test("検索の途中で索引が更新されたら、件数が変わる場合があることを表示する", async () => {
     sessionFlags.stale = true;
     await renderWithHits();
 
-    expect(statusBar().textContent).toContain("検索中に索引が動きました");
+    expect(panel().textContent).toContain("検索している間に、索引が更新されました。");
   });
 
-  test("監視が外の変化を拾えていなければ、状況バーで言う", async () => {
+  test("監視が外の変化を拾えていなければ、そのことを表示する", async () => {
     fileTree.watchStatus = "lost";
     await renderWithHits();
 
-    expect(statusBar().textContent).toContain("アプリ外の変更を自動で反映できていません");
+    expect(panel().textContent).toContain("アプリの外での変更を、自動で反映できていません。");
   });
 
   test("索引の語があっても、監視の語を隠さず並べる", async () => {
@@ -602,15 +657,17 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     fileTree.watchStatus = "lost";
     await renderWithHits();
 
-    expect(statusBar().textContent).toContain("索引を更新できていません");
-    expect(statusBar().textContent).toContain("アプリ外の変更を自動で反映できていません");
+    expect(panel().textContent).toContain(
+      "索引を更新できていないので、最近追加した棋譜は検索できません。",
+    );
+    expect(panel().textContent).toContain("アプリの外での変更を、自動で反映できていません。");
   });
 
   test("監視を作っている最中は、拾えていないと言わない", async () => {
     fileTree.watchStatus = "pending";
     await renderWithHits();
 
-    expect(statusBar().textContent).not.toContain("アプリ外の変更を自動で反映できていません");
+    expect(panel().textContent).not.toContain("アプリの外での変更を、自動で反映できていません。");
   });
 
   test("選んだ行の実体が届き直して見失ったら、先頭の行を開く", async () => {
@@ -619,7 +676,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
 
     hitsState.current = HITS.map((h) => ({ ...h }));
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     pressEnter();
 
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/1.kif", HITS[0].cursor);
@@ -662,73 +719,95 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(seenPrefetch[seenPrefetch.length - 1]).toBeNull();
   });
 
-  test("検索が始まった後も、終わるまでは「検索中…」", async () => {
+  test("ヒットが届いている間も、終わるまでは「検索しています」を表示する", async () => {
     sessionFlags.searching = true;
     await renderWithHits();
 
-    expect(statusBar().textContent).toContain("検索中…");
+    expect(screen.getByText("検索しています")).toBeTruthy();
+    expect(screen.getByText(`${HITS.length}件`)).toBeTruthy();
   });
 
-  test("検索が途中で失敗したら、届いたヒットを残して、理由を出す", async () => {
+  test("検索が途中で失敗したら、届いたヒットを残して、理由を表示する", async () => {
     sessionFlags.error = "索引を読めない";
     await renderWithHits();
 
-    expect(statusBar().textContent).toContain("エラー");
     expect(
-      screen.getByText("途中で失敗したので、これで全部とは限りません: 索引を読めない"),
+      screen.getByText(
+        "検索が途中で失敗しました。全部の棋譜を検索できていません（索引を読めない）。",
+      ),
     ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "もう一度検索" })).toBeTruthy();
   });
 
-  test("検索中に索引が動いて0件なら、取り直すと変わる場合があると言う", async () => {
+  test("検索している間に索引が更新されて0件の場合は、件数が変わる場合があることを、1回だけ表示する", async () => {
     hitsState.current = [];
     sessionFlags.stale = true;
-    render(<PositionSearchModal />);
+    render(<PositionSearchPanel />);
 
-    expect(await screen.findByText(/取り直すと変わる場合があります/)).toBeTruthy();
+    expect(await screen.findByText("この局面がある棋譜はありません")).toBeTruthy();
+    expect(screen.getAllByText(/件数が変わる場合があります/)).toHaveLength(1);
   });
 
-  test("局面が無くなっても選択を保ち、同じ局面に戻っても検索し直さない", async () => {
+  test("盤の局面がなくなっても、結果と選択を保つ", async () => {
     startNavigationToHit.mockReturnValue("started");
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_A;
     const { rerender } = await renderWithHits();
     fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
 
-    urlParams.sfen = undefined;
-    rerender(<PositionSearchModal />);
-    urlParams.sfen = SFEN_A;
-    rerender(<PositionSearchModal />);
+    gameView.currentSfen = null;
+    rerender(<PositionSearchPanel />);
     await act(async () => {});
 
     expect(searchPosition).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("盤の局面が変わりました")).toBeNull();
     pressEnter();
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/2.kif", HITS[1].cursor);
+  });
+
+  test("指定した局面の検索から盤の局面の検索に切り替えると、その時点の盤の局面を検索する", async () => {
+    gameView.currentSfen = SFEN_A;
+    const { rerender } = await renderWithHits();
+
+    gameView.currentSfen = SFEN_B;
+    rerender(<PositionSearchPanel />);
+    urlParams.sfen = undefined;
+    rerender(<PositionSearchPanel />);
+    await screen.findByRole("listbox");
+
+    expect(searchPosition).toHaveBeenLastCalledWith(expect.objectContaining({ sfen: SFEN_B }));
+    expect(screen.queryByText("盤の局面が変わりました")).toBeNull();
+  });
+
+  test("「今の局面で検索」は、前の検索を取り消して、選択と、開けなかった理由を消す", async () => {
+    startNavigationToHit.mockReturnValue("not-in-tree");
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_A;
+    const { rerender } = await renderWithHits();
+    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
+    pressEnter();
+    expect(screen.getByRole("alert").textContent).toContain(NOTICE);
+
+    gameView.currentSfen = SFEN_B;
+    rerender(<PositionSearchPanel />);
+    fireEvent.click(screen.getByRole("button", { name: "今の局面で検索" }));
+    await screen.findByRole("listbox");
+
+    expect(cancelSearch).toHaveBeenCalledExactlyOnceWith(REQUEST_ID);
+    expect(clearSearch).toHaveBeenCalledExactlyOnceWith(REQUEST_ID);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByRole("option")[0].getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getAllByRole("option")[0]);
   });
 
   test("局面が変わって検索し直している途中で閉じても、前の検索を2度は取り下げない", async () => {
     const { rerender, unmount } = await renderWithHits();
     searchPosition.mockReturnValue(new Promise(() => {}));
     urlParams.sfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     unmount();
 
     expect(cancelSearch).toHaveBeenCalledTimes(1);
-  });
-
-  test("盤の局面を検索するときは、見本に棋譜の手数と位置を付ける", async () => {
-    urlParams.sfen = undefined;
-    gameView.currentSfen = SFEN_B;
-    gameView.pieces = { board: [], hands: {} };
-    gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
-    await renderWithHits();
-
-    expect(seenPreviews[seenPreviews.length - 1]).toMatchObject({ tesuu: 24, nodeId: "24,[]" });
-  });
-
-  test("渡された局面を検索するときは、盤の局面を見本にしない", async () => {
-    gameView.pieces = { board: [], hands: {} };
-    gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
-    await renderWithHits();
-
-    expect(seenPreviews[seenPreviews.length - 1]).toMatchObject({ nodeId: "sfen-preview" });
   });
 
   test("修飾キーを足した Enter と ↓ は扱わない", async () => {
@@ -746,10 +825,10 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     urlParams.modal = "";
     urlParams.sfen = undefined;
     gameView.currentSfen = SFEN_A;
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     for (const sfen of [SFEN_B, null]) {
       gameView.currentSfen = sfen;
-      rerender(<PositionSearchModal />);
+      rerender(<PositionSearchPanel />);
       await act(async () => {});
     }
 
@@ -758,12 +837,12 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
 
   test("局面が無いうちに開いても、局面が届いたら検索を始める", async () => {
     urlParams.sfen = undefined;
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     await act(async () => {});
     expect(searchPosition).not.toHaveBeenCalled();
 
     gameView.currentSfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
     await screen.findByRole("listbox");
 
     expect(searchPosition).toHaveBeenCalledExactlyOnceWith(
@@ -771,35 +850,34 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     );
   });
 
-  test("0件のまま終わったら、「完了」と0件の文を出す", async () => {
+  test("0件のまま終わったら、0件の文を表示する", async () => {
     sessionFlags.searching = true;
     hitsState.current = [];
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     await act(async () => {});
-    expect(statusBar().textContent).toContain("検索中…");
-    expect(screen.getByLabelText("検索結果").textContent).toBe("検索中…");
+    expect(screen.getByText("検索しています")).toBeTruthy();
 
     sessionFlags.searching = false;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
-    expect(statusBar().textContent).toContain("完了");
-    expect(screen.getByLabelText("検索結果").textContent).toBe("一致する棋譜がありません");
+    expect(screen.queryByText("検索しています")).toBeNull();
+    expect(screen.getByText("この局面がある棋譜はありません")).toBeTruthy();
   });
 
   test("検索中に届いたヒットの選択を、検索が終わっても保つ", async () => {
     sessionFlags.searching = true;
     hitsState.current = [];
-    const { rerender } = render(<PositionSearchModal />);
+    const { rerender } = render(<PositionSearchPanel />);
     await act(async () => {});
     hitsState.current = HITS;
-    rerender(<PositionSearchModal />);
-    expect(statusBar().textContent).toContain("検索中…");
+    rerender(<PositionSearchPanel />);
+    expect(screen.getByText("検索しています")).toBeTruthy();
     fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
 
     sessionFlags.searching = false;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
-    expect(statusBar().textContent).toContain("完了");
+    expect(screen.queryByText("検索しています")).toBeNull();
     expect(seenActiveHits[seenActiveHits.length - 1]).toBe(HITS[1]);
   });
 
@@ -809,7 +887,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
 
     searchPosition.mockReturnValue(new Promise(() => {}));
     urlParams.sfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     expect(cancelSearch).toHaveBeenCalledWith(REQUEST_ID);
     expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
@@ -823,7 +901,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
 
     searchPosition.mockReturnValue(new Promise(() => {}));
     urlParams.sfen = SFEN_B;
-    rerender(<PositionSearchModal />);
+    rerender(<PositionSearchPanel />);
 
     expect(new Set(seenActiveHits)).toEqual(new Set([null]));
   });

@@ -59,7 +59,6 @@ const noModal = { default: () => null };
 for (const path of [
   "@/features/create-file/ui/CreateFileModal",
   "@/features/create-file/ui/SfenKifuCreateModal",
-  "@/features/position-search/ui/PositionSearchModal",
   "@/features/study-position-save/ui/StudyPositionSaveModal",
   "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",

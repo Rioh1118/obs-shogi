@@ -88,7 +88,7 @@
 - F-14: 名前の変更と、フォルダの作成で、名前が不正である。通知の仕組みを使用しない。名前の入力欄の下に表示して、入力を残す（`docs/state-transitions/inline-name-editor.md`）
 - F-31: 棋譜を盤に表示できない。`danger`（`kifuLoadFailureTier`）。モーダルの通知（`GameFileTreeBridge`）。ボタンは配置しない。押して復帰する操作がないためである。盤と指し手の一覧は、前の棋譜のままである。`dedupeKey` はパスである（`docs/spec/screens/app-layout.md` の「棋譜を盤に表示できなかった場合」）
   - テスト: `gameFileTreeBridge.test.tsx` の「盤に載せられなければ、どのファイルかを添えて出す」「押しても直らないので、動作は付けない」「同じ棋譜で重複をまとめる鍵を持つ」
-- F-40: ワークスペースの監視を作成できない、監視がエラーを返した、監視のスレッドが停止した。`info`。通知のバー（`WorkspaceWatchBridge`）。設定の画面の「状態」と、局面検索のステータスバーにも表示する（`docs/spec/screens/file-tree.md` の「監視が動作していない場合」）
+- F-40: ワークスペースの監視を作成できない、監視がエラーを返した、監視のスレッドが停止した。`info`。通知のバー（`WorkspaceWatchBridge`）。設定の画面の「状態」と、局面検索のパネルにも表示する（`docs/spec/screens/file-tree.md` の「監視が動作していない場合」）
   - テスト: `workspaceWatchBridge.test.tsx` の「`lost` なら、外の変更がいつ出るかと、直し方を info のトーストで伝える」
 - F-51: 棋譜検索で選択した棋譜を開けない。`danger`。棋譜検索のモーダルの中の `InlineNotice`（`docs/spec/screens/file-search.md` の「エラーの表示」）
 - F-52: 「インポート」のタブに貼り付けたテキストを、棋譜として読み取れない。`danger`。フォームの中の `InlineNotice`（`docs/spec/screens/create-file.md` の「エラーの表示」）
@@ -114,7 +114,7 @@
 - F-16: 検索の取り消し（`cancelSearch`）の失敗。`silent`。表示しない（`console.error` だけ）
 - F-17: 局面検索がワークスペースを開く処理の失敗。走査の失敗は、索引の状態と警告で表示する（G-10）。`openError` を読み取るコンポーネントはない
 - F-32: 局面検索のヒットを開けない。ファイルツリーを読み込めていない場合は `warning`、その他は `danger`。モーダルを閉じないで、一覧の上の `InlineNotice` に表示する（`docs/spec/screens/position-search.md` の「エラーの表示」）
-- G-5: 検索の開始の失敗。通知の仕組みを使用しない。局面検索のステータスバーに表示する
+- G-5: 検索の開始の失敗。通知の仕組みを使用しない。局面検索のパネルに表示する
 - G-9: 1つの棋譜の読み取りの警告。通知の仕組みを使用しない。設定の画面の「状態」に、件数と、5件までを表示する（`IndexStatusSection`）
 - G-10: 走査の失敗。通知の仕組みを使用しない。設定の画面の「状態」に「更新できていません」と表示する。次の走査まで残る
 - G-11: 一部の場所を読み取れない。通知の仕組みを使用しない。設定の画面の「状態」に「一部を読めていません」と表示する。次の走査まで残る
@@ -192,7 +192,7 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - 検討のビューのエンジンの状態の表示: F-7 のうち、利用者が検討を中断した場合
 - キーを記録する欄と、「すべて初期値に戻す」の確認のダイアログの中の表示（`RecordKeyRow`、`ResetAllDialog`）: F-43
 - 課題局面を保存するモーダルの中の表示（`StudyPositionSaveModal`）: G-4
-- 局面検索のステータスバー（`PositionSearchStatusBar`）: G-5、F-40
+- 局面検索のパネル（`PositionSearchNotes`、`PositionSearchHitList`）: G-5、F-40
 - 設定の画面の「局面検索の索引」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
 - 「エンジン」のタブの節の中の表示（`FolderNextStep`、`EngineFolderSection`）: G-7
 - 定跡のビューの操作の行（`BookControls`）: F-35

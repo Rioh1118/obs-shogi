@@ -26,6 +26,10 @@ vi.mock(
   "@/widgets/game-clock/ui/StandClock",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
 );
+vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
+);
 vi.mock("@/pages/AppModalLayer", () => empty);
 vi.mock("@/pages/WelcomeScreen", () => empty);
 vi.mock("@/widgets/analysis-pane/ui/AnalysisPane", () => empty);

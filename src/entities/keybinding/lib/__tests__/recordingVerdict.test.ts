@@ -158,7 +158,9 @@ describe("足せる知らせ", () => {
     expect(verdict("left", "kifu.previous", { entries: removedLeft }).notice).toBe(
       "ドックのタブ列にフォーカスがあるときは、← は「タブを移す」になります。",
     );
-    expect(verdict("enter", "studyPositions.open").notice).toBeNull();
+    expect(verdict("enter", "studyPositions.open").notice).toBe(
+      "局面検索の中では、固定のキーの「開く」が優先されます。",
+    );
     expect(verdict("space", "window.zoom").notice).toBe(
       "設定のプリセットの表にフォーカスがあるときは、Space は「適用する」になります。",
     );

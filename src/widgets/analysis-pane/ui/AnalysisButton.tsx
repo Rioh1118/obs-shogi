@@ -8,6 +8,8 @@ type Props = {
   title?: string;
   /** 2つの状態を切り替えるボタンの、現在の状態。 */
   pressed?: boolean;
+  /** 作業画面の隣にパネルを開くボタンの、パネルの状態。 */
+  expanded?: boolean;
   /** アイコンを塗りつぶす場合に true にする。 */
   filled?: boolean;
   disabled?: boolean;
@@ -20,6 +22,7 @@ export function AnalysisButton({
   label,
   title = label,
   pressed,
+  expanded,
   filled = false,
   disabled,
   onClick,
@@ -32,6 +35,7 @@ export function AnalysisButton({
       disabled={disabled}
       title={title}
       aria-pressed={pressed}
+      aria-expanded={expanded}
     >
       <Icon size={16} fill={filled ? "currentColor" : "none"} aria-hidden="true" />
       <span className="analysis-button__label">{label}</span>

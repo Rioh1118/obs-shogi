@@ -3,6 +3,7 @@ import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { PositionHit } from "@/entities/search";
 import { PositionHitItem } from "@/features/position-search/ui/PositionHitItem";
+import { sidePanelMarker } from "@/shared/ui/side-panel/focusInPanel";
 
 afterEach(cleanup);
 
@@ -25,6 +26,7 @@ function listWith(activeIndex: number, isRowShown = true) {
             loadedAbsPath={null}
             rootDir="/root"
             resolveAbsPath={() => "/root/1.kif"}
+            continuation={{ status: "read", moves: [] }}
             onSelect={() => {}}
             onAccept={() => {}}
           />
@@ -68,4 +70,25 @@ test("フォーカスが無い行が DOM からなくなっても、フォーカ
   rerender(listWith(1, false));
 
   expect(document.activeElement).toBe(screen.getByRole("textbox"));
+});
+
+test("作業画面の隣のパネルでは、フォーカスがパネルの外にある場合に、選択した行へフォーカスを移動しない", () => {
+  const inPanel = (activeIndex: number) => (
+    <>
+      <section {...sidePanelMarker} aria-label="パネル" tabIndex={-1}>
+        {listWith(activeIndex)}
+      </section>
+      <button type="button">盤</button>
+    </>
+  );
+  const { rerender } = render(inPanel(1));
+  screen.getByRole("button", { name: "盤" }).focus();
+
+  rerender(inPanel(0));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "盤" }));
+
+  rerender(inPanel(1));
+  screen.getByRole("region", { name: "パネル" }).focus();
+  rerender(inPanel(0));
+  expect(document.activeElement).toBe(screen.getByRole("option"));
 });

@@ -3,7 +3,6 @@ import CreateFileModal from "@/features/create-file/ui/CreateFileModal";
 import SfenKifuCreateModal from "@/features/create-file/ui/SfenKifuCreateModal";
 import KifuHeaderModal from "@/features/edit-kifu-header/ui/KifuHeaderModal";
 import { FileSearchModal } from "@/features/file-search";
-import PositionSearchModal from "@/features/position-search/ui/PositionSearchModal";
 import SettingsModal from "@/features/settings/ui/SettingsModal";
 import StudyPositionSaveModal from "@/features/study-position-save/ui/StudyPositionSaveModal";
 import StudyPositionsManagerModal from "@/features/study-positions-manager/ui/StudyPositionsManagerModal";
@@ -17,7 +16,6 @@ export const UrlModals = memo(function UrlModals() {
       <CreateFileModal />
       <SfenKifuCreateModal />
       <SettingsModal />
-      <PositionSearchModal />
       <StudyPositionSaveModal />
       <StudyPositionsManagerModal />
       <FileSearchModal />

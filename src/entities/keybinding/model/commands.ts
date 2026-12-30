@@ -25,14 +25,14 @@ export const SCOPE_NAMES: Record<KeybindingScope, string> = {
 /** `scope` より先にキーを受け付ける、内側の範囲を返す */
 export function innerScopes(scope: KeybindingScope): KeybindingScope[] {
   if (scope === "app") return KEYBINDING_SCOPES.filter((s) => s !== "app");
-  if (scope === "workspace") return ["commentNote"];
+  if (scope === "workspace") return ["commentNote", "positionSearch"];
   return [];
 }
 
 /** `scope` が有効な間に、`scope` の後にキーを受け付ける、外側の範囲を返す */
 export function outerScopes(scope: KeybindingScope): KeybindingScope[] {
   if (scope === "app") return [];
-  if (scope === "commentNote") return ["workspace", "app"];
+  if (scope === "commentNote" || scope === "positionSearch") return ["workspace", "app"];
   return ["app"];
 }
 

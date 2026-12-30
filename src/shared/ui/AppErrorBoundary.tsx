@@ -6,6 +6,7 @@ export const BOUNDARY_LABELS = {
   updater: "更新の知らせ",
   shell: "作業画面",
   modal: "モーダル",
+  sidePanel: "作業画面の隣のパネル",
   board: "盤",
   kifuStream: "棋譜一覧",
   analysis: "検討",

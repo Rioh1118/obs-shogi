@@ -86,6 +86,11 @@
     color: index.$color-text-primary;
   }
 
+  &[aria-expanded="true"] {
+    background: index.$surface-selected;
+    color: index.$color-text-primary;
+  }
+
   &:disabled {
     color: index.$color-text-disabled;
     cursor: default;

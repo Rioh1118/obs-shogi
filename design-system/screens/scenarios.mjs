@@ -39,6 +39,11 @@ async function openKifuHeader(page) {
   await settle(page, 400);
 }
 
+async function openPositionSearch(page) {
+  await press(page, '[title^="局面検索"]');
+  await settle(page, 900);
+}
+
 const MAIN_KIFU = ['角換わり.kif'];
 const STUDY_SFEN = FIXTURES.normal.study.positions[0].sfen;
 const LONG_KIFU = ['第12回全国アマチュア将棋選手権大会 決勝トーナメント準決勝 角換わり腰掛け銀同型.kif'];
@@ -578,22 +583,16 @@ export const SCENARIOS = [
       await settle(page, 400);
     }) },
 
-  { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'position-search-long', screen: '局面検索', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
-  { id: 'position-search-watch-lost', screen: '局面検索', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title^="局面検索"]');
-      await settle(page, 900);
-    }) },
+  { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-long', screen: '局面検索', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-watch-lost', screen: '局面検索', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-none', screen: '局面検索', state: '0件', fixture: 'searchNone', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-partial', screen: '局面検索', state: '途中の失敗', fixture: 'searchBroken', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'position-search-moved', screen: '局面検索', state: '盤の局面が変わった', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch, (page) => page.keyboard.press('ArrowRight'), (page) => settle(page, 400)) },
+  { id: 'wide-position-search', screen: '局面検索（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'wide-position-search-long', screen: '局面検索（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), openPositionSearch) },
+  { id: 'wide-position-search-moved', screen: '局面検索（盤を広くする）', state: '盤の局面が変わった', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch, (page) => page.keyboard.press('ArrowRight'), (page) => settle(page, 400)) },
   { id: 'kifu-header', screen: '棋譜の情報を編集', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader) },
   { id: 'kifu-header-long', screen: '棋譜の情報を編集', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU), openKifuHeader) },
   { id: 'kifu-header-refused', screen: '棋譜の情報を編集', state: '入力の断り', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {

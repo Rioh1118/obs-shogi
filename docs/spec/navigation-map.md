@@ -17,18 +17,17 @@
 
 ## モーダル
 
-`AppModalLayer` は、12個のモーダルとダイアログのコンポーネントを、開いているかどうかに関係なく、常にマウントする。それぞれのコンポーネントが、開く条件を判定して、閉じている間は何も描画しない。そのため、コンポーネントの中の状態は、閉じても残る。残さない状態を破棄する方法は、コンポーネントごとに異なる。
+`AppModalLayer` は、11個のモーダルとダイアログのコンポーネントを、開いているかどうかに関係なく、常にマウントする。それぞれのコンポーネントが、開く条件を判定して、閉じている間は何も描画しない。そのため、コンポーネントの中の状態は、閉じても残る。残さない状態を破棄する方法は、コンポーネントごとに異なる。
 
-- 内容のコンポーネントを、開いている間だけマウントする: 設定、棋譜の作成、課題局面からの棋譜の作成、局面検索、課題局面の保存と編集、棋譜検索、対局の開始
+- 内容のコンポーネントを、開いている間だけマウントする: 設定、棋譜の作成、課題局面からの棋譜の作成、課題局面の保存と編集、棋譜検索、対局の開始
 - 開いた時点で、入力欄の値を設定し直す: 棋譜の情報
 - 内容のコンポーネントを、開いている間と、`returnTo` がそのモーダルを指す間だけマウントする: 課題局面の一覧。他のモーダルを開いて戻るまで、絞り込みの条件と選択を残すためである
 
-12個の内訳は次のとおりである。
+11個の内訳は次のとおりである。
 
-- URL の `modal=` で開くモーダル: 9個。値は `ModalType` が定義する
+- URL の `modal=` で開くモーダル: 8個。値は `ModalType` が定義する
   - `settings`: 設定（`docs/spec/screens/settings.md`）
   - `create-file`: 棋譜の作成（`docs/spec/screens/create-file.md`）
-  - `position-search`: 局面検索（`docs/spec/screens/position-search.md`）
   - `study-position-save`: 課題局面の保存と編集（`docs/spec/screens/study-positions.md`）
   - `study-positions`: 課題局面の一覧（`docs/spec/screens/study-positions.md`）
   - `sfen-kifu-create`: 課題局面からの棋譜の作成（`docs/spec/screens/create-file.md`）
@@ -49,11 +48,19 @@ URL で開くモーダルを追加する場合は、`ModalType` に値を追加�
 - モーダルのエラーバウンダリの `resetKeys` には、`location.key` と、URL で開かないダイアログの状態（`conflict`、`kifuError`）を指定する。URL で開かないダイアログを追加した場合は、その状態も指定する。指定しないと、エラーが発生した後に、全部のモーダルを開けなくなる
 - モーダルのコンポーネントは、`params.modal === "<値>"` の形式で、開く条件を判定する。`src/__tests__/modalTypes.test.ts` が、この形式で、値ごとの表示する箇所を検索する
 
+## パネル
+
+`WorkspacePanels` は、作業画面の右の列に表示するパネルを、`app-layout__main` の中に表示する。パネルは1個で、モーダルと同じ `modal=` で開く。`modal=` の値は1つなので、パネルとモーダルを同時に表示しない。モーダルを開くと、パネルを閉じる。
+
+- `position-search`: 局面検索（`docs/spec/screens/position-search.md`）
+
+パネルを開いている間も、盤と、作業画面の操作に割り当てたキーを使用できる。
+
 ## URL のパラメータ
 
 `URLParams` が定義するパラメータは次の7つである。
 
-- `modal`: 開いているモーダル。値は `ModalType` である
+- `modal`: 開いているモーダルまたはパネル。値は `ModalType` である
 - `tab`: 設定のモーダルのタブ（`engine`、`display`、`keybindings`、`workspace`、`update`）と、棋譜の作成のモーダルのタブ（`create`、`import`）。値は `TabType` である
 - `dir`: 棋譜の作成のモーダルの、保存先のフォルダ
 - `sfen`: 局面検索、課題局面の保存と編集、課題局面からの棋譜の作成が使用する局面

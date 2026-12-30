@@ -43,7 +43,7 @@
 - `startAnalysis` と `stopAnalysis` という名前が、Tauri コマンドを呼び出す関数（`src/entities/analysis/api/tauri.ts`）と、Context の操作（`src/entities/analysis/model/provider.tsx`）の両方にある
 - TypeScript の `StartRefusal`（`src/entities/game-session/model/types.ts`）は、対局の開始の拒否を指す。Rust の `StartRefusal` は検討の開始の拒否を指す。TypeScript の名前を `GameStartRefusal` に変更する
 - TypeScript が USI のオプションの名前を記載している（`src/features/settings/lib/optionRows.ts`、`src/features/settings/ui/engine-tab/PresetRow.tsx`、`src/entities/engine-presets/model/multiPv.ts`）。プリセットの一覧の見出しの `Threads` と `Hash`（`src/features/settings/ui/engine-tab/PresetTable.tsx`）も英語である
-- 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）、局面検索で索引がパスを返さない行の `path unknown`（`src/features/position-search/ui/PositionHitItem.tsx`）である。`path unknown` を拒否の文「この棋譜の場所が分かりません」に統一するかどうかを決定する
+- 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）である。
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
 - ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
 - 課題局面の一覧から、局面検索、保存と編集、棋譜の作成のモーダルを開いて戻ると、一覧のスクロールの位置が先頭に戻る（`src/features/study-positions-manager/ui/StudyPositionsManager.tsx`）。選択は残るので、選択した行が表示範囲の外にある場合がある。`j` または `k` で選択を移動すると、選択した行を表示する

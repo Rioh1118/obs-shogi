@@ -63,6 +63,10 @@ function counter(name: string) {
 }
 
 vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
+);
+vi.mock(
   "@/pages/AppModalLayer",
   () => counter("modalLayer") satisfies typeof import("@/pages/AppModalLayer"),
 );

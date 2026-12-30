@@ -45,6 +45,10 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
 });
 
 vi.mock(
+  "@/pages/WorkspacePanels",
+  () => ({ WorkspacePanels: () => <></> }) satisfies typeof import("@/pages/WorkspacePanels"),
+);
+vi.mock(
   "@/pages/AppModalLayer",
   () => ({ default: () => <></> }) satisfies typeof import("@/pages/AppModalLayer"),
 );

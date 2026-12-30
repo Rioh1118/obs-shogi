@@ -39,6 +39,24 @@ vi.mock("@/entities/kifu/lib/advanceWithPlan", () => ({
 
 const { default: PositionSearchContinuation } =
   await import("@/features/position-search/ui/PositionSearchContinuation");
+const { useContinuation } = await import("@/features/position-search/model/useContinuation");
+
+function Reader({
+  activeHit,
+  prefetchAbsPath,
+  resolveAbsPath,
+}: {
+  activeHit: PositionHit | null;
+  prefetchAbsPath: string | null;
+  resolveAbsPath: (h: PositionHit) => string | null;
+}) {
+  const abs = activeHit && resolveAbsPath(activeHit);
+  return (
+    <PositionSearchContinuation
+      continuation={useContinuation(activeHit, abs, prefetchAbsPath, 5)}
+    />
+  );
+}
 
 const PAST_DEBOUNCE_MS = 200;
 
@@ -59,11 +77,10 @@ function view(
   prefetchHit: PositionHit | null = null,
 ) {
   return (
-    <PositionSearchContinuation
+    <Reader
       activeHit={activeHit}
       prefetchAbsPath={prefetchHit ? absOf(prefetchHit) : null}
       resolveAbsPath={resolveAbsPath}
-      ply={5}
     />
   );
 }
@@ -194,7 +211,7 @@ describe("選択が外れたとき", () => {
     });
 
     expect(buildPlayer).not.toHaveBeenCalled();
-    expect(v.container.textContent).toContain("（続きなし）");
+    expect(v.container.textContent).toContain("続きの手はありません");
   });
 });
 

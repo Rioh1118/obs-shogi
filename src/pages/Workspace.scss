@@ -78,3 +78,30 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
     border-bottom: 1px solid index.$stroke-weak;
   }
 }
+
+// 右の列を、作業画面の隣のパネル（`SidePanel`）が使用する
+.app-layout__main:has(> .side-panel) {
+  .workspace__kifuPane {
+    display: none;
+  }
+
+  .workspace--standard {
+    grid-template:
+      "board" minmax(0, 1fr)
+      "dock" var(--dock-h) / minmax(0, 1fr);
+  }
+
+  .workspace--wide-board {
+    flex: none;
+    width: calc(var(--board-w) + #{index.$board-pane-pad-x});
+    grid-template: "board" minmax(0, 1fr) / minmax(0, 1fr);
+
+    .workspace__dock {
+      display: none;
+    }
+
+    ~ .side-panel {
+      flex: 1;
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { useGamePosition } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { useMateSearch } from "@/entities/mate-search";
 import { useBoardOrientation } from "@/features/board-orientation";
+import { usePositionSearchToggle } from "@/features/position-search/model/usePositionSearchToggle";
 import { useEngineSfen } from "@/features/trial-board";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { canToggleMateSearch } from "@/widgets/analysis-pane/lib/mateSearchToggle";
@@ -14,6 +15,7 @@ export function useAnalysisCommands(): void {
   const { toggle: togglePov } = useBoardOrientation();
   const analysis = useAnalysisToggle();
   const mate = useMateSearch();
+  const positionSearch = usePositionSearchToggle();
   const hasPosition = !!view.currentSfen;
   const { sfen: engineSfen } = useEngineSfen();
 
@@ -24,7 +26,7 @@ export function useAnalysisCommands(): void {
       run: () => void mate.toggle(),
       canRun: () => canToggleMateSearch(mate.state, mate.availability, engineSfen),
     },
-    "positionSearch.open": { run: () => openModal("position-search"), canRun: () => hasPosition },
+    "positionSearch.open": { run: positionSearch.toggle, canRun: () => hasPosition },
     "studyPositionSave.open": {
       run: () => openModal("study-position-save"),
       canRun: () => hasPosition,

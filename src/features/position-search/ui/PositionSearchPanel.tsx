@@ -1,9 +1,9 @@
 import { useCallback } from "react";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { usePositionHitNavigation } from "@/features/position-search/model/usePositionHitNavigation";
-import PositionSearchDialog from "@/features/position-search/ui/PositionSearchDialog";
+import OpenedPositionSearch from "@/features/position-search/ui/OpenedPositionSearch";
 
-export default function PositionSearchModal() {
+export default function PositionSearchPanel() {
   const { params, closeModal } = useURLParams();
   const { startNavigationToHit } = usePositionHitNavigation();
 
@@ -12,7 +12,8 @@ export default function PositionSearchModal() {
 
   return (
     params.modal === "position-search" && (
-      <PositionSearchDialog
+      <OpenedPositionSearch
+        key={params.sfen}
         urlSfen={params.sfen}
         startNavigationToHit={startNavigationToHit}
         onClose={close}
