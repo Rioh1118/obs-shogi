@@ -56,8 +56,6 @@ function FileSearchRow({ hit, id, active, onSelect, onOpenSelected }: Props) {
   const nameStart = relPath.lastIndexOf("/") + 1;
   const hasPlayers = info !== null && (info.sente !== null || info.gote !== null);
 
-  // 1回目のクリックで、前に選択していた行の高さが小さくなって、2回目のクリックが別の行に届く場合がある。
-  // そのため、2回目のクリックは、届いた行ではなく、選択している棋譜を開く。
   const handleClick = (e: MouseEvent) => {
     if (e.detail >= 2) onOpenSelected();
     else onSelect(path);

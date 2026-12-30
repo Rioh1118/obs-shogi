@@ -3,6 +3,7 @@ import { useEngine } from "@/entities/engine";
 import { useGamePosition } from "@/entities/game";
 import { isInGame, useGameSession } from "@/entities/game-session";
 import { useMateSearch } from "@/entities/mate-search";
+import { useDockView } from "@/features/dock-view";
 import { useEngineSfen } from "@/features/trial-board";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { canToggleAnalysis, engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
@@ -21,7 +22,8 @@ export function useAnalysisToggle() {
   const { state, startAnalysis, stopAnalysis } = useAnalysisStatus();
   const { slowStart } = useEngine();
   const { view: session } = useGameSession();
-  const { params, updateParams } = useURLParams();
+  const { updateParams } = useURLParams();
+  const { active: dockView } = useDockView();
   const view = useGamePosition();
   const status = useEngineStatus(view.currentSfen);
   const mate = useMateSearch();
@@ -34,7 +36,7 @@ export function useAnalysisToggle() {
       if (isAnalyzing) {
         await stopAnalysis();
       } else {
-        if (params.dock === "play" && !isInGame(session)) updateParams({ dock: "analysis" });
+        if (dockView === "play" && !isInGame(session)) updateParams({ dock: "analysis" });
         await startAnalysis();
       }
     } catch (error) {

@@ -34,6 +34,10 @@
     &--active {
       @include index.tab-on;
     }
+
+    @container dock (max-width: 46rem) {
+      padding: 0 index.$space-2;
+    }
   }
 
   &__body {

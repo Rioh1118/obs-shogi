@@ -32,13 +32,17 @@
     justify-content: center;
     padding: 0 index.$space-4;
     pointer-events: none;
+
+    // パネルのボタンの行に重ねない
+    &[data-notice-anchor="sidePanel"] {
+      bottom: calc(var(--bottom-bands-h) + 6.4rem);
+    }
   }
 }
 
 .notice-toast {
   max-width: 64rem;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   column-gap: index.$space-2;
   padding: index.$space-1 index.$space-2 index.$space-1 index.$space-4;
@@ -55,6 +59,11 @@
   &__icon {
     flex: none;
     color: index.$color-danger;
+  }
+
+  &__title {
+    flex: none;
+    max-width: 20em;
   }
 
   &__text {

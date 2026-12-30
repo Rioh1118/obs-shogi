@@ -13,7 +13,7 @@ import { SField, SInput } from "@/features/settings/ui/kit";
 import AnalysisSection from "@/features/settings/ui/engine-preset-dialog/sections/AnalysisSection";
 import EngineSettingsSection from "@/features/settings/ui/engine-preset-dialog/sections/EngineSettingsSection";
 import UsedFilesSection from "@/features/settings/ui/engine-preset-dialog/sections/UsedFilesSection";
-import { isUnmodified } from "@/shared/lib/keyEvent";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import Button from "@/shared/ui/Button/Button";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import IconButton from "@/shared/ui/IconButton";
@@ -75,6 +75,7 @@ export function PresetEditPanel({ presetId, onEdit, onClose }: Props) {
 
   const closeOnEscape = (e: KeyboardEvent) => {
     if (e.key !== "Escape" || e.defaultPrevented || !isUnmodified(e)) return;
+    if (isImeComposing(e.nativeEvent)) return;
     e.preventDefault();
     close();
   };

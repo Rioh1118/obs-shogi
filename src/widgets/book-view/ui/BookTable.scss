@@ -95,12 +95,50 @@
     width: 12rem;
   }
 
+  @container dock (max-width: 72rem) {
+    &__th--move {
+      width: 8rem;
+    }
+    &__th--num {
+      width: 6.4rem;
+    }
+    &__th--count {
+      width: 12rem;
+    }
+    &__th--ponder {
+      width: 8rem;
+    }
+  }
+
   th.book-table__th--num,
   th.book-table__th--count,
   td.book-table__num,
   td.book-table__count {
     padding-right: index.$space-4;
     text-align: right;
+  }
+
+  // 「この先」を読める幅がない場合は、「応手」の列を表示しない
+  @container dock (max-width: 46rem) {
+    &__th--move {
+      width: 7.2rem;
+    }
+    th.book-table__th--num,
+    th.book-table__th--count,
+    td.book-table__num,
+    td.book-table__count {
+      padding-right: index.$space-2;
+    }
+    &__th--num {
+      width: 5.6rem;
+    }
+    &__th--count {
+      width: 8.8rem;
+    }
+    &__th--ponder,
+    &__row > :nth-child(5) {
+      display: none;
+    }
   }
 
   td {

@@ -682,7 +682,7 @@ FIXTURES.searchBroken = {
   search: { ...FIXTURES.normal.search, error: '索引を読めませんでした（権限がありません）' },
 };
 
-for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard', 'notices']) {
+for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard', 'notices', 'bookTabLong']) {
   const fixture = FIXTURES[name];
   FIXTURES[`${name}WideBoard`] = {
     ...fixture,

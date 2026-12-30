@@ -25,6 +25,7 @@ const game = {
 };
 const handlers = vi.hoisted(() => ({ seen: {} as Record<string, { canRun?: () => boolean }> }));
 const status = { value: "standing-by" as EngineStatus };
+const dock = vi.hoisted(() => ({ lastTab: null as string | null }));
 const mate = {
   state: { phase: "closed" as const },
   ownsTable: false,
@@ -40,6 +41,16 @@ vi.mock("@/entities/game-session", async (importOriginal) => {
     useGameSession: (() => ({ view: { kind: "idle" } })) as unknown as typeof actual.useGameSession,
   };
   return mocked satisfies typeof import("@/entities/game-session");
+});
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = {
+    ...actual,
+    useAppConfig: (() => ({
+      config: { root_dir: null, engine_root: null, dock_last_tab: dock.lastTab },
+    })) as unknown as typeof actual.useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config");
 });
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
   const mocked = {
@@ -126,6 +137,7 @@ beforeEach(() => {
   game.changedInTrial = false;
   status.value = "standing-by";
   mate.ownsTable = false;
+  dock.lastTab = null;
 });
 
 afterEach(() => {
@@ -178,6 +190,23 @@ describe("検討を開始・中断する", () => {
     expect(await pressCtrl("r")).toEqual({ prevented: false });
     expect(analysis.startAnalysis).not.toHaveBeenCalled();
     expect(analysis.stopAnalysis).not.toHaveBeenCalled();
+  });
+
+  test("前回の設定で「対局」のタブを表示している場合も、「検討」のタブに切り替える", async () => {
+    dock.lastTab = "play";
+    mount();
+
+    await pressCtrl("r");
+    expect(new URLSearchParams(seen.search).get("dock")).toBe("analysis");
+  });
+
+  test("ほかのタブを表示している場合は、タブを切り替えない", async () => {
+    dock.lastTab = "book";
+    mount();
+
+    await pressCtrl("r");
+    expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(seen.search).get("dock")).toBeNull();
   });
 
   test("詰み探索が表を持つ間は、操作列の ▶ と同じく表を検討に返して始める", async () => {

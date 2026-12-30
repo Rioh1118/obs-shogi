@@ -257,6 +257,16 @@ const renameTwice = async (page) => {
   await renameKifu(page, '相掛かり2.kif');
 };
 
+const openRecentBook = async (page) => {
+  await press(page, page.locator('.book-empty__item').first());
+  await settle(page, 600);
+};
+
+const openPositionSave = async (page) => {
+  await press(page, '[title^="局面を保存"]');
+  await settle(page, 700);
+};
+
 const askDelete = (name) => async (page) => {
   await page.locator('.node-box').filter({ hasText: name }).first().click({ button: 'right' });
   await page.locator('.context-menu__item', { hasText: '削除' }).click();
@@ -679,6 +689,11 @@ export const SCENARIOS = [
       await press(page, page.getByRole('button', { name: '結果を閉じる' }));
       await settle(page, 300);
     }) },
+  { id: 'wide-dock-book-game', screen: 'ドックの右端（盤を広くする）', state: '定跡のタブ・長い名前・対局中・検討中', fixture: 'bookTabLongWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openRecentBook, startAnalysis, startGame, gameTurn, showDockTab('定跡')) },
+  { id: 'wide-dock-analysis-game', screen: 'ドックの右端（盤を広くする）', state: '検討のタブ・対局中・検討していない', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startGame, gameTurn, showDockTab('検討')) },
+  { id: 'dock-actions-book-panel', screen: 'ドックの右端', state: '定跡のタブ・対局中・局面検索のパネル', fixture: 'bookTabLong', url: APP, steps: then(open(MAIN_KIFU, 24), openRecentBook, startGame, gameTurn, showDockTab('定跡'), openPositionSearch) },
+  { id: 'wide-play-over-search', screen: '対局のタブ（盤を広くする）', state: '局面検索のパネルを開いたまま終局', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startGame, gameTurn, openPositionSearch, gameOver) },
+  { id: 'wide-play-over-save', screen: '対局のタブ（盤を広くする）', state: '局面の保存のパネルを開いたまま終局', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), startGame, gameTurn, openPositionSave, gameOver) },
   { id: 'dock-actions-analysis-game', screen: 'ドックの右端', state: '検討のタブ・対局中・検討中', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, startGame, gameTurn, showDockTab('検討')) },
   {
     id: 'dock-actions-book-game',
@@ -686,10 +701,7 @@ export const SCENARIOS = [
     state: '定跡のタブ・長い名前・対局中・検討中',
     fixture: 'bookTabLong',
     url: APP,
-    steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, page.locator('.book-empty__item').first());
-      await settle(page, 600);
-    }, startAnalysis, startGame, gameTurn, showDockTab('定跡')),
+    steps: then(open(MAIN_KIFU, 24), openRecentBook, startAnalysis, startGame, gameTurn, showDockTab('定跡')),
   },
   { id: 'trend-engines', screen: '推移のタブ', state: 'エンジン同士の棋譜（線2本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジン同士の対局.kif'], 62) },
   { id: 'trend-human', screen: '推移のタブ', state: '人対エンジンの棋譜（線1本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジンとの対局.kif'], 62) },
@@ -859,6 +871,8 @@ export const SCENARIOS = [
   { id: 'notice-panel', screen: '通知のバー', state: '局面検索のパネル', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
   { id: 'notice-passing', screen: '自動で閉じる通知', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
   { id: 'notice-passing-band', screen: '自動で閉じる通知', state: '通知のバーがある', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'notice-update-panel', screen: '通知のバー', state: '更新のバーと同時・局面検索のパネル', fixture: 'noticesUpdate', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'wide-notice-comment', screen: '通知のバー（盤を広くする）', state: 'コメントの付箋', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openComment) },
   { id: 'wide-notice', screen: '通知のバー（盤を広くする）', state: '3件以上', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24)) },
   { id: 'wide-notice-panel', screen: '通知のバー（盤を広くする）', state: '局面検索のパネル', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
   { id: 'wide-notice-passing', screen: '自動で閉じる通知（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },

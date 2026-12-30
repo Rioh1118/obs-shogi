@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
+  bottomBandsTop,
   computeAnchoredPos,
   moveGeometry,
   resizeGeometry,
@@ -100,5 +101,50 @@ describe("上の帯の下端より上には置かない", () => {
     expect(resizeGeometry(note, "n", { dx: 0, dy: -500 }, TITLEBAR_BOTTOM).top).toBe(
       TITLEBAR_BOTTOM + 4,
     );
+  });
+});
+
+describe("下の通知のバーには重ねない", () => {
+  const FLOOR = 680;
+  const note = { top: 100, left: 100, width: 300, height: 200 };
+
+  test("下に置くときは、バーの上端までの高さに収める", () => {
+    expect(computeAnchoredPos(anchorAt(100), 300, 0, FLOOR)).toMatchObject({
+      top: 138,
+      maxHeight: FLOOR - 138 - 8,
+    });
+  });
+
+  test("バーの上に十分な高さがなければ、要素の上に置く", () => {
+    expect(computeAnchoredPos(anchorAt(500), 300, 0, FLOOR)).toMatchObject({
+      bottom: VIEWPORT.height - 500 + 8,
+      placement: "top",
+    });
+  });
+
+  test("要素がバーの裏に流れても、付箋はバーの上に置く", () => {
+    expect(computeAnchoredPos(anchorAt(5000), 300, 0, FLOOR)).toMatchObject({
+      bottom: VIEWPORT.height - FLOOR + 8,
+      placement: "top",
+    });
+  });
+
+  test("移動と大きさの変更でも、バーの上端を超えない", () => {
+    const offset = { dx: 0, dy: 5000 };
+    expect(moveGeometry(note, offset, 0, FLOOR).top).toBe(FLOOR - note.height - 4);
+    expect(resizeGeometry(note, "s", offset, 0, FLOOR).height).toBe(FLOOR - note.top - 4);
+  });
+
+  test("バーの上端は、通知と更新のバーの高さから計算する", () => {
+    const { style } = document.documentElement;
+    expect(bottomBandsTop()).toBe(VIEWPORT.height);
+    style.setProperty("--notice-bands-h", "40px");
+    style.setProperty("--update-band-h", "36px");
+    try {
+      expect(bottomBandsTop()).toBe(VIEWPORT.height - 76);
+    } finally {
+      style.removeProperty("--notice-bands-h");
+      style.removeProperty("--update-band-h");
+    }
   });
 });

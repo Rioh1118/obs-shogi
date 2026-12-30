@@ -108,8 +108,6 @@
     display: none;
   }
 
-  // WCAG の達成基準 1.4.3 で、太字の24pxは大きい文字に該当して 3:1、18pxは 4.5:1 が必要になる。赤い数字は 4.5:1 を
-  // 満たさないので、小さくするのは、時間の桁がある表示だけにする。
   @container (max-width: 12rem) {
     &__main--hours {
       font-size: index.$font-title;

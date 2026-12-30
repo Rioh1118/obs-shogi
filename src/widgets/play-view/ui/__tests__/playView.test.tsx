@@ -30,12 +30,15 @@ const state = vi.hoisted(() => ({
   view: { kind: "idle", eventsUnavailable: null } as unknown,
   record: null as unknown,
   elsewhere: false,
+  modal: undefined as string | undefined,
+  layout: "standard" as "standard" | "wide-board",
 }));
 const spies = vi.hoisted(() => ({
   resign: vi.fn(),
   abort: vi.fn(),
   openModal: vi.fn(),
   updateParams: vi.fn(),
+  closeModal: vi.fn(),
   openRecord: vi.fn(),
   notify: vi.fn(),
 }));
@@ -51,6 +54,12 @@ vi.mock("@/entities/game-session", async (importOriginal) => {
     })) as unknown as typeof actual.useGameSession,
   };
   return mocked satisfies typeof import("@/entities/game-session");
+});
+
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = { ...actual, useWorkspaceLayout: () => state.layout };
+  return mocked satisfies typeof import("@/entities/app-config");
 });
 
 vi.mock("@/features/game-record", async (importOriginal) => {
@@ -83,6 +92,8 @@ vi.mock("@/shared/lib/router/useURLParams", async (importOriginal) => {
     useURLParams: (() => ({
       openModal: spies.openModal,
       updateParams: spies.updateParams,
+      closeModal: spies.closeModal,
+      params: { modal: state.modal },
     })) as unknown as typeof actual.useURLParams,
   };
   return mocked satisfies typeof import("@/shared/lib/router/useURLParams");
@@ -373,6 +384,49 @@ describe("終局した時の、対局のタブの表示", () => {
     state.view = ended("g2");
     rerender(<Host />);
     expect(spies.updateParams).toHaveBeenCalledTimes(2);
+  });
+
+  const endWith = (layout: "standard" | "wide-board", modal: string | undefined) => {
+    state.layout = layout;
+    state.modal = modal;
+    state.view = over({ winner: "black", reason: "resign", detail: null });
+    render(<Host />);
+    state.layout = "standard";
+    state.modal = undefined;
+  };
+
+  test.each([
+    ["standard", undefined],
+    ["wide-board", undefined],
+    ["standard", "position-search"],
+    ["standard", "study-position-save"],
+  ] as const)("ドックが見える場合（%s、%s）は、通知しない", (layout, modal) => {
+    endWith(layout, modal);
+
+    expect(spies.updateParams).toHaveBeenCalledExactlyOnceWith({ dock: "play" });
+    expect(spies.notify).not.toHaveBeenCalled();
+  });
+
+  test("局面検索のパネルがドックを隠している場合は、パネルを閉じて結果を表示する", () => {
+    endWith("wide-board", "position-search");
+
+    expect(spies.closeModal).toHaveBeenCalledExactlyOnceWith({
+      skipReturn: true,
+      also: { dock: "play" },
+    });
+    expect(spies.updateParams).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["wide-board", "study-position-save"],
+    ["standard", "settings"],
+  ] as const)("入力を失う可能性がある画面（%s、%s）は閉じないで、通知する", (layout, modal) => {
+    endWith(layout, modal);
+
+    expect(spies.closeModal).not.toHaveBeenCalled();
+    expect(spies.notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ title: "対局が終了しました" }),
+    );
   });
 });
 

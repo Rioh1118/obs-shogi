@@ -174,7 +174,7 @@
 - `useWindowActions` と `CloseGuard`: F-45、F-46
 - `useCopyText`: F-47
 - `useOpenOfficialSite`: F-48
-- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchModal`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
+- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchPanel`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
 
 失敗ではない結果を通知するコードは、2つある。`KeybindingsTab` は、「初期値に戻す」で他の操作から削除した割り当てを、`info` の自動で閉じる通知で表示する。`PresetsFileBridge` は、プリセットのファイルを移動したことを、`info` の自動で閉じる通知で表示する。
 
@@ -197,7 +197,7 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - 設定の画面の「局面検索の索引」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
 - 「エンジン」のタブの節の中の表示（`FolderNextStep`、`EngineFolderSection`）: G-7
 - 定跡のビューの操作の行（`BookControls`）: F-35
-- 対局を開始するパネルの中の表示（`GameStartDialog`）: F-24、F-27
+- 対局を開始するパネルの中の表示（`GameStartPanel`）: F-24、F-27
 - 終局の結果（`GameResult`）: F-19、F-23
 - 更新の通知（`UpdaterScreen`）: G-8
 - エラーバウンダリの代わりの表示（`AppErrorBoundary`、`RootErrorFallback`）: G-3

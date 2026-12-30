@@ -3,13 +3,15 @@ import { useEffect, useLayoutEffect, type RefObject } from "react";
 /** 通知を重ねる領域の種類。数値が大きい種類を優先する */
 const PRIORITY = { sidePanel: 0, workspace: 1, page: 2 } as const;
 
-type Anchor = { element: HTMLElement; priority: number };
+type AnchorKind = keyof typeof PRIORITY;
+
+type Anchor = { element: HTMLElement; kind: AnchorKind };
 
 const anchors = new Set<Anchor>();
 const listeners = new Set<() => void>();
 
 type AnchorOptions = {
-  kind: keyof typeof PRIORITY;
+  kind: AnchorKind;
   isActive?: boolean;
 };
 
@@ -25,7 +27,7 @@ export function useNoticeAnchor(
   useEffect(() => {
     const element = ref.current;
     if (!element || !isActive) return;
-    const anchor = { element, priority: PRIORITY[kind] };
+    const anchor = { element, kind };
     anchors.add(anchor);
     listeners.forEach((listener) => listener());
     return () => {
@@ -35,23 +37,24 @@ export function useNoticeAnchor(
   }, [ref, kind, isActive]);
 }
 
-function anchorRect(): DOMRect | undefined {
+function currentAnchor(): { kind: AnchorKind; rect: DOMRect } | undefined {
   return [...anchors]
-    .sort((a, b) => b.priority - a.priority)
-    .map(({ element }) => element.getBoundingClientRect())
-    .find(({ width }) => width > 0);
+    .sort((a, b) => PRIORITY[b.kind] - PRIORITY[a.kind])
+    .map(({ element, kind }) => ({ kind, rect: element.getBoundingClientRect() }))
+    .find(({ rect }) => rect.width > 0);
 }
 
-/** 通知の要素の左右の端を、登録した領域に合わせる。領域がない場合は、ウィンドウの幅にする。 */
+/** 通知の要素の左右の端を、登録した領域に合わせる。領域がない場合は、ウィンドウの幅にする。領域の種類を `data-notice-anchor` に設定する。 */
 export function useAlignToNoticeAnchor(ref: RefObject<HTMLElement | null>, isShown: boolean): void {
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !isShown) return;
 
     const align = () => {
-      const rect = anchorRect();
-      element.style.left = rect ? `${rect.left}px` : "0px";
-      element.style.right = rect ? `${window.innerWidth - rect.right}px` : "0px";
+      const anchor = currentAnchor();
+      element.style.left = anchor ? `${anchor.rect.left}px` : "0px";
+      element.style.right = anchor ? `${window.innerWidth - anchor.rect.right}px` : "0px";
+      element.dataset.noticeAnchor = anchor?.kind ?? "window";
     };
     const observer = new ResizeObserver(align);
     const observeAnchors = () => {

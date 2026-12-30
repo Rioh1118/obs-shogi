@@ -8,6 +8,7 @@ import { usePositionFilters } from "@/features/study-positions-manager/model/use
 import { usePositionSelection } from "@/features/study-positions-manager/model/usePositionSelection";
 import { useRevealSelectedRow } from "@/features/study-positions-manager/model/useRevealSelectedRow";
 import PositionDetail from "@/features/study-positions-manager/ui/PositionDetail";
+import type { EditProgress } from "@/features/study-positions-manager/ui/PositionEdit";
 import PositionList from "@/features/study-positions-manager/ui/PositionList";
 import PositionListTools from "@/features/study-positions-manager/ui/PositionListTools";
 import { StudyPositionsMessage } from "@/features/study-positions-manager/ui/StudyPositionsMessage";
@@ -45,21 +46,33 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
   const { index, selected, select, move } = usePositionSelection(filters.visible);
   const deletion = usePositionDeletion(filters.visible, select);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editProgress, setEditProgress] = useState<EditProgress>("unchanged");
+  const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const rootRef = useRef<HTMLElement>(null);
   const listRef = useRevealSelectedRow(index);
 
-  // 保存すると、編集している課題局面が、絞り込みの条件に合わなくなる場合がある
   const editing = positions.find((p) => p.id === editingId) ?? null;
   const shown = editing ?? selected;
   const isEditing = editing !== null;
 
   const back = () => closeModal();
+  const isSaving = isEditing && editProgress === "saving";
   const closeEdit = () => {
     select(editingId);
     setEditingId(null);
     rootRef.current?.focus();
+  };
+  const closeByEscape = () => {
+    if (isSaving) return;
+    if (isEditing) closeEdit();
+    else back();
+  };
+  const leave = () => {
+    if (isSaving) return;
+    if (isEditing && editProgress === "changed") setIsConfirmingLeave(true);
+    else back();
   };
 
   const clearFilters = () => {
@@ -87,7 +100,6 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
   );
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    // 削除の確認のキーのイベントは、React のツリーに従って、ここに届く
     if (!e.currentTarget.contains(e.target as Node) || e.defaultPrevented) return;
     if (isEditing || isTextField(e.target) || !isUnmodified(e)) return;
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -100,7 +112,7 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
   const isFailed = !isLoaded && error !== null;
 
   return (
-    <Modal onClose={isEditing ? closeEdit : back} label="課題局面" variant="page">
+    <Modal onClose={closeByEscape} label="課題局面" variant="page">
       <section
         className="sp-manager"
         ref={rootRef}
@@ -109,7 +121,7 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
         data-initial-focus
         aria-label="課題局面"
       >
-        <PageHead title="課題局面" onBack={back} />
+        <PageHead title="課題局面" onBack={leave} />
 
         <div className="sp-manager__body">
           <div className="sp-manager__left" inert={isEditing}>
@@ -150,6 +162,7 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
                   openModal("create-file", { sfen: shown.sfen, returnTo: "study-positions" })
                 }
                 onEdit={() => setEditingId(shown.id)}
+                onEditProgress={setEditProgress}
                 onEditClose={closeEdit}
                 onDelete={() => deletion.ask(shown)}
               />
@@ -157,6 +170,16 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
           </div>
         </div>
 
+        {isConfirmingLeave && (
+          <ConfirmDialog
+            title="変更を保存していません"
+            subtitle="課題局面の変更は、続けると失われます。"
+            confirmLabel="保存しないで続ける"
+            cancelLabel="編集に戻る"
+            onConfirm={back}
+            onCancel={() => setIsConfirmingLeave(false)}
+          />
+        )}
         {deletion.target && (
           <ConfirmDialog
             title={`「${titleOf(deletion.target)}」を削除しますか？`}

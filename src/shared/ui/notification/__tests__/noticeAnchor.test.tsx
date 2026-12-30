@@ -30,6 +30,8 @@ const edges = () => {
   return [left, right];
 };
 
+const anchorKind = () => document.querySelector<HTMLElement>(".band")!.dataset.noticeAnchor;
+
 beforeEach(() => {
   vi.stubGlobal("innerWidth", 1000);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -105,4 +107,26 @@ test("画面全体のモーダルは、登録した順序に関係なく優先�
     </>,
   );
   expect(edges()).toEqual(["0px", "0px"]);
+});
+
+test("合わせた領域の種類を属性に設定する", () => {
+  const { rerender } = render(<Band />);
+  expect(anchorKind()).toBe("window");
+
+  rerender(
+    <>
+      <Band />
+      <Anchor name="panel" kind="sidePanel" />
+    </>,
+  );
+  expect(anchorKind()).toBe("sidePanel");
+
+  rerender(
+    <>
+      <Band />
+      <Anchor name="panel" kind="sidePanel" />
+      <Anchor name="dock" kind="workspace" />
+    </>,
+  );
+  expect(anchorKind()).toBe("workspace");
 });

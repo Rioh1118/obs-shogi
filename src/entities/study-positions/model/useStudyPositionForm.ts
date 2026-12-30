@@ -85,5 +85,17 @@ export function useStudyPositionForm(
     await commit(() => deletePosition(record.id), "deleted", "削除できませんでした。");
   };
 
-  return { record, form, change, isBusy, isSaving: running === "saved", error, save, remove };
+  const isChanged = JSON.stringify(form) !== JSON.stringify(formOf(record));
+
+  return {
+    record,
+    form,
+    change,
+    isChanged,
+    isBusy,
+    isSaving: running === "saved",
+    error,
+    save,
+    remove,
+  };
 }

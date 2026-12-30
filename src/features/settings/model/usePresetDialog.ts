@@ -132,7 +132,10 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
       setErrors(fieldErrors);
       return false;
     }
-    return updatePreset(presetId, presetPatchOf(draft));
+    dispatch({ type: "saveStarted" });
+    const isSaved = await updatePreset(presetId, presetPatchOf(draft));
+    if (!isSaved) dispatch({ type: "saveFailed" });
+    return isSaved;
   };
 
   useEffect(() => {
@@ -141,7 +144,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
 
   useEffect(() => {
     if (!preset) return;
-    dispatch({ type: "opened", preset: structuredClone(preset) });
+    dispatch({ type: "replaced", preset: structuredClone(preset) });
     setErrors({});
   }, [preset]);
 

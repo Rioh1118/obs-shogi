@@ -48,7 +48,7 @@ export default function LiveClock({ game, side, placement, inline, elsewhere }: 
         {elsewhere && (
           <>
             <span className="stand-clock__caption">対局の時計</span>
-            <span className="stand-clock__who" title={name}>
+            <span className="stand-clock__who" title={name || sideLabel(side)}>
               {name === "" ? sideLabel(side) : `${sideGlyph(side)}${name}`}
             </span>
           </>

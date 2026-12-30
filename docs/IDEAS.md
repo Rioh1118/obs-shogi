@@ -46,6 +46,7 @@
 - 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）である。
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
 - ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
+- 課題局面の保存または編集で入力した状態でウィンドウを閉じると、保存していない入力の確認に含まれない（`src/entities/study-positions/model/useStudyPositionForm.ts`）。`useUnsavedInput` を呼び出す
 - 課題局面の一覧から、棋譜の作成のモーダルを開いて戻ると、一覧のスクロールの位置が先頭に戻る（`src/features/study-positions-manager/ui/StudyPositionsManager.tsx`）。選択は残るので、選択した行が表示範囲の外にある場合がある。`j` または `k` で選択を移動すると、選択した行を表示する
 - 候補手の数の入力欄（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）が、値を範囲に収める関数 `fitSpin` を使用していない
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuText.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある

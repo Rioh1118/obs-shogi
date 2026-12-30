@@ -5,17 +5,26 @@ import { useStudyPositionForm } from "@/entities/study-positions/model/useStudyP
 import StudyPositionFields from "@/entities/study-positions/ui/StudyPositionFields";
 import Button from "@/shared/ui/Button/Button";
 
+export type EditProgress = "unchanged" | "changed" | "saving";
+
 type Props = {
   position: StudyPosition;
+  onProgress: (progress: EditProgress) => void;
   /** 保存に成功した場合と、取り消した場合に呼び出す */
   onClose: () => void;
 };
 
 /** 詳細の中の、課題局面の編集。 */
-export function PositionEdit({ position, onClose }: Props) {
+export function PositionEdit({ position, onProgress, onClose }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const saveKey = useCommandKey("studyPositionSave.save");
-  const { form, change, isBusy, error, save } = useStudyPositionForm(position.sfen, onClose);
+  const { form, change, isChanged, isBusy, error, save } = useStudyPositionForm(
+    position.sfen,
+    onClose,
+  );
+  const progress = isBusy ? "saving" : isChanged ? "changed" : "unchanged";
+
+  useEffect(() => onProgress(progress), [onProgress, progress]);
 
   useCommandHandlers(
     "studyPositionSave",

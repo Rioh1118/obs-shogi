@@ -1405,3 +1405,63 @@ describe("保存していない変更の確認", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("入力の途中でプリセットが置き換わる場合", () => {
+  const type = (value: string) => fireEvent.change(nameInput(), { target: { value } });
+  const replaceWith = (view: ReturnType<typeof render>, label: string) => {
+    presets.current = [{ ...PRESET, enginePath: ENGINE_A, label }];
+    view.rerender(dialog());
+  };
+
+  test("保存中に入力した変更を、保存の完了の後も残す", async () => {
+    let finish: (isSaved: boolean) => void = () => {};
+    updatePreset.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const view = await openLoaded();
+    type("保存する名前");
+    fireEvent.click(saveButton());
+    type("保存中に入力した名前");
+
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+    replaceWith(view, "保存する名前");
+    await act(async () => finish(true));
+
+    expect(nameInput().value).toBe("保存中に入力した名前");
+    expect(screen.getByRole("status").textContent).toBe("保存していない変更があります");
+  });
+
+  test("保存中に変更がなければ、保存したことを表示する", async () => {
+    let finish: (isSaved: boolean) => void = () => {};
+    updatePreset.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const view = await openLoaded();
+    type("保存する名前");
+    fireEvent.click(saveButton());
+
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+    replaceWith(view, "保存する名前");
+    await act(async () => finish(true));
+
+    expect(screen.getByRole("status").textContent).toBe("保存しました");
+  });
+
+  test("保存に失敗した後に一覧を読み込み直しても、入力を残す", async () => {
+    updatePreset.mockResolvedValue(false);
+    const view = await openLoaded();
+    type("入力した名前");
+    fireEvent.click(saveButton());
+    await tick();
+
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+    replaceWith(view, "ファイルの名前");
+
+    expect(nameInput().value).toBe("入力した名前");
+  });
+});
+
+test("変換を取り消す Escape では、編集を閉じない", async () => {
+  await openDialog();
+
+  fireEvent.keyDown(nameInput(), { key: "Escape", isComposing: true });
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.keyDown(nameInput(), { key: "Escape" });
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

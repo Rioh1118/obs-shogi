@@ -20,7 +20,12 @@ export default function EngineTab() {
   const leave = useSettingsLeave();
   const [editingId, setEditingId] = useState<PresetId | null>(null);
 
-  const edit = useCallback((id: PresetId) => leave(() => setEditingId(id)), [leave]);
+  const edit = useCallback(
+    (id: PresetId) => {
+      if (id !== editingId) leave(() => setEditingId(id));
+    },
+    [editingId, leave],
+  );
   const closeEditor = useCallback(() => setEditingId(null), []);
 
   const mainRef = useScrollMore<HTMLDivElement>();

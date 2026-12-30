@@ -41,9 +41,9 @@ macOS 13.3 以降には最初から Safari 16.4 以降がインストールさ�
 
 現在の画面のコードには、Safari 16.4 より新しいバージョンを要求する記載のうち、適用されない場合に、配置または表示する範囲が変わる記載が3種類ある。
 
-- `round()` に `%` と長さの両方を渡す記載（Safari 17.2。`round()` そのものは 15.4）: 棋譜の指し手の一覧、候補手の表、定跡のビューの指し手の表、検討盤の指し手の一覧の高さである（`KifuStreamList.scss`、`CandidateTable.scss`、`CandidatesSection.scss`、`BookTable.scss`、`TrialList.scss`）
+- `round()` に `%` と長さの両方を渡す記載（Safari 17.2。`round()` そのものは 15.4）: 候補手の表、定跡のビューの指し手の表、検討盤の指し手の一覧の高さである（`CandidateTable.scss`、`BookTable.scss`、`TrialList.scss`）
 - `popover` 属性（Safari 17.0）: ファイルツリーの名前のツールチップである（`src/widgets/file-tree/ui/NameTooltip.tsx`）
-- `safe center`（Safari 17.6）: 6つの SCSS のファイルにある（`AppLayout.scss`、`StartScreen.scss`、`WelcomeScreen.scss`、`ErrorFallbackBody.scss`、`TrendView.scss`、`PlayView.scss`）
+- `safe center`（Safari 17.6）: 5つの SCSS のファイルにある（`AppLayout.scss`、`StartScreen.scss`、`WelcomeScreen.scss`、`ErrorFallbackBody.scss`、`TrendView.scss`）
 
 `text-wrap: balance`、`scrollbar-width`、`scrollbar-color` も使用している。Safari 16.4 が対応しているかどうかは確認していない。適用されない場合も、配置は変わらない。
 

@@ -5,7 +5,10 @@ import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDa
 import PositionBoard from "@/entities/position/ui/PositionBoard";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 import { titleOf } from "@/features/study-positions-manager/lib/positionTitle";
-import { PositionEdit } from "@/features/study-positions-manager/ui/PositionEdit";
+import {
+  PositionEdit,
+  type EditProgress,
+} from "@/features/study-positions-manager/ui/PositionEdit";
 import { PositionFacts } from "@/features/study-positions-manager/ui/PositionFacts";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 import Button from "@/shared/ui/Button/Button";
@@ -18,6 +21,7 @@ type Props = {
   kifuList: ReactNode;
   onCreateKifu: () => void;
   onEdit: () => void;
+  onEditProgress: (progress: EditProgress) => void;
   onEditClose: () => void;
   onDelete: () => void;
 };
@@ -28,6 +32,7 @@ export default function PositionDetail({
   kifuList,
   onCreateKifu,
   onEdit,
+  onEditProgress,
   onEditClose,
   onDelete,
 }: Props) {
@@ -65,7 +70,7 @@ export default function PositionDetail({
         )}
         <div className="sp-detail__side" key={id} ref={sideRef}>
           {isEditing ? (
-            <PositionEdit position={position} onClose={onEditClose} />
+            <PositionEdit position={position} onProgress={onEditProgress} onClose={onEditClose} />
           ) : (
             <PositionFacts position={position} kifuList={kifuList} />
           )}

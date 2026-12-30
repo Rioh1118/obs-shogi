@@ -775,6 +775,46 @@ describe("StudyPositionsManagerModal", () => {
       expect(closeModal).toHaveBeenCalledTimes(1);
     });
 
+    const backButton = () => screen.getByRole("button", { name: "作業画面に戻る" });
+
+    test("変更がある間は、「作業画面に戻る」で確認してから閉じる", () => {
+      openEdit();
+      fireEvent.change(titleInput(), { target: { value: "新しい題" } });
+
+      fireEvent.click(backButton());
+      expect(closeModal).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "編集に戻る" }));
+      expect(titleInput().value).toBe("新しい題");
+
+      fireEvent.click(backButton());
+      fireEvent.click(screen.getByRole("button", { name: "保存しないで続ける" }));
+      expect(closeModal).toHaveBeenCalledTimes(1);
+    });
+
+    test("変更がなければ、「作業画面に戻る」で確認しないで閉じる", () => {
+      openEdit();
+
+      fireEvent.click(backButton());
+      expect(closeModal).toHaveBeenCalledTimes(1);
+    });
+
+    test("保存中は閉じないで、失敗の理由を表示する", async () => {
+      let fail: (reason: string) => void = () => {};
+      updatePosition.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+      openEdit();
+      fireEvent.change(titleInput(), { target: { value: "新しい題" } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "保存" }));
+      });
+
+      key(root(), "Escape");
+      fireEvent.click(backButton());
+      expect(closeModal).not.toHaveBeenCalled();
+      await act(async () => fail("書き込めません"));
+      expect(screen.getByRole("alert").textContent).toContain("書き込めません");
+      expect(titleInput().value).toBe("新しい題");
+    });
+
     test("入力欄の外でも、編集の間は選択を動かさない", () => {
       openEdit();
 

@@ -34,7 +34,6 @@ function Popover({ name, itemRole, head, inside, onClose, onEscape, children }: 
   };
 
   return (
-    // `role="dialog"` の中では、文字のキーに割り当てた一覧の操作（j、k、e など）が動作しない
     <div className="filter-menu__popover" role="dialog" aria-label={name} onBlur={handleBlur}>
       {head}
       <div className="filter-menu__scroll" ref={scrollRef}>
