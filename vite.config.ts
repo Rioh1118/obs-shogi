@@ -11,6 +11,11 @@ export default defineConfig({
     setupFiles: ["src/__tests__/setupOxshogi.ts"],
   },
   plugins: [react()],
+  css: {
+    preprocessorOptions: {
+      scss: { fatalDeprecations: ["slash-div"] },
+    },
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

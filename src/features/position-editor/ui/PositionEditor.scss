@@ -144,7 +144,7 @@ $picker-list-w: 36rem; // scale-exempt
 
 .pos-editor__board {
   position: relative;
-  aspect-ratio: geo.$board-w / geo.$board-h;
+  aspect-ratio: geo.board-aspect();
   background: url("/src/assets/board.jpg") center / 100% 100% no-repeat;
   user-select: none;
 }
