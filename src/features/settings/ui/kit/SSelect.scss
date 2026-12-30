@@ -29,7 +29,8 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    border-color: index.$stroke-weak;
+    color: index.$color-text-disabled;
     cursor: default;
   }
 }

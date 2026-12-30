@@ -1,6 +1,7 @@
 import type { CommandId, RecordingTarget } from "@/entities/keybinding";
 import type { VisibleKeybindings } from "@/features/settings/lib/keybindingFilter";
 import { CommandLine, FixedLine } from "@/features/settings/ui/keybindings-tab/KeybindingLine";
+import { Fragment, type ReactNode } from "react";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 import type { Platform } from "@/shared/lib/platform";
 import Spinner from "@/shared/ui/Spinner";
@@ -12,9 +13,18 @@ type Props = {
   platform: Platform;
   onRecord: (target: RecordingTarget) => void;
   onReset: (command: CommandId) => void;
+  /** キーを記録している操作と、その行の下に表示する要素。記録していない場合は `null` */
+  recorder: { command: CommandId; row: ReactNode } | null;
 };
 
-export function KeybindingList({ visible, editable, platform, onRecord, onReset }: Props) {
+export function KeybindingList({
+  visible,
+  editable,
+  platform,
+  onRecord,
+  onReset,
+  recorder,
+}: Props) {
   const listRef = useScrollMore<HTMLDivElement>();
 
   return (
@@ -30,15 +40,17 @@ export function KeybindingList({ visible, editable, platform, onRecord, onReset 
         <section key={group.scope} aria-label={group.name}>
           <h3 className="kbTab__group">{group.name}</h3>
           {group.rows.map((row) => (
-            <CommandLine
-              key={row.command}
-              row={row}
-              editable={editable}
-              platform={platform}
-              onChange={(from) => onRecord({ mode: "change", command: row.command, from })}
-              onAdd={() => onRecord({ mode: "add", command: row.command })}
-              onReset={() => onReset(row.command)}
-            />
+            <Fragment key={row.command}>
+              <CommandLine
+                row={row}
+                editable={editable}
+                platform={platform}
+                onChange={(from) => onRecord({ mode: "change", command: row.command, from })}
+                onAdd={() => onRecord({ mode: "add", command: row.command })}
+                onReset={() => onReset(row.command)}
+              />
+              {recorder?.command === row.command && recorder.row}
+            </Fragment>
           ))}
         </section>
       ))}

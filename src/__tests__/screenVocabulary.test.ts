@@ -83,6 +83,7 @@ const SPELLINGS: Record<string, RegExp> = {
   // 終局の理由の「詰み」は使用する語なので、機能の名前だけを対象にする。
   詰み: /詰み(検索|機能)/,
   エンジンの設定: /エンジンの設定/,
+  エンジン管理: /エンジン管理/,
   詳細設定: /詳細設定/,
   // `eval/` と `<名前>/eval` はフォルダのパスである。
   eval: /(?<![/\w])eval\b(?!\/)/,
@@ -95,7 +96,7 @@ const SPELLINGS: Record<string, RegExp> = {
 
 const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why: string }> = [
   ...["engineNotices.ts:のパスに", "EngineOptionInput.tsx:欄にパスを", "RowMenu.tsx:パスをコピー"]
-    .concat(["WorkspaceRootSection.tsx:パスをコピー", "FolderLocation.tsx:パスをコピー"])
+    .concat(["WorkspaceRootSection.tsx:パスをコピー", "FolderActions.tsx:パスをコピー"])
     .concat(["open.rs:定跡のパスが空", "open.rs:定跡のパスに", "open.rs:定跡のパスは"])
     .map((spot) => {
       const [file, text] = spot.split(":");
@@ -324,7 +325,7 @@ describe("画面の文字列に使わない語を書かない", () => {
   it("設定のタブは「設定」の「タブの名前」タブで指す", () => {
     const tabsSource = readFileSync(`${SRC}/features/settings/model/tabs.ts`, "utf8");
     const labels = [...tabsSource.matchAll(/label: "([^"]+)"/g)].map(([, label]) => label);
-    expect(labels).toContain("エンジン管理");
+    expect(labels).toContain("エンジン");
     const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
     const found = files.flatMap((f) =>
       tsScreenStrings(f).flatMap((text) => {

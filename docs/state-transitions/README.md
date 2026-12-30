@@ -84,7 +84,7 @@
 | `mate-search.md`            | 詰み探索（フロントエンド）         | 状態遷移表 |
 | `engine-pool.md`            | エンジンのプロセスの待機と貸し出し | 状態遷移表 |
 | `book-view.md`              | 定跡のビュー                       | 状態遷移表 |
-| `engine-preset-dialog.md`   | プリセットを編集するダイアログ     | 状態遷移表 |
+| `engine-preset-dialog.md`   | プリセットを編集するパネル         | 状態遷移表 |
 | `failure-surfacing.md`      | 失敗ごとの通知の種類と表示の場所   | 決定表     |
 | `branch-index.md`           | 分岐の候補の位置の値               | 決定表     |
 | `book-key-failures.md`      | 定跡のキーへの変換の失敗           | 決定表     |

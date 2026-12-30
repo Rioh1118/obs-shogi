@@ -1,0 +1,155 @@
+@use "@/index.scss" as index;
+
+.engineFolder {
+  background: index.$color-primary-dark;
+  display: grid;
+  gap: index.$space-3;
+
+  p {
+    margin: 0;
+  }
+
+  &--start {
+    max-width: 62rem;
+    margin-bottom: index.$space-6;
+    gap: index.$space-4;
+  }
+
+  &__startTitle {
+    margin: 0;
+    font-family: index.$font-heading;
+    font-size: index.$font-display;
+    font-weight: index.$weight-strong;
+    line-height: index.$line-display;
+  }
+
+  &__startDesc {
+    word-break: auto-phrase;
+  }
+
+  &__path {
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  &__count {
+    color: index.$color-text-muted;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-2;
+  }
+
+  &__next {
+    flex: none;
+    margin-bottom: index.$space-5;
+    padding: index.$space-3;
+    display: grid;
+    gap: index.$space-1;
+    border-radius: index.$radius-surface;
+    background: index.$surface-raised;
+
+    .engineFolder__actions {
+      margin-top: index.$space-2;
+    }
+  }
+
+  &__nextTitle {
+    margin: 0;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-primary;
+
+    &--failure {
+      color: index.$color-danger;
+    }
+  }
+
+  &__nextDesc {
+    margin: 0;
+    color: index.$color-text-primary;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+  }
+
+  &__label {
+    margin: 0 0 index.$space-2;
+    font-size: index.$font-body;
+    font-weight: index.$weight-regular;
+    color: index.$color-text-primary;
+  }
+
+  &__warningList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: index.$space-2;
+  }
+
+  &__warning {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: index.$space-2;
+    overflow-wrap: anywhere;
+
+    svg {
+      color: index.$color-danger;
+    }
+  }
+
+  &__announce {
+    @include index.visually-hidden;
+  }
+
+  &__createRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: index.$space-2;
+  }
+
+  &__createError:not(:empty) {
+    margin-top: index.$space-2;
+    color: index.$color-danger;
+  }
+}
+
+.folderRules {
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: index.$space-1 index.$space-2;
+      border-top: 1px solid index.$stroke-weak;
+      text-align: left;
+      font-weight: index.$weight-regular;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      border-top: 0;
+      white-space: nowrap;
+      color: index.$color-text-muted;
+    }
+  }
+
+  &__example {
+    color: index.$color-text-muted;
+  }
+
+  &__note {
+    margin: index.$space-2 0 0;
+    color: index.$color-text-muted;
+    word-break: auto-phrase;
+  }
+}

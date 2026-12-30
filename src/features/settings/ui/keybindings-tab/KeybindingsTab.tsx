@@ -1,9 +1,10 @@
+import { ExternalLink } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import {
-  COMMANDS,
   canEditKeybindings,
   defaultKeybindingsFor,
   keybindingList,
+  keyLabel,
   keybindingsFileNotices,
   useResolvedKeybindings,
   type RecordingTarget,
@@ -18,7 +19,7 @@ import { useOpenKeybindingsFolder } from "@/features/settings/model/useOpenKeybi
 import { useResetKeybinding } from "@/features/settings/model/useResetKeybinding";
 import { KeybindingList } from "@/features/settings/ui/keybindings-tab/KeybindingList";
 import { KeybindingTools } from "@/features/settings/ui/keybindings-tab/KeybindingTools";
-import { RecordKeyDialog } from "@/features/settings/ui/keybindings-tab/RecordKeyDialog";
+import { RecordKeyRow } from "@/features/settings/ui/keybindings-tab/RecordKeyRow";
 import { ResetAllDialog } from "@/features/settings/ui/keybindings-tab/ResetAllDialog";
 import "@/features/settings/ui/keybindings-tab/KeybindingsTab.scss";
 import { currentPlatform } from "@/shared/lib/platform";
@@ -52,10 +53,17 @@ export default function KeybindingsTab() {
   const notices = resolved ? keybindingsFileNotices(resolved.file) : [];
   const noticeActions = { openLocation: openFolder, removeRetired: removeRetiredKeybindings };
   const changedCount = list?.groups.flatMap((g) => g.rows).filter((r) => r.changed).length ?? 0;
-  const recordingScope = recording && COMMANDS[recording.command].scope;
 
+  const openerRef = useRef<HTMLElement | null>(null);
+  const openRecording = (next: RecordingTarget) => {
+    openerRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRecording(next);
+  };
   const closeRecording = () => {
-    if (recording) focusAfter({ kind: "row", command: recording.command });
+    if (recording) {
+      focusAfter({ kind: "row", command: recording.command, opener: openerRef.current });
+    }
     setRecording(null);
   };
   const closeResetAll = () => {
@@ -65,8 +73,6 @@ export default function KeybindingsTab() {
 
   return (
     <div className="kbTab" ref={root}>
-      <p className="kbTab__lead">操作ごとのキーを変更します。変更はファイルに保存されます。</p>
-
       {notices.length > 0 && (
         <div className="kbTab__notices">
           {notices.map((notice) => (
@@ -89,18 +95,9 @@ export default function KeybindingsTab() {
         onKeySearchEnd={() => focusAfter({ kind: "search" })}
         disabled={loading}
         platform={platform}
-      />
-
-      <KeybindingList
-        visible={list && visibleKeybindings(list.groups, list.fixed, search, changedOnly, platform)}
-        editable={editable}
-        platform={platform}
-        onRecord={setRecording}
-        onReset={(command) => void resetKeybinding(command)}
-      />
-
-      <div className="kbTab__foot">
+      >
         <Button size="sm" disabled={loading} onClick={() => void openFolder.run()}>
+          <ExternalLink size={14} aria-hidden="true" />
           ファイルの場所を開く
         </Button>
         <Button
@@ -110,18 +107,32 @@ export default function KeybindingsTab() {
         >
           すべて初期値に戻す
         </Button>
-      </div>
+      </KeybindingTools>
 
-      {recording && resolved && (
-        <RecordKeyDialog
-          target={recording}
-          scopeName={list?.groups.find((g) => g.scope === recordingScope)?.name ?? ""}
-          bindings={resolved.bindings}
-          editable={editable}
-          platform={platform}
-          onClose={closeRecording}
-        />
-      )}
+      <KeybindingList
+        visible={list && visibleKeybindings(list.groups, list.fixed, search, changedOnly, platform)}
+        editable={editable}
+        platform={platform}
+        onRecord={openRecording}
+        onReset={(command) => void resetKeybinding(command)}
+        recorder={
+          recording &&
+          resolved && {
+            command: recording.command,
+            row: (
+              <RecordKeyRow
+                key={recording.mode === "change" ? keyLabel(recording.from, platform) : "add"}
+                target={recording}
+                bindings={resolved.bindings}
+                editable={editable}
+                platform={platform}
+                onClose={closeRecording}
+              />
+            ),
+          }
+        }
+      />
+
       {confirmingReset && <ResetAllDialog changedCount={changedCount} onClose={closeResetAll} />}
     </div>
   );

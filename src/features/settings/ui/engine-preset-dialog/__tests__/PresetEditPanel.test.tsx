@@ -28,7 +28,7 @@ vi.mock("@/entities/app-config", () => ({
 
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({
   useEnginePresets: () => ({
-    state: { presets: [PRESET] },
+    state: { presets: [PRESET], writable: true },
     updatePreset: vi.fn(),
   }),
 }));
@@ -53,8 +53,8 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: EnginePresetEditDialogPanel } =
-  await import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel");
+const { PresetEditPanel } =
+  await import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel");
 
 function indexWithoutEngines(root: string): EngineFilesIndex {
   return {
@@ -79,10 +79,10 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("プリセット編集ダイアログの engines の帯", () => {
+describe("プリセットを編集するパネルの、engines の状態の表示", () => {
   test("engines/ が無ければ、その場所を名乗って作成を出す", async () => {
     scanEngineRoot.mockResolvedValue(indexWithoutEngines(ENGINE_ROOT));
-    render(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    render(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
 
     await waitFor(() => expect(band()).not.toBeUndefined(), { timeout: 5000 });
     expect(band()?.textContent).toContain(`${ENGINE_ROOT}/engines`);
@@ -97,7 +97,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
 
   test("初回の走査が返らない間も、押せる探し直すが残る", async () => {
     scanEngineRoot.mockReturnValue(new Promise(() => {}));
-    render(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    render(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
 
     await waitFor(() => expect(scanEngineRoot).toHaveBeenCalled(), { timeout: 5000 });
     expect(enabledRescans()).toBeGreaterThan(0);
@@ -108,7 +108,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
       ...indexWithoutEngines(ENGINE_ROOT),
       engines_dir: { path: `${ENGINE_ROOT}/engines`, exists: true, kind: "dir" },
     });
-    render(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    render(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
     await waitFor(() => expect(enabledRescans()).toBeGreaterThan(0), { timeout: 5000 });
 
     scanEngineRoot.mockReturnValue(new Promise(() => {}));
@@ -124,13 +124,13 @@ describe("プリセット編集ダイアログの engines の帯", () => {
   test("ルートを選び直したら、走査が返るまで帯を出さない", async () => {
     scanEngineRoot.mockResolvedValue(indexWithoutEngines(ENGINE_ROOT));
     const { rerender } = render(
-      <EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />,
+      <PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />,
     );
     await waitFor(() => expect(band()).not.toBeUndefined(), { timeout: 5000 });
 
     scanEngineRoot.mockReturnValue(new Promise(() => {}));
     engineRootValue.current = "/Users/me/ai2";
-    rerender(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    rerender(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
 
     expect(band()).toBeUndefined();
   }, 20000);
@@ -138,7 +138,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
   test("作成の途中でルートを切り替えたら、前のルートの失敗を書かない", async () => {
     scanEngineRoot.mockResolvedValue(indexWithoutEngines(ENGINE_ROOT));
     const { rerender } = render(
-      <EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />,
+      <PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />,
     );
     await waitFor(() => expect(band()).not.toBeUndefined(), { timeout: 5000 });
 
@@ -148,7 +148,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
 
     scanEngineRoot.mockResolvedValue(indexWithoutEngines("/Users/me/ai2"));
     engineRootValue.current = "/Users/me/ai2";
-    rerender(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    rerender(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
     await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"), {
       timeout: 5000,
     });
@@ -162,7 +162,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
 
   test("同じルートを読み直している間は、帯の作成だけ押せない", async () => {
     scanEngineRoot.mockResolvedValue(indexWithoutEngines(ENGINE_ROOT));
-    render(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
+    render(<PresetEditPanel onEdit={() => {}} presetId={PRESET.id} onClose={() => {}} />);
     await waitFor(() => expect(band()).not.toBeUndefined(), { timeout: 5000 });
 
     scanEngineRoot.mockReturnValue(new Promise(() => {}));

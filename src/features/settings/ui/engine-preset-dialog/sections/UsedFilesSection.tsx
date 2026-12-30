@@ -44,10 +44,10 @@ export default function UsedFilesSection({
   const readAsDb = bookUsed && bookReadAsDb(profiles, draft.bookFilePath);
 
   return (
-    <SSection title="使うもの">
+    <SSection title="検討に使用するもの">
       {!library.hasRoot && (
         <div className="presetDialog__hintWarn">
-          エンジンのフォルダが選択されていません。この画面を閉じ、「エンジン管理」の一番上の「エンジンのフォルダ」で選択してください。
+          エンジンのフォルダが選択されていません。編集を閉じて、「フォルダを選択…」で選択してください。
         </div>
       )}
       <EnginesDirBand library={library} />
@@ -64,7 +64,7 @@ export default function UsedFilesSection({
           probeFailure={probeFailure}
         />
 
-        <SField label="評価関数" hint={evalType ? `型: ${evalType}` : undefined}>
+        <SField inline label="評価関数" hint={evalType ? `型: ${evalType}` : undefined}>
           <SSelect
             value={draft.evalFilePath}
             aria-label="評価関数"
@@ -79,8 +79,8 @@ export default function UsedFilesSection({
         </SField>
 
         <SField
+          inline
           label="定跡"
-          description="選んだ定跡を検討で使い、定跡ビューにも出します。"
           hint={
             readAsDb
               ? "同じ名前の .db があると、エンジンは .ybb でなく .db を読み込みます。.ybb を使うには、.db を book フォルダの外へ移動してください。やねうら王 V9.00 など .ybb を読み込めない版では、.db を残してください（移動すると定跡なしで検討します）。"

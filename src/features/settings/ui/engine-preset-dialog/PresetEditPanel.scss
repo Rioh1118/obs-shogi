@@ -1,31 +1,100 @@
 @use "@/index.scss" as index;
 
 .presetDialog {
+  min-width: 0;
+  min-height: 0;
+  margin-bottom: index.$space-4;
   display: flex;
   flex-direction: column;
 
-  width: 100%;
-  flex: 1 1 auto;
-  height: min(78vh, 760px);
-  max-height: 100%;
-  min-height: 0;
-
+  border: 1px solid index.$stroke-strong;
+  border-radius: index.$radius-surface;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
-  font-size: index.$font-body;
+
+  .presetDialog__head {
+    flex: none;
+    min-height: 4.4rem;
+    padding: 0 index.$space-3 0 index.$space-4;
+    display: flex;
+    align-items: center;
+    gap: index.$space-2;
+    border-bottom: 1px solid index.$stroke-weak;
+
+    .uiBtn {
+      border-color: transparent;
+    }
+  }
+
+  .presetDialog__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-section;
+    font-weight: index.$weight-strong;
+  }
 
   .presetDialog__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: index.$space-4 index.$space-5 index.$space-5;
-    overflow: auto;
+    padding: index.$space-4;
+    overflow: hidden auto;
     overscroll-behavior: contain;
     @include index.thin-scrollbar;
+
+    > .sui-section {
+      margin-top: index.$space-5;
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .sui-section__title {
+      font-size: index.$font-body;
+      font-weight: index.$weight-regular;
+    }
+
+    .sui-field--inline {
+      grid-template-columns: 9.6rem minmax(0, 1fr);
+      align-items: start;
+
+      .sui-field__head {
+        min-height: 3.2rem;
+      }
+
+      .sui-field__control {
+        grid-area: 1 / 2;
+      }
+
+      .sui-field__desc,
+      .sui-field__hint,
+      .sui-field__error {
+        grid-column: 2;
+      }
+    }
+  }
+
+  .presetDialog__foot {
+    flex: none;
+    padding: index.$space-3 index.$space-4;
+    display: flex;
+    align-items: center;
+    gap: index.$space-2;
+    border-top: 1px solid index.$stroke-weak;
+  }
+
+  .presetDialog__status {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    color: index.$color-text-muted;
   }
 
   .presetDialog__stack {
     display: grid;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   .presetDialog__grid3 {

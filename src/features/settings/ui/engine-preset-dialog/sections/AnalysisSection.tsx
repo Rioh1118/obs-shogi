@@ -50,6 +50,7 @@ export default function AnalysisSection({
     <SSection title="検討">
       <div className="presetDialog__stack">
         <SField
+          inline
           label="候補手の数"
           description={
             multiPv == null
@@ -95,6 +96,7 @@ export default function AnalysisSection({
         </SField>
 
         <SField
+          inline
           label="終了条件"
           description="保存はしますが、検討はまだこの条件で終了しません（いまは中断するまで読み続けます）"
         >

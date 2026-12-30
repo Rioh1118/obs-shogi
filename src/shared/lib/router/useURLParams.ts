@@ -16,7 +16,8 @@ export type ModalType =
 export type PovType = "gote";
 
 /** 全部のモーダルの、タブの名前。モーダルごとに有効な値は、モーダルが検査する */
-export type TabType = "workspace" | "engine" | "display" | "keybindings" | "create" | "import";
+export type TabType =
+  "engine" | "display" | "keybindings" | "workspace" | "update" | "create" | "import";
 
 export type DockViewType = "analysis" | "book" | "play" | "trend";
 

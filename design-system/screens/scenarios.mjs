@@ -29,12 +29,9 @@ async function openKifu(page, names) {
 
 async function openEngineFolder(page) {
   await settle(page, 300);
-  for (const title of ['エンジンのフォルダ', '評価関数と定跡のフォルダを作成', 'フォルダの決まり']) {
-    const fold = page.locator('.sui-fold__button', { hasText: title }).first();
-    if ((await fold.count()) === 0) continue;
-    if ((await fold.getAttribute('aria-expanded')) !== 'true') await press(page, fold);
-    await settle(page, 150);
-  }
+  const toggle = page.locator('.engineFolder__toggle');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await press(page, toggle);
+  await settle(page, 150);
 }
 
 async function openKifuHeader(page) {
@@ -465,14 +462,15 @@ export const SCENARIOS = [
   { id: 'settings-workspace-watch-lost', screen: '設定 › ワークスペース', state: '監視が拾えていない', fixture: 'watchLost', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-watch-lost-index', screen: '設定 › ワークスペース', state: '監視が拾えていない・索引にも具合', fixture: 'watchLostIndexBroken', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-error', screen: '設定 › ワークスペース', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'workspace' }) },
-  { id: 'settings-engine-folder', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く', fixture: 'normal', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
-  { id: 'settings-engine-folder-long', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
-  { id: 'settings-engine-folder-many', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
-  { id: 'settings-engine', screen: '設定 › エンジン管理', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-long', screen: '設定 › エンジン管理', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-many', screen: '設定 › エンジン管理', state: 'プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-empty', screen: '設定 › エンジン管理', state: '空', fixture: 'empty', url: modal('settings', { tab: 'engine' }) },
-  { id: 'settings-engine-error', screen: '設定 › エンジン管理', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-folder', screen: '設定 › エンジン', state: 'エンジンのフォルダを開く', fixture: 'normal', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine-folder-long', screen: '設定 › エンジン', state: 'エンジンのフォルダを開く・長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine-folder-many', screen: '設定 › エンジン', state: 'エンジンのフォルダを開く・プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine', screen: '設定 › エンジン', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-long', screen: '設定 › エンジン', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-many', screen: '設定 › エンジン', state: 'プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-empty', screen: '設定 › エンジン', state: '空', fixture: 'empty', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-engine-error', screen: '設定 › エンジン', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'engine' }) },
+  { id: 'settings-update', screen: '設定 › アプリの更新', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'update' }) },
   { id: 'settings-display', screen: '設定 › 表示', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'display' }) },
   { id: 'settings-keybindings', screen: '設定 › キーの割り当て', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'keybindings' }) },
   { id: 'settings-keybindings-changed', screen: '設定 › キーの割り当て', state: '変更済み', fixture: 'keysChanged', url: modal('settings', { tab: 'keybindings' }) },
@@ -532,7 +530,7 @@ export const SCENARIOS = [
     fixture: 'normal',
     url: modal('settings', { tab: 'engine' }),
     steps: async (page) => {
-      await page.locator('[aria-label="編集"]').first().click();
+      await page.locator('[aria-label$="」を編集"]').first().click();
       await settle(page, 700);
     },
   },
@@ -543,8 +541,22 @@ export const SCENARIOS = [
     fixture: 'long',
     url: modal('settings', { tab: 'engine' }),
     steps: async (page) => {
-      await page.locator('[aria-label="編集"]').first().click();
+      await page.locator('[aria-label$="」を編集"]').first().click();
       await settle(page, 700);
+    },
+  },
+  {
+    id: 'preset-dialog-unsaved',
+    screen: 'プリセット編集',
+    state: '保存していない変更の確認',
+    fixture: 'normal',
+    url: modal('settings', { tab: 'engine' }),
+    steps: async (page) => {
+      await page.locator('[aria-label$="」を編集"]').first().click();
+      await settle(page, 700);
+      await page.locator('[aria-label="プリセットの名前"]').fill('変更した名前');
+      await press(page, '[aria-label="編集を閉じる"]');
+      await settle(page, 200);
     },
   },
   {
@@ -554,7 +566,7 @@ export const SCENARIOS = [
     fixture: 'error',
     url: modal('settings', { tab: 'engine' }),
     steps: async (page) => {
-      const b = page.locator('[aria-label="編集"]').first();
+      const b = page.locator('[aria-label$="」を編集"]').first();
       if (await b.isEnabled()) await b.click();
       await settle(page, 700);
     },

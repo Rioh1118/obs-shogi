@@ -104,21 +104,22 @@ describe("設定「表示」タブ", () => {
     expect([...previews].every((p) => p.getAttribute("aria-hidden") === "true")).toBe(true);
   });
 
-  test("見本は表の1行目だけを最善手として塗り、行には塗らない", () => {
+  test("見本は、表では指し手の列を分けて、行では分けない", () => {
     const { container } = render(<DisplayTab />);
+    const cells = (mode: string) =>
+      container.querySelector(`.displayModePreview--${mode} .displayModePreview__row`)!.children
+        .length;
 
-    expect(container.querySelectorAll(".displayModePreview--rows [class*='--best']")).toHaveLength(
-      0,
-    );
-    expect(container.querySelectorAll(".displayModePreview__cell--best")).toHaveLength(4);
+    expect(cells("table")).toBe(3);
+    expect(cells("rows")).toBe(2);
   });
 
   test("評価値バーは既定で入っていない", () => {
-    const { container } = render(<DisplayTab />);
+    render(<DisplayTab />);
 
-    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
-
-    expect(boxes[boxes.length - 1].checked).toBe(false);
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを表示する" }).checked,
+    ).toBe(false);
   });
 });
 
@@ -181,7 +182,8 @@ describe("設定の書き込み", () => {
   });
 
   test("評価値バーは、設定の値で入り、押すと反対の値を書く", () => {
-    const bar = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを出す" });
+    const bar = () =>
+      screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを表示する" });
     const { rerender } = render(<DisplayTab />);
     fireEvent.click(bar());
     expect(setDisplayConfig).toHaveBeenLastCalledWith({ show_evaluation_bar: true });

@@ -5,7 +5,7 @@ import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
+import "@/features/settings/ui/keybindings-tab/RecordKey.scss";
 
 const TITLE = "すべての割り当てを初期値に戻しますか？";
 
@@ -30,13 +30,11 @@ export function ResetAllDialog({ changedCount, onClose }: Props) {
 
   return (
     <Modal onClose={onClose} label={TITLE} size="sm" scroll="none">
-      <div className="recordKey">
+      <div className="resetKeys">
         <ModalHead title={TITLE} />
-        <div className="recordKey__body">
-          <p className="recordKey__now">
-            変更した {changedCount} 件の操作が初期値のキーに戻ります。
-          </p>
-          <div className="recordKey__alert" role="alert">
+        <div className="resetKeys__body">
+          <p>変更した {changedCount} 件の操作が初期値のキーに戻ります。</p>
+          <div className="resetKeys__alert" role="alert">
             {writeFailed && WRITE_FAILURE_TEXT}
           </div>
         </div>

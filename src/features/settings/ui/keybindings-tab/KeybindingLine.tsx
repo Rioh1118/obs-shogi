@@ -1,7 +1,6 @@
-import { Lock, Plus, RotateCcw } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
 import { keyLabel, type CommandRow, type FixedRow, type Keybinding } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
-import IconButton from "@/shared/ui/IconButton";
 import { Key } from "@/shared/ui/key/Key";
 import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
 import type { Platform } from "@/shared/lib/platform";
@@ -29,7 +28,7 @@ export function CommandLine({ row, editable, platform, onChange, onAdd, onReset 
     <div className="kbTab__row" data-command={row.command}>
       <span className="kbTab__name">
         {row.name}
-        {row.changed && <SettingsBadge tone="accent">変更済み</SettingsBadge>}
+        {row.changed && <SettingsBadge>変更済み</SettingsBadge>}
       </span>
       <span className="kbTab__keys">
         {row.keys.map((binding) => {
@@ -57,24 +56,25 @@ export function CommandLine({ row, editable, platform, onChange, onAdd, onReset 
         )}
       </span>
       <span className="kbTab__actions">
-        <IconButton
-          title="キーを追加"
-          ariaLabel={`「${row.name}」にキーを追加`}
+        {row.changed && (
+          <Button
+            size="sm"
+            aria-label={`「${row.name}」を初期値に戻す`}
+            disabled={!editable}
+            onClick={onReset}
+          >
+            初期値に戻す
+          </Button>
+        )}
+        <Button
+          size="sm"
+          aria-label={`「${row.name}」にキーを追加`}
           disabled={!editable}
           onClick={onAdd}
         >
           <Plus size={14} aria-hidden="true" />
-        </IconButton>
-        {row.changed && (
-          <IconButton
-            title="初期値に戻す"
-            ariaLabel={`「${row.name}」を初期値に戻す`}
-            disabled={!editable}
-            onClick={onReset}
-          >
-            <RotateCcw size={14} aria-hidden="true" />
-          </IconButton>
-        )}
+          キーを追加
+        </Button>
       </span>
     </div>
   );

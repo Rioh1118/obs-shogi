@@ -1,84 +1,86 @@
 @use "@/index.scss" as index;
 
 .engineTab {
+  background: index.$color-primary-dark;
   height: 100%;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(24.8rem, 28%);
+  gap: index.$space-6;
 
-  > * {
-    flex: none;
+  @media (max-width: 1100px) {
+    gap: index.$space-5;
   }
 
-  > .sui-section:last-of-type {
-    flex: 0 1 auto;
+  &--editing {
+    grid-template-columns: minmax(20rem, 36%) minmax(0, 1fr);
+  }
+
+  &__main {
+    container: engine-main / inline-size;
+    min-width: 0;
     min-height: 0;
     display: flex;
     flex-direction: column;
 
-    .sui-section__head {
-      flex: none;
+    &:has(> .engineFolder--start) {
+      overflow: hidden auto;
+      @include index.scroll-more;
     }
 
-    .sui-section__body {
-      min-height: 0;
+    > .sui-section {
       flex: 0 1 auto;
+      min-height: 0;
       display: flex;
       flex-direction: column;
-      margin-top: index.$space-2;
+
+      .sui-section__head {
+        flex: none;
+      }
+
+      .sui-section__body {
+        min-height: 0;
+        margin-top: index.$space-2;
+        display: flex;
+        flex-direction: column;
+      }
     }
   }
 
-  &:has(> .sui-fold:first-child > .sui-fold__head > [aria-expanded="true"]) {
+  &__side {
+    min-width: 0;
+    min-height: 0;
+    padding-bottom: index.$space-5;
     overflow: hidden auto;
-    margin: 0 (-(index.$space-5));
-    padding: 0 index.$space-5;
     @include index.scroll-more;
-
-    > .sui-section:last-of-type {
-      flex: none;
-    }
-
-    .presetList {
-      overflow: visible;
-    }
   }
 
   &__error {
     margin: 0;
     color: index.$color-danger;
-    font-size: index.$font-body;
   }
 
   &__loading,
   &__note {
     margin: 0;
     color: index.$color-text-muted;
-    font-size: index.$font-body;
   }
 
   &__note {
-    margin-top: index.$space-2;
+    margin-top: index.$space-3;
     word-break: auto-phrase;
   }
 
   &__mate {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: index.$space-2 3.6rem;
-
-    .sui-select {
-      width: 23.6rem;
-    }
+    display: grid;
+    gap: index.$space-3;
   }
 }
 
 .presetList {
   min-height: 0;
   overflow: hidden auto;
-  margin: 0 (-(index.$space-5));
-  padding: 0 index.$space-5 index.$space-4;
+  padding-bottom: index.$space-4;
   @include index.scroll-more;
 
   &__head {
@@ -90,7 +92,6 @@
     background: index.$color-primary-dark;
     border-bottom: 1px solid index.$stroke-weak;
     color: index.$color-text-muted;
-    font-size: index.$font-body;
     white-space: nowrap;
   }
 
@@ -102,19 +103,24 @@
 .presetList__head,
 .presetRow {
   display: grid;
-  grid-template-columns: 15.6rem minmax(0, 1.6fr) minmax(0, 1fr) 3.4rem 7rem 5.4rem 10.4rem 8.4rem;
+  grid-template-columns:
+    minmax(14.5rem, 1fr) minmax(12rem, 1.6fr) minmax(7rem, 0.8fr)
+    3.4rem 5rem 5.6rem 7rem 5.2rem 6.8rem;
   column-gap: index.$space-3;
   align-items: center;
-  padding: 0 index.$space-1 0 index.$space-3;
+  padding: 0 index.$space-3;
 
-  @container settings-main (max-width: 86rem) {
-    grid-template-columns: minmax(13rem, 1fr) minmax(0, 1.1fr) 3.4rem 6.6rem 5.2rem 10.4rem 8.2rem;
-    column-gap: index.$space-2;
+  @container engine-main (max-width: 74rem) {
+    grid-template-columns: minmax(11rem, 1fr) minmax(12rem, 1.4fr) 4.4rem 5.2rem 2.8rem;
+  }
+
+  .presetList--compact & {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 
-.presetList__evalHead {
-  @container settings-main (max-width: 86rem) {
+.presetList .presetList__wide {
+  @container engine-main (max-width: 74rem) {
     display: none;
   }
 }
@@ -126,20 +132,14 @@
   background: index.$color-primary-dark;
   border-bottom: 1px solid index.$stroke-weak;
   color: index.$color-text-primary;
-  font-size: index.$font-body;
   user-select: none;
-  cursor: pointer;
 
-  @container settings-main (max-width: 86rem) {
-    grid-template-rows: auto auto;
+  .presetList--compact & {
+    cursor: pointer;
 
-    > * {
-      grid-row: 1 / 3;
+    &:hover {
+      background: index.$surface-hover;
     }
-  }
-
-  &:hover {
-    background: index.$surface-hover;
   }
 
   &:focus-visible {
@@ -147,115 +147,83 @@
     outline-offset: -2px;
   }
 
+  &.is-editing {
+    background: index.$surface-raised;
+  }
+
   &.is-selected,
-  &.is-selected:hover {
+  .presetList--compact &.is-selected:hover {
+    min-height: 6rem;
     background: index.$surface-selected;
+    box-shadow: index.$marker-bar;
   }
 
   &__name {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 index.$space-2;
     min-width: 0;
+    display: grid;
   }
 
   &__label {
     min-width: 0;
-    color: index.$color-text-primary;
-    font-weight: index.$weight-strong;
     overflow-wrap: anywhere;
     word-break: auto-phrase;
+
+    .is-selected & {
+      font-size: index.$font-section;
+    }
   }
 
-  &__now,
+  &__now {
+    color: index.$color-text-muted;
+  }
+
   &__needs {
     display: inline-flex;
     align-items: center;
     gap: index.$space-1;
-    font-size: index.$font-body;
-    white-space: nowrap;
-  }
-
-  &__now::before {
-    content: "";
-    width: 0.6rem;
-    height: 0.6rem;
-    border-radius: index.$radius-circle;
-    background: index.$color-secondary-dark;
-  }
-
-  &__needs {
     color: index.$color-danger;
   }
 
   &__file {
     min-width: 0;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
     overflow: hidden;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__file--engine,
+  &__none {
     color: index.$color-text-muted;
-    font-size: index.$font-body;
-    line-height: 1.35;
-
-    @container settings-main (max-width: 86rem) {
-      grid-column: 2;
-      -webkit-line-clamp: 1;
-      line-clamp: 1;
-      word-break: break-all;
-    }
-  }
-
-  &__engine {
-    @container settings-main (max-width: 86rem) {
-      grid-row: 1;
-      align-self: end;
-    }
-  }
-
-  &__eval {
-    @container settings-main (max-width: 86rem) {
-      grid-row: 2;
-      align-self: start;
-      color: index.$color-text-muted;
-    }
-  }
-
-  &__book {
-    font-size: index.$font-body;
   }
 
   &__num {
     display: grid;
     justify-items: end;
-    font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-primary;
     white-space: nowrap;
 
     &--default {
-      font-weight: index.$weight-regular;
       color: index.$color-text-muted;
     }
   }
 
-  &__defaultNote {
-    font-family: index.$font-sans;
-    font-size: index.$font-body;
-    line-height: 1.2;
-    color: index.$color-text-muted;
+  &__use.uiBtn,
+  &__edit.uiBtn {
+    justify-self: end;
   }
 
-  &__actions {
-    display: flex;
-    justify-content: flex-end;
+  &__edit.uiBtn {
+    border-color: transparent;
   }
 
-  &__delete:hover:not(:disabled) {
-    color: index.$color-danger;
+  &__editText {
+    @container engine-main (max-width: 74rem) {
+      @include index.visually-hidden;
+    }
   }
+}
+
+.engineTab .presetList__reload.uiBtn,
+.engineTab .engineFolder__toggle.uiBtn {
+  border-color: transparent;
 }

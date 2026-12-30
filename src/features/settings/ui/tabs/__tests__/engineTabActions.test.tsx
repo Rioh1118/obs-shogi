@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 
 import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
+import type { EngineFolder } from "@/features/settings/model/useEngineFolder";
 
 const world = vi.hoisted(() => ({
   state: {
@@ -15,14 +16,20 @@ const world = vi.hoisted(() => ({
   },
   reload: vi.fn(async () => {}),
   selectPreset: vi.fn(async () => {}),
-  createPreset: vi.fn(async () => null),
+  createPreset: vi.fn<() => Promise<{ id: string } | null>>(async () => null),
   duplicatePreset: vi.fn(async () => null),
   deletePreset: vi.fn(async () => true),
 }));
 
-vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSections", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
+vi.mock("@/features/settings/model/useEngineFolder", () => {
+  const folder = { configLoaded: true, hasRoot: true, next: null, warnings: [], run: () => {} };
+  const mocked = { useEngineFolder: () => folder as unknown as EngineFolder };
+  return mocked satisfies typeof import("@/features/settings/model/useEngineFolder");
+});
+
+vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSection", () => {
+  const mocked = { EngineFolderSection: () => <></> };
+  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSection");
 });
 
 vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
@@ -42,13 +49,13 @@ vi.mock(
 );
 
 vi.mock(
-  "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel",
+  "@/features/settings/ui/engine-preset-dialog/PresetEditPanel",
   () =>
     ({
-      default: ({ presetId, onClose }: { presetId: string; onClose: () => void }) => (
+      PresetEditPanel: ({ presetId, onClose }: { presetId: string; onClose: () => void }) => (
         <button onClick={onClose}>{`編集中:${presetId}`}</button>
       ),
-    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel"),
+    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel"),
 );
 
 const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
@@ -96,21 +103,21 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("並び", () => {
-  test("適用中を先頭にして、残りは名前順", () => {
+  test("使用中を先頭にして、残りは名前順", () => {
     world.state.presets = [preset("c", "ぬ"), preset("b", "い"), preset("a", "ろ")];
     world.state.selectedPresetId = "a";
 
     const { container, getAllByText } = render(<EngineTab />);
 
     expect(titles(container)).toEqual(["ろ", "い", "ぬ"]);
-    expect(getAllByText("適用中")).toHaveLength(1);
+    expect(getAllByText("使用中")).toHaveLength(1);
     expect(row(container, "ろ").getAttribute("aria-selected")).toBe("true");
     expect(row(container, "い").getAttribute("aria-selected")).toBe("false");
     expect(row(container, "ろ").className).toContain("is-selected");
     expect(row(container, "い").className).not.toContain("is-selected");
   });
 
-  test("適用中が元の並びの先頭でも末尾でも先頭に出る", () => {
+  test("使用中が元の並びの先頭でも末尾でも先頭に出る", () => {
     world.state.selectedPresetId = "a";
     world.state.presets = [preset("a", "ろ"), preset("b", "い")];
     const first = render(<EngineTab />);
@@ -165,7 +172,7 @@ describe("上の操作", () => {
     world.state.error = "読めません";
     render(<EngineTab />);
 
-    expect(screen.getByRole("alert").textContent).toBe("読めません");
+    expect(screen.getByText("読めません").getAttribute("role")).toBe("alert");
   });
 
   test("「もう一度読み込む」で読み直す", () => {
@@ -176,12 +183,22 @@ describe("上の操作", () => {
     expect(world.reload).toHaveBeenCalledTimes(1);
   });
 
-  test("「追加」で新規プリセットを作る", () => {
+  test("「追加」で新規プリセットを作成して、編集を開く", async () => {
+    world.createPreset.mockResolvedValueOnce({ id: "b" });
     render(<EngineTab />);
 
     fireEvent.click(screen.getByRole("button", { name: "追加" }));
 
     expect(world.createPreset).toHaveBeenCalledWith({ label: "新規プリセット" });
+    expect(await screen.findByRole("button", { name: "編集中:b" })).toBeTruthy();
+  });
+
+  test("作成できなければ、編集を開かない", async () => {
+    render(<EngineTab />);
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "追加" })));
+
+    expect(screen.queryByRole("button", { name: /^編集中/ })).toBeNull();
   });
 
   test("読み込み中は追加も読み直しもできない", () => {
@@ -196,12 +213,22 @@ describe("上の操作", () => {
 });
 
 describe("行の選択", () => {
-  test("押すと適用する", () => {
+  test("「使う」で適用する。行を押しただけでは適用しない", () => {
     const { container } = render(<EngineTab />);
 
     fireEvent.click(row(container, "乙"));
+    expect(world.selectPreset).not.toHaveBeenCalled();
 
-    expect(world.selectPreset).toHaveBeenCalledWith("b");
+    fireEvent.click(inRow(container, "乙", "「乙」を使う"));
+    expect(world.selectPreset).toHaveBeenCalledExactlyOnceWith("b");
+  });
+
+  test("使用中の行には「使う」を表示しない", () => {
+    world.state.selectedPresetId = "a";
+    const { container } = render(<EngineTab />);
+
+    expect(within(row(container, "甲")).queryByRole("button", { name: "「甲」を使う" })).toBeNull();
+    expect(inRow(container, "乙", "「乙」を使う")).toBeTruthy();
   });
 
   test.each(["Enter", " "])("「%s」でも適用する", (key) => {
@@ -298,185 +325,51 @@ describe("一覧が変わった後のフォーカス", () => {
 });
 
 describe("行のボタン", () => {
-  test.each([
-    ["Enter", "編集"],
-    [" ", "編集"],
-    ["Enter", "複製"],
-    [" ", "複製"],
-    ["Enter", "削除"],
-    [" ", "削除"],
-  ])("「%s」で%sを押しても、行を適用せずボタンの動作を止めない", (key, action) => {
+  test.each(["Enter", " "])("「%s」で編集を押しても、行を適用せずボタンの動作を止めない", (key) => {
     const { container } = render(<EngineTab />);
 
-    const notPrevented = fireEvent.keyDown(inRow(container, "乙", action), { key });
+    const notPrevented = fireEvent.keyDown(inRow(container, "乙", "「乙」を編集"), { key });
 
     expect(world.selectPreset).not.toHaveBeenCalled();
     expect(notPrevented).toBe(true);
   });
 
-  test("編集を押すと適用せずに開き、閉じられる", () => {
+  test("編集を押すと適用せずに開き、閉じるとその行にフォーカスが戻る", () => {
     const { container } = render(<EngineTab />);
 
-    fireEvent.click(inRow(container, "乙", "編集"));
+    fireEvent.click(inRow(container, "乙", "「乙」を編集"));
 
     expect(world.selectPreset).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "編集中:b" }));
     expect(screen.queryByRole("button", { name: "編集中:b" })).toBeNull();
+    expect(document.activeElement).toBe(row(container, "乙"));
   });
 
-  test("複製は行の選択を通らず、複製の操作だけを呼ぶ", () => {
+  test("編集の間は、行を押すと、適用しないで編集の対象を変更する", () => {
     const { container } = render(<EngineTab />);
+    fireEvent.click(inRow(container, "乙", "「乙」を編集"));
 
-    fireEvent.click(inRow(container, "乙", "複製"));
+    fireEvent.click(row(container, "甲"));
+    expect(screen.getByRole("button", { name: "編集中:a" })).toBeTruthy();
 
-    expect(world.duplicatePreset).toHaveBeenCalledWith("b");
+    fireEvent.keyDown(row(container, "乙"), { key: "Enter" });
+    expect(screen.getByRole("button", { name: "編集中:b" })).toBeTruthy();
     expect(world.selectPreset).not.toHaveBeenCalled();
   });
 
-  test("削除を押すと、名前を出した確認が開く。この時点では消さない", () => {
-    const { container } = render(<EngineTab />);
-
-    fireEvent.click(inRow(container, "乙", "削除"));
-
-    expect(screen.getByRole("dialog", { name: "「乙」を削除しますか？" })).toBeTruthy();
-    expect(world.deletePreset).not.toHaveBeenCalled();
-    expect(world.selectPreset).not.toHaveBeenCalled();
-  });
-
-  test("確認で「削除する」を押すと消し、確認を閉じる", async () => {
-    const { container } = render(<EngineTab />);
-    fireEvent.click(inRow(container, "乙", "削除"));
-
-    await act(async () => {
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
-    });
-
-    expect(world.deletePreset).toHaveBeenCalledExactlyOnceWith("b");
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  test("確認で「キャンセル」を押すと消さずに閉じる", () => {
-    const { container } = render(<EngineTab />);
-    fireEvent.click(inRow(container, "乙", "削除"));
-
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "キャンセル" }));
-
-    expect(world.deletePreset).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  test("無名の削除は「このプリセット」と呼ぶ", () => {
-    world.state.presets = [preset("a", " "), preset("b", "乙")];
-    const { container } = render(<EngineTab />);
-
-    fireEvent.click(inRow(container, "（無名プリセット）", "削除"));
-
-    expect(screen.getByRole("dialog", { name: "このプリセットを削除しますか？" })).toBeTruthy();
-  });
-
-  test("消している間にもう一度押しても、消すのは1回", async () => {
-    let finish = (_deleted: boolean) => {};
-    world.deletePreset.mockImplementationOnce(
-      () => new Promise<boolean>((resolve) => (finish = resolve)),
-    );
-    const { container } = render(<EngineTab />);
-    fireEvent.click(inRow(container, "乙", "削除"));
-    const run = within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" });
-
-    fireEvent.click(run);
-    fireEvent.click(run);
-    await act(async () => finish(true));
-
-    expect(world.deletePreset).toHaveBeenCalledTimes(1);
-  });
-
-  test("消している間に閉じて別の行の削除を開くと、その確認はまだ実行前で、前の削除が終わっても閉じない", async () => {
-    world.state.presets = [preset("a", "甲"), preset("b", "乙"), preset("c", "丙")];
-    let finish = (_deleted: boolean) => {};
-    world.deletePreset.mockImplementationOnce(
-      () => new Promise<boolean>((resolve) => (finish = resolve)),
-    );
-    const { container } = render(<EngineTab />);
-    fireEvent.click(inRow(container, "乙", "削除"));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
-
-    fireEvent.click(inRow(container, "甲", "削除"));
-    const next = () => screen.getByRole("dialog", { name: "「甲」を削除しますか？" });
-    expect(
-      within(next()).getByRole<HTMLButtonElement>("button", { name: "削除する" }).disabled,
-    ).toBe(false);
-
-    await act(async () => finish(true));
-
-    expect(next()).toBeTruthy();
-    expect(world.deletePreset).toHaveBeenCalledExactlyOnceWith("b");
-  });
-
-  test("2件を続けて消している間に先の削除が終わっても、後の確認は実行中のまま", async () => {
-    world.state.presets = [preset("a", "甲"), preset("b", "乙"), preset("c", "丙")];
-    let finishFirst = (_deleted: boolean) => {};
-    world.deletePreset
-      .mockImplementationOnce(() => new Promise<boolean>((resolve) => (finishFirst = resolve)))
-      .mockImplementationOnce(() => new Promise<boolean>(() => {}));
-    const { container } = render(<EngineTab />);
-    const run = () =>
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
-    fireEvent.click(inRow(container, "乙", "削除"));
-    run();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
-    fireEvent.click(inRow(container, "甲", "削除"));
-    run();
-
-    await act(async () => finishFirst(true));
-
-    expect(screen.getByRole("dialog").querySelector("[aria-busy]")).not.toBeNull();
-  });
-
-  test("確認を開いている間に残りが1件になったら、確認を閉じる。最後の1件は消せない", () => {
-    const view = render(<EngineTab />);
-    fireEvent.click(inRow(view.container, "乙", "削除"));
-
-    world.state.presets = [preset("b", "乙")];
-    view.rerender(<EngineTab />);
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  test("確認を開いている間に書けない状態になったら、確認を閉じる", () => {
-    const view = render(<EngineTab />);
-    fireEvent.click(inRow(view.container, "乙", "削除"));
-
-    world.state.writable = false;
-    view.rerender(<EngineTab />);
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  test("最後の1枚は消せない", () => {
-    world.state.presets = [preset("a", "甲")];
-    const { container } = render(<EngineTab />);
-
-    expect(inRow(container, "甲", "削除").disabled).toBe(true);
-    expect(inRow(container, "甲", "編集").disabled).toBe(false);
-  });
-
-  test("書けないファイルでは変更の操作を押せない", () => {
+  test("書けないファイルでは変更の操作を押せない。適用はできる", () => {
     world.state.writable = false;
     const { container } = render(<EngineTab />);
 
-    expect(inRow(container, "甲", "編集").disabled).toBe(true);
-    expect(inRow(container, "甲", "複製").disabled).toBe(true);
-    expect(inRow(container, "甲", "削除").disabled).toBe(true);
+    expect(inRow(container, "甲", "「甲」を編集").disabled).toBe(true);
+    expect(inRow(container, "甲", "「甲」を使う").disabled).toBe(false);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "追加" }).disabled).toBe(true);
   });
 });
 
 describe("行の値", () => {
   const cells = (container: HTMLElement, label: string) =>
-    [...row(container, label).querySelectorAll(".presetRow__book, .presetRow__num")].map((cell) =>
-      [...cell.childNodes].map((node) => node.textContent).join(" "),
-    );
+    [...row(container, label).querySelectorAll(".presetRow__num")].map((cell) => cell.textContent);
 
   test("保存した値を、桁で区切って欄ごとに出す", () => {
     world.state.presets = [
@@ -488,11 +381,11 @@ describe("行の値", () => {
     ];
     const { container } = render(<EngineTab />);
 
-    expect(cells(container, "甲")).toEqual(["ON", "3", "4", "33,554,432 MB"]);
+    expect(cells(container, "甲")).toEqual(["3", "4", "33,554,432"]);
     expect(row(container, "甲").querySelector(".presetRow__num--default")).toBeNull();
   });
 
-  test("保存していない値は、エンジンの初期値に「初期値」を添えて出す", () => {
+  test("保存していない値は、エンジンの初期値を、保存した値と区別して出す", () => {
     const definition = (name: string, value: number) =>
       ({ name, type: "spin", default: value, min: 1, max: 9999 }) as NonNullable<
         EnginePreset["definitions"]
@@ -510,35 +403,29 @@ describe("行の値", () => {
     ];
     const { container } = render(<EngineTab />);
 
-    expect(cells(container, "甲")).toEqual(["OFF", "1 初期値", "2 初期値", "1,024 MB 初期値"]);
+    expect(cells(container, "甲")).toEqual(["1", "2", "1,024"]);
+    expect(row(container, "甲").querySelectorAll('[title="エンジンの初期値"]')).toHaveLength(3);
   });
 
   test("初期値がいくつか分からなければ、「初期値」だけを出す", () => {
     world.state.presets = [preset("a", "甲")];
     const { container } = render(<EngineTab />);
 
-    expect(cells(container, "甲")).toEqual(["OFF", "初期値", "初期値", "初期値"]);
+    expect(cells(container, "甲")).toEqual(["初期値", "初期値", "初期値"]);
   });
 });
 
-describe("候補手の数の注意", () => {
-  const note = (container: HTMLElement) => container.querySelector(".engineTab__note");
+describe("プリセットが1件の場合の案内", () => {
+  test("1件の場合だけ、一覧の下に追加の案内を表示する", () => {
+    world.state.presets = [preset("a", "甲")];
+    const { container, rerender } = render(<EngineTab />);
+    expect(container.querySelector(".engineTab__note")?.textContent).toContain(
+      "プリセットを追加します",
+    );
 
-  test.each(["2", "20"])("%s のプリセットが1つでもあれば、一覧の下に1つ出す", (multiPv) => {
-    world.state.presets = [
-      preset("a", "甲", { options: { MultiPV: "1" } }),
-      preset("b", "乙", { options: { MultiPV: multiPv } }),
-    ];
-    const { container } = render(<EngineTab />);
-
-    expect(container.querySelectorAll(".engineTab__note")).toHaveLength(1);
-  });
-
-  test("どれも1以下なら出さない", () => {
-    world.state.presets = [preset("a", "甲", { options: { MultiPV: "1" } }), preset("b", "乙")];
-    const { container } = render(<EngineTab />);
-
-    expect(note(container)).toBeNull();
+    world.state.presets = [preset("a", "甲"), preset("b", "乙")];
+    rerender(<EngineTab />);
+    expect(container.querySelector(".engineTab__note")).toBeNull();
   });
 });
 
@@ -546,7 +433,7 @@ describe("件数", () => {
   test("題に添え、節の名前には入れない", () => {
     const { container } = render(<EngineTab />);
 
-    expect(container.querySelector(".sui-section__count")?.textContent).toBe("2");
+    expect(container.querySelector(".sui-section__count")?.textContent).toBe("2件");
     expect(screen.getByRole("region", { name: "検討プリセット" })).toBeTruthy();
   });
 });

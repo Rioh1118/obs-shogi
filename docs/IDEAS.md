@@ -82,7 +82,7 @@
 - `atomic_write` の一時ファイルの名前が固定である（`src-tauri/crates/fs/src/write.rs`）。同じファイルに2つの処理が同時に書き込むと、同じ一時ファイルを上書きする
 - 読み取れない設定ファイルをバックアップする仕組みが、2つある。`app.json` のバックアップの名前は `app.json.broken` で、2回目からは `app.json.broken.1` のように番号を追加する。判定は TypeScript が実行する（`src-tauri/crates/settings/src/app.rs`）。プリセットのバックアップの名前は `engine_presets.unreadable-<時刻>.json` で、判定は Rust が実行する（`src-tauri/crates/settings/src/presets.rs`）。`app.json` のバックアップは、番号が99に到達すると、存在を確認しないで上書きする
 - `EvalDir` または `Eval_Dir` のオプションを定義するエンジンには、評価関数のファイルの親のフォルダだけを送る（`src-tauri/src/engine/options.rs`）。フォルダに評価関数が2つある場合、エンジンは既定の名前のファイルを読み込み、利用者が選択したファイルを読み込まない
-- プリセットを編集するダイアログを閉じても、エンジンの情報の取得（`probe_engine`）は中止されない。取得を中止する Tauri コマンドはない。ダイアログを開くたびに取得するので、応答しないドライブでは、処理が残る可能性がある
+- プリセットを編集するパネルを閉じても、エンジンの情報の取得（`probe_engine`）は中止されない。取得を中止する Tauri コマンドはない。ダイアログを開くたびに取得するので、応答しないドライブでは、処理が残る可能性がある
 
 ## 索引と局面検索
 
@@ -150,7 +150,7 @@
 - フォルダを選択するダイアログの前に読み取った設定を、ダイアログを閉じた後に書き込むので、その間の書き込みが失われる（`src/entities/app-config/api/directories.ts` の `chooseDirectory`）
 - 設定の画面の更新の節（`src/features/settings/ui/workspace-tab/AppUpdateSection.tsx`）で、更新の取得を開始した後も、開始する前の案内の文が残る。状態が変化した場合に、文を削除するかどうかを決定する
 - エンジンのフォルダの画面で、走査と作成はパスの前後の空白を除外して、開く操作とコピーは除外しない（`src/features/settings/model/useEngineFiles.ts`）
-- プリセットを編集するダイアログで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
+- プリセットを編集するパネルで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（例: `rename_directory`）

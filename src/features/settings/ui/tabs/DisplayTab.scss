@@ -1,10 +1,13 @@
 @use "@/index.scss" as index;
 
 .displayTab {
+  max-width: 76rem;
   background: index.$color-primary-dark;
 
   &__tabs {
+    max-width: 56rem;
     margin: 0;
+    border-bottom: 1px solid index.$stroke-weak;
     padding: 0;
     list-style: none;
   }

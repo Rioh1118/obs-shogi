@@ -6,7 +6,7 @@ import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import StatsSection from "@/widgets/analysis-pane/ui/StatsSection";
 import "@/widgets/analysis-pane/ui/AnalysisMeta.scss";
 
-/** 検討の統計と、使用しているエンジン。エンジンの名前を押すと、エンジン管理を開く。 */
+/** 検討の統計と、使用しているエンジン。エンジンの名前を押すと、設定の「エンジン」タブを開く。 */
 export function AnalysisMeta({ candidates }: { candidates: readonly AnalysisCandidate[] }) {
   const { selectedPreset } = useEnginePresets();
   const openSettings = useOpenSettings();
@@ -23,7 +23,7 @@ export function AnalysisMeta({ candidates }: { candidates: readonly AnalysisCand
       <button
         type="button"
         className="analysis-meta__engine"
-        title="エンジン管理を開く"
+        title="「設定」の「エンジン」タブを開く"
         onClick={() => openSettings("engine")}
       >
         {selectedPreset ? `エンジン: ${selectedPreset.label}` : "エンジンを選択"}

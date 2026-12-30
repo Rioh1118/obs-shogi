@@ -100,47 +100,48 @@ function indexOf(folders: string[]): EngineFilesIndex {
   };
 }
 
-function sectionNames(container: HTMLElement) {
-  const tab = container.querySelector(".engineTab")!;
-  return [...tab.children]
-    .filter((el) => el.tagName === "SECTION")
-    .map((section) => {
-      const labelledBy = section.getAttribute("aria-labelledby");
-      return labelledBy
-        ? document.getElementById(labelledBy)?.textContent
-        : section.getAttribute("aria-label");
-    });
+function sectionNames(container: HTMLElement, column: "main" | "side") {
+  const root = container.querySelector(`.engineTab__${column}`)!;
+  return [...root.querySelectorAll(":scope > section")].map((section) => {
+    const labelledBy = section.getAttribute("aria-labelledby");
+    return labelledBy
+      ? document.getElementById(labelledBy)?.textContent
+      : (section.getAttribute("aria-label") ?? section.querySelector("h3")?.textContent);
+  });
 }
 
-describe("エンジン管理タブの節の並び", () => {
-  test("エンジンのフォルダ、作成、決まり、詰み探索、検討プリセットの順に、タブの直下に並ぶ", async () => {
+describe("エンジンのタブの節の配置", () => {
+  test("左に検討プリセット、右に詰み探索とエンジンのフォルダを配置する", async () => {
+    world.index = indexOf(["Suisho"]);
+    const { container } = render(<EngineTab />);
+    await waitFor(() => expect(screen.getByText("エンジン 1件")).toBeTruthy());
+
+    expect(sectionNames(container, "main")).toEqual(["検討プリセット"]);
+    expect(sectionNames(container, "side")).toEqual(["詰み探索", "エンジンのフォルダ"]);
+    expect(container.querySelector(".engineFolder__next")).toBeNull();
+  });
+
+  test("やり残しがあれば、検討プリセットの上に、次に実行する操作を表示する", async () => {
     world.index = indexOf([]);
     const { container } = render(<EngineTab />);
 
-    await waitFor(() =>
-      expect(sectionNames(container)).toEqual([
-        "エンジンのフォルダ",
-        "評価関数と定跡のフォルダを作成",
-        "フォルダの決まり",
-        "詰み探索",
-        "検討プリセット",
-      ]),
+    const next = await waitFor(() => {
+      const el = container.querySelector(".engineTab__main > .engineFolder__next");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(next.compareDocumentPosition(screen.getByRole("grid"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });
 
-  test("全部そろっていれば、エンジンのフォルダの1行の下に詰み探索が来る", async () => {
-    world.index = indexOf(["Suisho"]);
-    const { container } = render(<EngineTab />);
-    await waitFor(() => expect(screen.queryByText("プリセットを読み込み中…")).toBeNull());
-
-    expect(sectionNames(container)).toEqual(["エンジンのフォルダ", "詰み探索", "検討プリセット"]);
-  });
-
-  test("フォルダを選んでいなくても、一番上はエンジンのフォルダ", () => {
+  test("フォルダを選択していない場合は、一覧の位置に、選択の案内だけを表示する", () => {
     world.engineRoot = "";
     const { container } = render(<EngineTab />);
 
-    expect(sectionNames(container)[0]).toBe("エンジンのフォルダ");
+    expect(sectionNames(container, "main")).toEqual(["エンジンのフォルダを選択してください"]);
+    expect(sectionNames(container, "side")).toEqual(["詰み探索"]);
+    expect(screen.getAllByRole("button", { name: "フォルダを選択…" })).toHaveLength(1);
     world.engineRoot = ENGINE_ROOT;
   });
 });

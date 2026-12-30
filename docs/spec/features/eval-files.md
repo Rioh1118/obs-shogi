@@ -16,13 +16,13 @@
 - `src-tauri/src/engine_files/profile.rs`: `eval_options.txt` の読み取りと、評価関数の選択肢
 - `src-tauri/src/engine/eval_type.rs`: 評価関数の型の読み取り
 - `src-tauri/src/engine/start_failure.rs`: 起動の失敗の分類
-- `src/features/settings/lib/evalOptions.ts` と `src/features/settings/lib/fileChoices.ts`: プリセットを編集するダイアログの表示
+- `src/features/settings/lib/evalOptions.ts` と `src/features/settings/lib/fileChoices.ts`: プリセットを編集するパネルの表示
 - `src/entities/engine/lib/engineNotices.ts`: 起動の失敗の通知の文
 
 ## 関係する画面
 
-- プリセットを編集するダイアログ（`docs/spec/screens/engine-preset-dialog.md`）: 「評価関数」の入力欄の型の表示と、「エンジン設定」の入力欄
-- 設定のモーダルの「エンジン管理」のタブの「エンジンのフォルダ」（`docs/spec/screens/settings.md`）: 「検出された問題」と「フォルダの決まり」
+- プリセットを編集するパネル（`docs/spec/screens/engine-preset-dialog.md`）: 「評価関数」の入力欄の型の表示と、「エンジン設定」の入力欄
+- 設定のモーダルの「エンジン」のタブの「エンジンのフォルダ」（`docs/spec/screens/settings.md`）: 「検出された問題」と「フォルダの決まり」
 - 通知のバー（`docs/spec/screens/app-layout.md`）: エンジンの起動の失敗の通知
 - 検討のビュー（`docs/spec/screens/analysis-pane.md`）: 状態の語を押して表示する通知の内容
 
@@ -32,16 +32,16 @@
 
 - AC-E1: エンジンのフォルダの読み取りは、評価関数と定跡のフォルダの `eval/eval_options.txt` を検出して、`<名前> <値>` の形式の行を読み取る。このファイルは評価関数の選択肢に表示しない
 - 名前と値は行の最初の空白で分割する。値がない行と、`#` または `//` で開始する行は読み取らない。64 KiB を超えるファイルは読み取らない（`MAX_EVAL_OPTIONS_BYTES`）
-- AC-E2: プリセットを編集するダイアログで、そのフォルダの評価関数を選択すると、`eval_options.txt` が値を決定するオプションの入力欄は、ファイルの値を表示して、編集できない。入力欄の下に「評価関数フォルダの eval_options.txt が決めます」を表示する。プリセットに保存済みの値は削除しない
+- AC-E2: プリセットを編集するパネルで、そのフォルダの評価関数を選択すると、`eval_options.txt` が値を決定するオプションの入力欄は、ファイルの値を表示して、編集できない。入力欄の下に「評価関数フォルダの eval_options.txt が決めます」を表示する。プリセットに保存済みの値は削除しない
   - テスト: `src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogScreen.test.tsx` の「そのフォルダの評価関数を選ぶと、欄はファイルの値を出して編集させず、そう添える」、「保存した値は消さない（初期値に戻すでも消さず、保存してもそのまま）」
 - AC-E3: 評価関数と定跡のフォルダの直下に `eval_options.txt` があり、`eval/` にない場合は、「検出された問題」に「「{フォルダの名前}」: eval_options.txt が eval/ の外にあります。eval/ の中に置かないとエンジンに読まれません。」を表示する
 - 「フォルダの決まり」が `eval_options.txt` を `eval/` に配置することを記載する条件は、`docs/spec/features/settings-tabs.md` の受入条件（AC-T10）である。この仕様書では AC-E4 を使用しない。新しい条件に AC-E4 を付けない
 
 ### 評価関数の型
 
-- AC-E5: プリセットを編集するダイアログの「評価関数」の入力欄に、選択したファイルの先頭から読み取った型（特徴量の名前と入力の幅）を表示する。例は「型: HalfKA2 1024x2」である。読み取れないファイルには何も表示しない。エラーにしない
+- AC-E5: プリセットを編集するパネルの「評価関数」の入力欄に、選択したファイルの先頭から読み取った型（特徴量の名前と入力の幅）を表示する。例は「型: HalfKA2 1024x2」である。読み取れないファイルには何も表示しない。エラーにしない
 - 型はファイルの先頭の3つの `u32` の後の文字列の `Features=` の部分から読み取る。3つ目の `u32` は文字列の長さである。長さが0、または4096バイトを超えるファイルは、型を読み取らない（`MAX_ARCHITECTURE_LEN`）
-- AC-E6: エンジンの起動が評価関数の型の不一致で失敗した場合は、通知のバーに「評価関数の型（型）がこのエンジンと合いません。「設定」の「エンジン管理」タブで、評価関数と同じ型の実行ファイルを選択してください。」を表示する。型を読み取れなかった場合は、括弧の部分を表示しない。エンジンが直前に返した行の要約は、他の失敗と同じように、状態の語を押して表示する通知の内容（`EngineStatusDetail`）に表示する（`docs/spec/features/engine-standardization.md` の AC-17）
+- AC-E6: エンジンの起動が評価関数の型の不一致で失敗した場合は、通知のバーに「評価関数の型（型）がこのエンジンと合いません。「設定」の「エンジン」タブで、評価関数と同じ型の実行ファイルを選択してください。」を表示する。型を読み取れなかった場合は、括弧の部分を表示しない。エンジンが直前に返した行の要約は、他の失敗と同じように、状態の語を押して表示する通知の内容（`EngineStatusDetail`）に表示する（`docs/spec/features/engine-standardization.md` の AC-17）
 - 型の不一致はエンジンの最後の出力が `FileMissMatch` を含むかどうかで判定する（`EVAL_TYPE_MISMATCH`）。失敗の種類を示す値をエンジンが返さないためである
 - 通知に表示する型は、エンジンが出力したファイルの名前を、選択した評価関数のフォルダで読み取った型である。エンジンがフォルダを受け取るオプション（`EvalDir`）の場合に、エンジンが読み込むファイルは、選択したファイルとは限らないためである。ファイルの名前を取得できなかった場合は、フォルダの `nn.bin`、または選択したファイルを読み取る
 

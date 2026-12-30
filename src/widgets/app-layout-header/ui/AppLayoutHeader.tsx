@@ -2,6 +2,7 @@ import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucid
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import { Brand } from "@/shared/ui/Brand";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
+import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useHeaderCenterInfo } from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
 import { useHeaderCommands } from "@/widgets/app-layout-header/model/useHeaderCommands";
 import { HeaderDocument } from "@/widgets/app-layout-header/ui/HeaderDocument";
@@ -16,6 +17,7 @@ type Props = {
 
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const info = useHeaderCenterInfo();
+  const { params } = useURLParams();
   const openOfficialSite = useOpenOfficialSite();
   const { openSettings, openKifuHeader, openGameStart } = useHeaderCommands({
     hasKifu: info.hasKifu,
@@ -27,7 +29,11 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
 
   return (
     <TitleBarContent>
-      <header className="app-header">
+      <header
+        className={
+          params.modal === "settings" ? "app-header app-header--behind-settings" : "app-header"
+        }
+      >
         <HeaderIconButton
           className="app-header__toggle"
           command="sidebar.toggle"

@@ -3,7 +3,7 @@ import "@/features/settings/ui/kit/SSection.scss";
 
 type Props = {
   title?: ReactNode;
-  count?: number;
+  count?: ReactNode;
   badge?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;

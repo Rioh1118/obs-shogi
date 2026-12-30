@@ -6,7 +6,8 @@ import "@/shared/ui/Modal.scss";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 
-type ModalVariant = "dialog" | "workspace";
+/** `page` は、タイトルバーより下の全体に表示する */
+type ModalVariant = "dialog" | "workspace" | "page";
 type ModalSize = "sm" | "md" | "lg" | "xl";
 type ModalScroll = "card" | "content" | "none";
 type ModalAnchor = "center" | "top";

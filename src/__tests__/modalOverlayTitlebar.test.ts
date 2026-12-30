@@ -259,6 +259,18 @@ describe("モーダルの overlay とタイトルバー", () => {
     ).not.toHaveLength(0);
   });
 
+  it("画面全体の表示では、大きさごとの高さの上限を使用しない", () => {
+    const page = cardDeclarations.filter(
+      ({ selector, prop }) =>
+        selector === ".modal--page .modal__card" && /^(max-)?height$/.test(prop),
+    );
+
+    expect(page.map(({ prop, value }) => `${prop}: ${value}`).sort()).toEqual([
+      "height: 100%",
+      "max-height: 100%",
+    ]);
+  });
+
   it("カードの高さ指定が必ず overlay の内容ボックスで頭打ちになる", () => {
     const unbounded = cardDeclarations
       .filter(({ prop }) => /^(min-|max-)?height$/.test(prop))

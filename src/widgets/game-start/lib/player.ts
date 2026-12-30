@@ -15,10 +15,10 @@ export type Players = Record<Side, { choice: PlayerChoice; humanName: string }>;
 export const NAME_TOO_LONG_MESSAGE = "名前が長すぎます（全角で42文字まで）";
 
 export const PRESET_NAME_TOO_LONG_MESSAGE =
-  "プリセットの名前が長すぎます（全角で42文字まで）。「設定」の「エンジン管理」タブで短くしてください";
+  "プリセットの名前が長すぎます（全角で42文字まで）。「設定」の「エンジン」タブで短くしてください";
 
 export const PRESET_UNAVAILABLE_MESSAGE =
-  "このプリセットは削除されたか、エンジン設定が揃っていません。ほかの対局者を選択するか、「設定」の「エンジン管理」タブで直してください";
+  "このプリセットは削除されたか、エンジン設定が揃っていません。ほかの対局者を選択するか、「設定」の「エンジン」タブで直してください";
 
 export function isNameTooLong(name: string): boolean {
   return new TextEncoder().encode(name).length > MAX_NAME_BYTES;

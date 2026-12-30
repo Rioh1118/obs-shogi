@@ -55,8 +55,21 @@ vi.mock("@/shared/lib/notification/useNotifications", () => ({
   useNotify: () => ({ notify, dismiss: vi.fn(), dismissByKey: vi.fn() }),
 }));
 
-const { default: EngineFolderSections } =
-  await import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
+const { EngineFolderSection } =
+  await import("@/features/settings/ui/engine-files-tab/EngineFolderSection");
+const { FolderNextStep } = await import("@/features/settings/ui/engine-files-tab/FolderNextStep");
+const { useEngineFolder } = await import("@/features/settings/model/useEngineFolder");
+
+/** エンジンのタブと同じように、案内とフォルダの節で、1つの状態を共有する。 */
+function EngineFolder() {
+  const folder = useEngineFolder();
+  return (
+    <>
+      <FolderNextStep next={folder.next} warnings={folder.warnings} run={folder.run} />
+      <EngineFolderSection folder={folder} />
+    </>
+  );
+}
 
 function index(enginesDirExists: boolean, kind: FsKind = "dir"): EngineFilesIndex {
   return {
@@ -92,7 +105,7 @@ function scanButton() {
 
 async function renderScanned(enginesDirExists: boolean, kind: FsKind = "dir") {
   scanEngineRoot.mockResolvedValue(index(enginesDirExists, kind));
-  render(<EngineFolderSections />);
+  render(<EngineFolder />);
   await scanSettled();
 
   return screen.getByTitle("engines/ を開く") as HTMLButtonElement;
@@ -114,12 +127,12 @@ afterEach(cleanup);
 describe("エンジンのフォルダの「開く」", () => {
   test("ルートが後から届いても読み直す", async () => {
     engineRootValue.current = "";
-    const { rerender } = render(<EngineFolderSections />);
+    const { rerender } = render(<EngineFolder />);
     expect(scanEngineRoot).not.toHaveBeenCalled();
 
     engineRootValue.current = ENGINE_ROOT;
     scanEngineRoot.mockResolvedValue(index(true));
-    rerender(<EngineFolderSections />);
+    rerender(<EngineFolder />);
 
     await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT));
 
@@ -263,7 +276,7 @@ describe("エンジンのフォルダの「開く」", () => {
 
     await waitFor(() => expect(button.disabled).toBe(true));
     expect(screen.queryAllByRole("button", { name: "engines/ を作成" })).toEqual([]);
-    expect(foundText()).toBe("—");
+    expect(foundText()).toBeUndefined();
   });
 
   test("ルートを切り替えた後に返る作成の失敗は、画面に書かない", async () => {
@@ -330,10 +343,12 @@ describe("エンジンのフォルダの「開く」", () => {
 
   test("作成の途中でルートを切り替えても、打った名前を消さない", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
 
     let finishCreate!: (created: CreateResult) => void;
     createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -348,7 +363,9 @@ describe("エンジンのフォルダの「開く」", () => {
       finishCreate({ success: true, data: `${ENGINE_ROOT}/Suisho` });
     });
 
-    expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe("Suisho");
+    expect((screen.getByLabelText("作成するフォルダの名前") as HTMLInputElement).value).toBe(
+      "Suisho",
+    );
     expect(createError()).toBe("");
   });
 
@@ -356,16 +373,18 @@ describe("エンジンのフォルダの「開く」", () => {
     await renderScanned(true);
 
     expect(screen.queryByRole("region", { name: "評価関数と定跡のフォルダを作成" })).toBeNull();
-    expect(screen.queryByPlaceholderText("名前を入力")).toBeNull();
+    expect(screen.queryByLabelText("作成するフォルダの名前")).toBeNull();
     expect(nextTitle()).toBe("エンジン実行ファイルを置いてください");
   });
 
   test("名前の失敗は欄のそばに出て、打った名前は残る", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho/A" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho/A" },
+    });
     createProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
@@ -373,30 +392,34 @@ describe("エンジンのフォルダの「開く」", () => {
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(createError()).toBe("名前に / や \\ は使えません"));
-    expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe("Suisho/A");
+    expect((screen.getByLabelText("作成するフォルダの名前") as HTMLInputElement).value).toBe(
+      "Suisho/A",
+    );
     expect(badgeText()).toBeUndefined();
     expect(nextTitle()).not.toBe("フォルダを作成できませんでした");
   });
 
   test("作れたら、打った名前は消える", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() =>
-      expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe(""),
+      expect((screen.getByLabelText("作成するフォルダの名前") as HTMLInputElement).value).toBe(""),
     );
   });
 
   test("宛先を失っても、前の失敗の赤字は消さない", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    const input = screen.getByPlaceholderText("名前を入力");
+    const input = screen.getByLabelText("作成するフォルダの名前");
     fireEvent.change(input, { target: { value: "Suisho/A" } });
     createProfileDirs.mockResolvedValue({
       success: false,
@@ -427,10 +450,12 @@ describe("エンジンのフォルダの「開く」", () => {
 
   test("宛先を失った作成は、旧ルートでの結果を通知に出す", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
 
     let finishCreate!: (created: CreateResult) => void;
     createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -459,10 +484,12 @@ describe("エンジンのフォルダの「開く」", () => {
 
   test("宛先を失った作成が落ちていたら、tier も文面も分ける", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
 
     let finishCreate!: (created: CreateResult) => void;
     createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -488,10 +515,12 @@ describe("エンジンのフォルダの「開く」", () => {
 
   test("宛先を失った作成が名前で落ちていたら、本文で名前を直させる", async () => {
     scanEngineRoot.mockResolvedValue(indexWithEngine());
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho/A" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho/A" },
+    });
 
     let finishCreate!: (created: CreateResult) => void;
     createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -540,7 +569,7 @@ describe("エンジンのフォルダの「開く」", () => {
         },
       ],
     });
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await scanSettled();
 
     expect(
@@ -642,7 +671,7 @@ describe("エンジンのフォルダの「開く」", () => {
     expect(scanEngineRoot).toHaveBeenCalledTimes(2);
 
     expect(logged).toHaveBeenCalledWith(
-      expect.stringContaining("[EngineFolderSections]"),
+      expect.stringContaining("[EngineFolder]"),
       `${ENGINE_ROOT}/engines`,
       "os error 2",
     );
@@ -651,7 +680,7 @@ describe("エンジンのフォルダの「開く」", () => {
 });
 
 function badgeText() {
-  return foldButton(FOLDER)?.querySelector(".sbadge")?.textContent;
+  return folderRegion().querySelector(".sbadge")?.textContent;
 }
 
 function nextBlock() {
@@ -680,7 +709,8 @@ function next() {
 }
 
 function foundText() {
-  return document.querySelector(".engineFolder__count")?.textContent;
+  const lines = [...document.querySelectorAll(".engineFolder__count")].map((p) => p.textContent);
+  return lines.length > 0 ? lines.join("・") : undefined;
 }
 
 function foundRescan() {
@@ -700,23 +730,12 @@ function announced(role: "alert" | "status") {
 }
 
 const FOLDER = "エンジンのフォルダ";
-const CREATE = "評価関数と定跡のフォルダを作成";
-const RULES = "フォルダの決まり";
 
-function foldButton(title: string) {
-  return screen
-    .queryAllByRole("button", { name: new RegExp(`^${title}`) })
-    .find((button) => button.hasAttribute("aria-expanded"));
-}
-
-function isOpen(title: string) {
-  const button = foldButton(title);
-  return button ? button.getAttribute("aria-expanded") === "true" : null;
-}
-
-function toggleFold(title: string) {
-  fireEvent.click(foldButton(title)!);
-}
+const folderRegion = () => screen.getByRole("region", { name: FOLDER });
+const detailToggle = () =>
+  within(folderRegion()).getByRole("button", { name: /^エンジンのフォルダの詳細を/ });
+const isOpen = () => detailToggle().getAttribute("aria-expanded") === "true";
+const toggleDetail = () => fireEvent.click(detailToggle());
 
 type FolderFiles = { evalFiles?: number; bookFiles?: number };
 
@@ -751,14 +770,14 @@ async function scanSettled() {
 
 async function renderIndex(scanned: EngineFilesIndex) {
   scanEngineRoot.mockResolvedValue(scanned);
-  render(<EngineFolderSections />);
+  render(<EngineFolder />);
   await scanSettled();
 }
 
 describe("エンジンのフォルダの題に添える語", () => {
   test("ルートが無ければ未設定で、走査しない", async () => {
     engineRootValue.current = "";
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
     expect(badgeText()).toBe("未設定");
     expect(scanEngineRoot).not.toHaveBeenCalled();
@@ -766,14 +785,14 @@ describe("エンジンのフォルダの題に添える語", () => {
 
   test("読んでいる間は何も言わない", () => {
     scanEngineRoot.mockReturnValue(new Promise(() => {}));
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
     expect(badgeText()).toBeUndefined();
   });
 
   test("読めなければエラー", async () => {
     scanEngineRoot.mockRejectedValue("読めません");
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
     await waitFor(() => expect(badgeText()).toBe("エラー"));
   });
@@ -834,7 +853,7 @@ describe("エンジンのフォルダの「検出された問題」", () => {
 
     cleanup();
     await renderIndex(indexWithFolder("Suisho"));
-    toggleFold(FOLDER);
+    toggleDetail();
     expect(announced("status")).toBe("");
   });
 
@@ -850,17 +869,17 @@ describe("エンジンのフォルダの「検出された問題」", () => {
 });
 
 describe("エンジンのフォルダの「次にやること」", () => {
-  test("ルートが無ければフォルダの選択を勧め、フォルダの決まりを開いておく", async () => {
+  test("ルートが無ければフォルダの選択を勧め、詳細を開いておく", async () => {
     engineRootValue.current = "";
     chooseEngineRoot.mockResolvedValue({ success: true, data: null });
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
     expect(nextTitle()).toBe("エンジンのフォルダを選択してください");
     expect(nextDesc()).toBe(
       "エンジン・評価関数・定跡を置くフォルダを1つ選択してください。新しく作成した空のフォルダから始めます。",
     );
     expect(nextButtons()).toEqual(["フォルダを選択…"]);
-    expect(isOpen(RULES)).toBe(true);
+    expect(isOpen()).toBe(true);
 
     fireEvent.click(next().getByRole("button", { name: "フォルダを選択…" }));
     await waitFor(() => expect(chooseEngineRoot).toHaveBeenCalledTimes(1));
@@ -868,8 +887,8 @@ describe("エンジンのフォルダの「次にやること」", () => {
 
   test("読んでいる間は出さず、見つかったものは読み込み中と言う", () => {
     scanEngineRoot.mockReturnValue(new Promise(() => {}));
-    render(<EngineFolderSections />);
-    toggleFold(FOLDER);
+    render(<EngineFolder />);
+    toggleDetail();
 
     expect(nextBlock()).toBeNull();
     expect(foundText()).toBe("読み込み中…");
@@ -877,18 +896,18 @@ describe("エンジンのフォルダの「次にやること」", () => {
 
   test("読めなければ種類の題と次にすることを読み上げ、理由は1か所だけに出す", async () => {
     scanEngineRoot.mockRejectedValue(new Error("ルートがありません"));
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
     await waitFor(() => expect(nextTitle()).toBe("エンジンのフォルダを読み込めませんでした"));
     expect(nextDesc()).toBe(
       "フォルダがあるか（外付けならつながっているか）を確認して、「もう一度読み込む」を押してください（ルートがありません）",
     );
-    expect(nextButtons()).toEqual(["もう一度読み込む", "選択…"]);
+    expect(nextButtons()).toEqual(["もう一度読み込む", "別のフォルダを選択…"]);
     expect(announced("alert")).toContain("エンジンのフォルダを読み込めませんでした");
     expect(
       screen.getAllByText(/ルートがありません/, { ignore: ".engineFolder__announce" }),
     ).toHaveLength(1);
-    expect(foundText()).toBe("—");
+    expect(foundText()).toBeUndefined();
 
     scanEngineRoot.mockClear();
     scanEngineRoot.mockResolvedValue(index(true));
@@ -902,7 +921,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
   test("失敗を読み上げる領域は、失敗の前から同じ要素として在る", async () => {
     let fail!: (reason: Error) => void;
     scanEngineRoot.mockReturnValue(new Promise((_, reject) => (fail = reject)));
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     const before = announcer("alert");
     expect(before).not.toBeNull();
 
@@ -920,12 +939,12 @@ describe("エンジンのフォルダの「次にやること」", () => {
 
     await waitFor(() => expect(nextTitle()).toBe("エンジンのフォルダを選択できませんでした"));
     expect(nextDesc()).toBe("もう一度選択してください（dialog unavailable）");
-    expect(nextButtons()).toEqual(["選択…"]);
+    expect(nextButtons()).toEqual(["別のフォルダを選択…"]);
   });
 
   test("フォルダを選んでいないときも、選ぶダイアログの失敗を出す", async () => {
     engineRootValue.current = "";
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     chooseEngineRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
 
     fireEvent.click(next().getByRole("button", { name: "フォルダを選択…" }));
@@ -988,7 +1007,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
     expect(nextButtons()).toEqual(["名前を入力"]);
 
     fireEvent.click(next().getByRole("button", { name: "名前を入力" }));
-    expect(document.activeElement).toBe(screen.getByPlaceholderText("名前を入力"));
+    expect(document.activeElement).toBe(screen.getByLabelText("作成するフォルダの名前"));
   });
 
   test("評価関数の無いフォルダがあれば、その名前で置き場を言う", async () => {
@@ -1003,7 +1022,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
 
   test("全部そろったら出さない。定跡が無くても同じ", async () => {
     await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
-    toggleFold(FOLDER);
+    toggleDetail();
 
     expect(nextBlock()).toBeNull();
     expect(screen.queryByText(/完成/)).toBeNull();
@@ -1020,7 +1039,7 @@ describe("エンジンのフォルダの見つかったもの", () => {
         { entry: "off", path: "/o", kind: "file", launchability: "notExecutable" },
       ],
     });
-    toggleFold(FOLDER);
+    toggleDetail();
 
     expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 1件");
   });
@@ -1037,14 +1056,14 @@ describe("エンジンのフォルダの見つかったもの", () => {
 
   test("ルートが無ければ行を出さない", () => {
     engineRootValue.current = "";
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
     expect(foundText()).toBeUndefined();
   });
 
   test("行の「もう一度読み込む」は、エンジンのフォルダを読み直すと読み上げる", async () => {
     await renderIndex(indexWithFolder("Suisho"));
-    toggleFold(FOLDER);
+    toggleDetail();
     scanEngineRoot.mockClear();
 
     fireEvent.click(foundRescan()!);
@@ -1060,7 +1079,7 @@ describe("エンジンのフォルダの見つかったもの", () => {
 
     cleanup();
     scanEngineRoot.mockRejectedValue("読めません");
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     await waitFor(() => expect(badgeText()).toBe("エラー"));
     expect(foundRescan()).toBeNull();
 
@@ -1080,203 +1099,137 @@ describe("エンジンのフォルダの見つかったもの", () => {
   });
 });
 
-describe("エンジンのフォルダの3つの節の開閉", () => {
-  test("全部そろっていれば、エンジンのフォルダを閉じ、残りの2つを出さない", async () => {
+describe("詳細の開閉", () => {
+  test("全部そろっていれば閉じる。場所と件数は、閉じていても表示する", async () => {
     await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
 
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([false, null, null]);
-    expect(screen.queryByText("場所")).toBeNull();
+    expect(isOpen()).toBe(false);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(folderRegion().querySelector(".engineFolder__path")?.textContent).toBe(ENGINE_ROOT);
+    expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 1件");
 
-    toggleFold(FOLDER);
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, false, false]);
-    expect(nextBlock()).toBeNull();
-    expect(document.querySelector(".engineFolder__warnings")).toBeNull();
-    expect(screen.getByText("場所")).toBeTruthy();
-    expect(screen.getByText("見つかったもの")).toBeTruthy();
+    toggleDetail();
+    expect(isOpen()).toBe(true);
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.getByLabelText("作成するフォルダの名前")).toBeTruthy();
     expect(screen.getByRole("button", { name: "ガイドを開く" })).toBeTruthy();
   });
 
-  test("開き直すと、既定の開閉に戻る", async () => {
+  test("表示し直すと、初期値の開閉に戻る", async () => {
     await renderIndex(indexWithFolder("Suisho"));
-    toggleFold(FOLDER);
-    toggleFold(RULES);
+    toggleDetail();
     cleanup();
 
     await renderIndex(indexWithFolder("Suisho"));
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([false, null, null]);
+    expect(isOpen()).toBe(false);
   });
 
-  test("エンジンが0件なら、エンジンのフォルダと決まりを開き、作成は出さない", async () => {
+  test("エンジンが0件なら開き、評価関数と定跡のフォルダの作成は表示しない", async () => {
     await renderIndex(index(true));
 
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, null, true]);
+    expect(isOpen()).toBe(true);
+    expect(screen.queryByLabelText("作成するフォルダの名前")).toBeNull();
   });
 
-  test("読めなければ、エンジンのフォルダを開く", async () => {
+  test("読めなければ開く", async () => {
     scanEngineRoot.mockRejectedValue("読めません");
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
 
-    await waitFor(() => expect(isOpen(FOLDER)).toBe(true));
+    await waitFor(() => expect(isOpen()).toBe(true));
   });
 
-  test("やり残しが無く問題だけがあれば、エンジンのフォルダだけを開く", async () => {
+  test("やり残しが無くても、問題があれば開く", async () => {
     await renderIndex(indexWithFolder("Suisho", { evalFiles: 0 }));
 
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, false, false]);
+    expect(isOpen()).toBe(true);
   });
 
-  test("フォルダが0件なら作成を開き、作成が通っても開いたままにする", async () => {
+  test("フォルダが0件なら開き、作成が通っても開いたままにする", async () => {
     await renderIndex(indexWithEngine());
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, true, true]);
+    expect(isOpen()).toBe(true);
 
     scanEngineRoot.mockResolvedValue(indexWithFolder("Suisho"));
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 1件"));
     expect(createProfileDirs).toHaveBeenCalledWith(ENGINE_ROOT, "Suisho");
-    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, true, true]);
+    expect(isOpen()).toBe(true);
   });
 
   test("一度閉じたら、やり残しができても閉じたままにする", async () => {
     await renderIndex(index(true));
-    toggleFold(RULES);
+    toggleDetail();
 
     scanEngineRoot.mockResolvedValue(index(false));
-    fireEvent.click(scanButton());
+    fireEvent.click(next().getByRole("button", { name: "もう一度読み込む" }));
     await waitFor(() => expect(nextTitle()).toBe("engines/ フォルダを作成してください"));
 
-    expect(isOpen(RULES)).toBe(false);
+    expect(isOpen()).toBe(false);
   });
 
   test("読み終えるまでは開かず、読み終えたら決める", async () => {
     let finish!: (index: EngineFilesIndex) => void;
     scanEngineRoot.mockReturnValue(new Promise((r) => (finish = r)));
-    render(<EngineFolderSections />);
-    expect(isOpen(FOLDER)).toBe(false);
+    render(<EngineFolder />);
+    expect(isOpen()).toBe(false);
 
     await act(async () => finish(index(true)));
-    expect([isOpen(FOLDER), isOpen(RULES)]).toEqual([true, true]);
+    expect(isOpen()).toBe(true);
   });
 
-  test("読み終える前にフォルダの節を開いても、決まりの節は既定で開く", async () => {
-    let finish!: (index: EngineFilesIndex) => void;
-    scanEngineRoot.mockReturnValue(new Promise((r) => (finish = r)));
-    render(<EngineFolderSections />);
-    toggleFold(FOLDER);
-
-    await act(async () => finish(index(true)));
-
-    expect([isOpen(FOLDER), isOpen(RULES)]).toEqual([true, true]);
-  });
-
-  test("作成を閉じた後で「名前を入力」を押すと、開いて欄へ運ぶ", async () => {
+  test("詳細を閉じた後で「名前を入力」を押すと、開いて入力欄に移動する", async () => {
     await renderIndex(indexWithEngine());
-    toggleFold(CREATE);
-    expect(screen.queryByPlaceholderText("名前を入力")).toBeNull();
+    toggleDetail();
+    expect(screen.queryByLabelText("作成するフォルダの名前")).toBeNull();
 
     fireEvent.click(next().getByRole("button", { name: "名前を入力" }));
 
-    expect(isOpen(CREATE)).toBe(true);
-    expect(document.activeElement).toBe(screen.getByPlaceholderText("名前を入力"));
+    expect(isOpen()).toBe(true);
+    expect(document.activeElement).toBe(screen.getByLabelText("作成するフォルダの名前"));
   });
 
   test("作成の途中で閉じても、名前のせいで落ちたら開いて赤字を出す", async () => {
     await renderIndex(indexWithEngine());
     let finishCreate!: (created: CreateResult) => void;
     createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "a/b" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), { target: { value: "a/b" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
-    toggleFold(CREATE);
+    toggleDetail();
 
     await act(async () => {
       finishCreate({ success: false, error: { code: "invalid_name_separator" } });
     });
 
-    expect(isOpen(CREATE)).toBe(true);
+    expect(isOpen()).toBe(true);
     expect(createError()).toBe("名前に / や \\ は使えません");
-  });
-
-  test("作成の途中でフォルダの節を閉じても、名前のせいで落ちたら開いて赤字を出す", async () => {
-    await renderIndex(indexWithEngine());
-    let finishCreate!: (created: CreateResult) => void;
-    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "a/b" } });
-    fireEvent.click(screen.getByRole("button", { name: "作成" }));
-    toggleFold(FOLDER);
-
-    await act(async () => {
-      finishCreate({ success: false, error: { code: "invalid_name_separator" } });
-    });
-
-    expect([isOpen(FOLDER), isOpen(CREATE)]).toEqual([true, true]);
-    expect(createError()).toBe("名前に / や \\ は使えません");
-  });
-});
-
-describe("タブの直下に並ぶ形", () => {
-  test.each([
-    ["閉じている", false, indexWithFolder("Suisho")],
-    ["開いている", true, indexWithEngine()],
-  ])("%s間も、後ろの節との区切りが引かれる", async (_, open, scanned) => {
-    scanEngineRoot.mockResolvedValue(scanned);
-    render(
-      <div>
-        <EngineFolderSections />
-        <section className="sui-section" data-testid="after" />
-      </div>,
-    );
-    await scanSettled();
-
-    expect(isOpen(FOLDER)).toBe(open);
-    expect(screen.getByTestId("after").matches(".sui-section + .sui-section")).toBe(true);
   });
 });
 
 describe("フォルダの決まり", () => {
-  test("例の木は入れ子のリストで、ファイルは入っているフォルダの項目の中にある", async () => {
-    await renderIndex(indexWithEngine());
-    const tree = within(screen.getByRole("region", { name: RULES })).getByRole("list", {
-      name: "例",
-    });
-    const pathOf = (name: string) => {
-      const names: string[] = [];
-      let item = within(tree).getByText(name).closest("li");
-      while (item && tree.contains(item)) {
-        names.unshift(item.querySelector(".folderRules__mono")!.textContent!);
-        item = item.parentElement?.closest("li") ?? null;
-      }
-      return names;
-    };
-
-    expect(pathOf("nn.bin")).toEqual(["shogi-ai/", "suisho5/", "eval/", "nn.bin"]);
-    expect(pathOf("user_book1.db")).toEqual(["shogi-ai/", "suisho5/", "book/", "user_book1.db"]);
-  });
-
-  test("置く場所の表と、eval_options.txt を eval/ に置くことを言う", async () => {
+  test("入れる場所の表と、eval_options.txt を eval/ に入れることを示す", async () => {
     await renderIndex(index(true));
-    const rules = within(screen.getByRole("region", { name: RULES }));
 
     expect(
-      rules.getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent)),
+      screen.getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent)),
     ).toEqual([
-      ["置く場所", "置くもの", "例"],
+      ["場所", "入れるもの", "例"],
       ["engines/", "エンジン", "YaneuraOu-…"],
-      ["<名前>/eval/", "評価関数", "nn.bin"],
-      ["<名前>/book/", "定跡（任意）", "user_book1.db"],
+      ["名前/eval/", "評価関数", "nn.bin"],
+      ["名前/book/", "定跡（任意）", "user_book1.db"],
     ]);
-    expect(rules.getByText(/eval_options\.txt は eval\/ に置きます。/)).toBeTruthy();
     expect(
-      rules.getByText(/エンジンは engines\/ の直下か、1階層下のフォルダに置きます。/),
-    ).toBeTruthy();
-    expect(rules.getByText("評価関数の推奨設定（あれば）")).toBeTruthy();
+      screen.getByText(/エンジンは engines\/ の直下か、1階層下のフォルダに入れます。/).textContent,
+    ).toContain("eval_options.txt）がある場合は、eval/ に入れます。");
   });
 });
 
 describe("評価関数と定跡のフォルダの作成の欄", () => {
   test("空の名前では呼ばず、作成のボタンも押せない", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("名前を入力");
+    const input = screen.getByLabelText("作成するフォルダの名前");
 
     expect((screen.getByRole("button", { name: "作成" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -1290,7 +1243,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("Enter で作り、名前の前後の空白は落として渡す", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("名前を入力");
+    const input = screen.getByLabelText("作成するフォルダの名前");
 
     fireEvent.change(input, { target: { value: " Suisho " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -1300,7 +1253,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("Enter 以外のキーでは作らない", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("名前を入力");
+    const input = screen.getByLabelText("作成するフォルダの名前");
 
     fireEvent.change(input, { target: { value: "Suisho" } });
     fireEvent.keyDown(input, { key: "a" });
@@ -1311,7 +1264,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("作っている間の Enter の連打は1回にまとめる", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("名前を入力");
+    const input = screen.getByLabelText("作成するフォルダの名前");
     createProfileDirs.mockReturnValue(new Promise(() => {}));
 
     fireEvent.change(input, { target: { value: "Suisho" } });
@@ -1325,7 +1278,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("打ち直すと前の赤字が消える", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("名前を入力");
+    const input = screen.getByLabelText("作成するフォルダの名前");
     createProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
@@ -1344,7 +1297,9 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
     await renderIndex(indexWithEngine());
     createProfileDirs.mockResolvedValue({ success: false, error: { code: "not_found" } });
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(badgeText()).toBe("エラー"));
@@ -1355,7 +1310,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("名前では直せない失敗でも、打った名前は残す", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("名前を入力") as HTMLInputElement;
+    const input = screen.getByLabelText("作成するフォルダの名前") as HTMLInputElement;
     createProfileDirs.mockResolvedValue({ success: false, error: { code: "already_exists" } });
 
     fireEvent.change(input, { target: { value: "Suisho" } });
@@ -1370,7 +1325,9 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
     await renderIndex(indexWithEngine());
     scanEngineRoot.mockClear();
 
-    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByLabelText("作成するフォルダの名前"), {
+      target: { value: "Suisho" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT));
@@ -1412,7 +1369,7 @@ describe("エンジンのフォルダの場所", () => {
 
   test("ルートが無ければ開くとコピーは押せない", () => {
     engineRootValue.current = "";
-    render(<EngineFolderSections />);
+    render(<EngineFolder />);
     const main = within(screen.getByRole("region", { name: FOLDER }));
 
     expect((main.getByRole("button", { name: "開く" }) as HTMLButtonElement).disabled).toBe(true);
@@ -1449,7 +1406,6 @@ describe("エンジンのフォルダの文面", () => {
   test("ガイドを開くと、公式サイトのエンジンのガイドを開く", async () => {
     await renderIndex(index(true));
 
-    expect(screen.getByText("置き方の手順は、公式サイトのガイドで説明しています。")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "ガイドを開く" }));
 
     await waitFor(() => expect(openOfficialSite).toHaveBeenCalledWith("engineRegister"));
@@ -1459,7 +1415,7 @@ describe("エンジンのフォルダの文面", () => {
     const states: (() => Promise<void>)[] = [
       async () => {
         engineRootValue.current = "";
-        render(<EngineFolderSections />);
+        render(<EngineFolder />);
       },
       () => renderIndex(index(false)),
       () => renderIndex(index(true)),
@@ -1467,12 +1423,11 @@ describe("エンジンのフォルダの文面", () => {
       () => renderIndex(indexWithFolder("Suisho", { evalFiles: 0 })),
       async () => {
         await renderIndex(indexWithFolder("Suisho"));
-        toggleFold(FOLDER);
-        toggleFold(RULES);
+        toggleDetail();
       },
       async () => {
         scanEngineRoot.mockRejectedValue("読めません");
-        render(<EngineFolderSections />);
+        render(<EngineFolder />);
         await waitFor(() => expect(badgeText()).toBe("エラー"));
       },
     ];

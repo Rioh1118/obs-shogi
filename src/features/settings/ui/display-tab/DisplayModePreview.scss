@@ -1,37 +1,32 @@
 @use "@/index.scss" as index;
 
 .displayModePreview {
+  padding: index.$space-2;
   display: grid;
-  gap: index.$space-1;
-  align-content: center;
+  border: 1px solid index.$stroke-weak;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 
-  height: 6.2rem;
-  padding: 0 index.$space-3;
-  background: index.$surface-field;
-
-  > i {
-    height: 0.7rem;
-  }
-
-  &__cells {
+  &__row {
+    min-width: 0;
     display: grid;
-    align-items: center;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: index.$space-2;
-    height: 0.7rem;
-    grid-template-columns: 3.4rem 2.4rem 1.6rem minmax(0, 1fr);
-
-    &--head {
-      height: 0.3rem;
-    }
   }
 
-  &__cell,
-  &__fill {
-    height: 100%;
-    background: index.$stroke-weak;
+  &--table &__row {
+    grid-template-columns: 6.4rem 4rem minmax(0, 1fr);
   }
 
-  &__cell--best {
-    background: index.$color-secondary-dark;
+  &--table &__score {
+    text-align: right;
+  }
+
+  &__line {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: index.$color-text-muted;
   }
 }

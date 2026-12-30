@@ -114,7 +114,7 @@ export function useEngineFiles() {
     if (revealed.success) return;
 
     // TODO(#448): WebView のコンソールの出力は、配布するビルドでは記録されない
-    console.error("[EngineFolderSections] フォルダを開けなかった", path, revealed.error);
+    console.error("[EngineFolder] フォルダを開けなかった", path, revealed.error);
 
     void scanRoot(currentRootRef.current);
 

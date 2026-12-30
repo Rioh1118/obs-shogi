@@ -30,7 +30,7 @@ type Params = {
  * プリセットの編集の状態と操作を返す。
  *
  * エンジンを選択した時点と、ダイアログを開いた時点で、エンジンの情報を読み込む。`draft` は、プリセットを読み込んでいない間は `null` である。
- * `save` は、必須の項目が空の場合は `errors` を設定して、保存しない。保存に成功した場合と、プリセットが存在しない場合は、`onClose` を呼び出す。
+ * `save` は、保存に成功したかどうかを返す。必須の項目が空の場合は `errors` を設定して、保存しない。`onClose` は、プリセットが存在しなくなった場合に呼び出す。
  */
 export function usePresetDialog({ presetId, index, onClose }: Params) {
   const { state, updatePreset } = useEnginePresets();
@@ -59,7 +59,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
         }),
       (e: unknown) => {
         const failure = asStartFailure(e);
-        console.warn("[EnginePresetEditDialog] probe failed:", failure.message);
+        console.warn("[PresetEditPanel] probe failed:", failure.message);
         dispatch({
           type: "probeFailed",
           token,
@@ -119,14 +119,20 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
 
   const stopProbe = () => dispatch({ type: "probeAbandoned" });
 
-  const save = async () => {
-    if (!draft) return;
+  const reset = () => {
+    if (!preset) return;
+    dispatch({ type: "opened", preset: structuredClone(preset) });
+    setErrors({});
+  };
+
+  const save = async (): Promise<boolean> => {
+    if (!draft) return false;
     const fieldErrors = presetFieldErrors(draft);
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
-      return;
+      return false;
     }
-    if (await updatePreset(presetId, presetPatchOf(draft))) onClose();
+    return updatePreset(presetId, presetPatchOf(draft));
   };
 
   useEffect(() => {
@@ -156,6 +162,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
   return {
     draft: preset ? draft : null,
     errors,
+    touched: dialog.touched,
     probing: dialog.probe !== null,
     probeFailure: dialog.probeFailure,
     fitNote: dialog.fitNote,
@@ -168,6 +175,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
     clearOptions,
     retryProbe,
     stopProbe,
+    reset,
     save,
   };
 }

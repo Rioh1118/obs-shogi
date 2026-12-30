@@ -11,6 +11,7 @@
   cursor: pointer;
 
   &:has(.sui-check__box:disabled) {
+    color: index.$color-text-muted;
     cursor: default;
   }
 
@@ -61,6 +62,10 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    border-color: index.$stroke-weak;
+  }
+
+  &:disabled:checked {
+    background: index.$color-text-disabled;
   }
 }

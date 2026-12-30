@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 
 import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
+import type { EngineFolder } from "@/features/settings/model/useEngineFolder";
 
 const COUNT = 500;
 const ROW_PX = 40;
@@ -26,8 +27,8 @@ const world = vi.hoisted(() => ({
 
 const drawnButtons = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock("@/shared/ui/IconButton", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/shared/ui/IconButton")>();
+vi.mock("@/shared/ui/Button/Button", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/ui/Button/Button")>();
   const Original = actual.default;
   const mocked = {
     ...actual,
@@ -36,12 +37,18 @@ vi.mock("@/shared/ui/IconButton", async (importOriginal) => {
       return <Original {...props} />;
     }) as typeof Original,
   };
-  return mocked satisfies typeof import("@/shared/ui/IconButton");
+  return mocked satisfies typeof import("@/shared/ui/Button/Button");
 });
 
-vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSections", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
+vi.mock("@/features/settings/model/useEngineFolder", () => {
+  const folder = { configLoaded: true, hasRoot: true, next: null, warnings: [], run: () => {} };
+  const mocked = { useEngineFolder: () => folder as unknown as EngineFolder };
+  return mocked satisfies typeof import("@/features/settings/model/useEngineFolder");
+});
+
+vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSection", () => {
+  const mocked = { EngineFolderSection: () => <></> };
+  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSection");
 });
 
 vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
@@ -61,16 +68,18 @@ vi.mock(
 );
 
 vi.mock(
-  "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel",
+  "@/features/settings/ui/engine-preset-dialog/PresetEditPanel",
   () =>
     ({
-      default: ({ onClose }: { onClose: () => void }) => <button onClick={onClose}>閉じる</button>,
-    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel"),
+      PresetEditPanel: ({ onClose }: { onClose: () => void }) => (
+        <button onClick={onClose}>閉じる</button>
+      ),
+    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel"),
 );
 
 const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
 
-const BUTTONS_PER_ROW = 3;
+const BUTTONS_PER_ROW = 2;
 const rowsDrawnSince = (before: number) => (drawnButtons.count - before) / BUTTONS_PER_ROW;
 
 function preset(n: number): EnginePreset {
@@ -206,16 +215,18 @@ describe("500件の一覧", () => {
     expect(document.activeElement).toBe(target);
   });
 
-  test("編集のダイアログを開いて閉じても、行は描き直さない", async () => {
+  test("編集を開いて閉じても、描く行の数は、見えている範囲の分だけ", async () => {
     const { container, getByText } = render(<EngineTab />);
     await nextFrame();
+
+    fireEvent.click(rows(container)[0]!.querySelector<HTMLElement>('[aria-label$="を編集"]')!);
+    await nextFrame();
+    expect(rows(container)).toHaveLength(50);
+
     const before = drawnButtons.count;
-
-    fireEvent.click(rows(container)[0]!.querySelector<HTMLElement>('[aria-label="編集"]')!);
-    const openedAt = drawnButtons.count;
     fireEvent.click(getByText("閉じる"));
-
-    expect(openedAt - before).toBe(0);
-    expect(rowsDrawnSince(before)).toBe(0);
+    await nextFrame();
+    expect(rows(container)).toHaveLength(50);
+    expect(rowsDrawnSince(before)).toBeLessThan(110);
   });
 });

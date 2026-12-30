@@ -14,12 +14,6 @@
   color: index.$color-text-primary;
   font-size: index.$font-body;
 
-  &__lead {
-    margin: 0 0 index.$space-2;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-  }
-
   &__notices {
     display: grid;
     gap: index.$space-2;
@@ -30,12 +24,18 @@
     display: flex;
     align-items: center;
     gap: index.$space-2;
-    padding-bottom: index.$space-2;
-    border-bottom: 1px solid index.$stroke-weak;
+    flex-wrap: wrap;
+    padding-bottom: index.$space-3;
 
     .sui-input {
-      flex: 1;
+      flex: 0 1 32rem;
     }
+  }
+
+  &__fileActions {
+    margin-left: auto;
+    display: flex;
+    gap: index.$space-2;
   }
 
   &__keySearch {
@@ -63,26 +63,29 @@
   }
 
   &__group {
+    max-width: 92rem;
     margin: 0;
-    padding: index.$space-2 0 index.$space-1;
+    padding: index.$space-3 index.$space-3 index.$space-1;
     display: flex;
     align-items: baseline;
     gap: index.$space-2;
 
     font-size: index.$font-body;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-muted;
+    font-weight: index.$weight-regular;
+    color: index.$color-text-primary;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
   &__groupNote {
-    font-weight: index.$weight-regular;
+    color: index.$color-text-muted;
   }
 
   &__row {
-    min-height: index.$row-height;
+    max-width: 92rem;
+    min-height: 3.6rem;
+    padding: 0 index.$space-3;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem) 6.4rem;
+    grid-template-columns: minmax(16rem, 1fr) minmax(0, 1fr) 20.8rem;
     align-items: center;
     gap: index.$space-2;
     border-bottom: 1px solid index.$stroke-weak;
@@ -127,6 +130,10 @@
     display: flex;
     justify-content: flex-end;
     gap: index.$space-1;
+
+    .uiBtn {
+      border-color: transparent;
+    }
   }
 
   &__empty {
@@ -134,12 +141,8 @@
     padding: index.$space-5 0;
     color: index.$color-text-muted;
   }
+}
 
-  &__foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: index.$space-2 0 index.$space-3;
-    border-top: 1px solid index.$stroke-weak;
-  }
+.kbTab__list .recordKey {
+  max-width: 92rem;
 }

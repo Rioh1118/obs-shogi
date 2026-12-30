@@ -152,7 +152,7 @@
 - F-48: 公式サイトをブラウザで開けない。`info`。通知のバー。ボタンは「URL をコピー」である（`docs/spec/screens/settings.md` の「エラーの表示」）
 - G-3: レンダー中のエラー。通知の仕組みを使用しない。エラーバウンダリが、エラーが発生した範囲だけを、代わりの表示にする（`docs/spec/screens/app-layout.md` の「代わりの表示と、復帰の操作」）
 - G-6: エンジンの起動の失敗。F-9 と同じである
-- G-7: エンジンのフォルダの読み取りの失敗。通知の仕組みを使用しない。「エンジン管理」のタブの節の中に表示する。読み込み直す操作がある
+- G-7: エンジンのフォルダの読み取りの失敗。通知の仕組みを使用しない。「エンジン」のタブの節の中に表示する。読み込み直す操作がある
 - G-8: アプリの更新の失敗。更新の通知（`UpdaterScreen`）が表示する。取得の失敗は `warning`、適用の失敗は `fatal` である（`docs/state-transitions/updater.md`）
 
 ## 通知の仕組みを使用する失敗
@@ -190,11 +190,11 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - 名前の入力欄の下の表示（`InlineNameEditor`）: F-14
 - コメントの付箋の中の表示、変化の削除の確認のダイアログの中の表示、棋譜の情報のモーダルの中の表示（`KifuHeaderDialog`）: F-12a
 - 検討のビューのエンジンの状態の表示: F-7 のうち、利用者が検討を中断した場合
-- キーを記録するダイアログと、「すべて初期値に戻す」の確認のダイアログの中の表示（`RecordKeyDialog`、`ResetAllDialog`）: F-43
+- キーを記録する欄と、「すべて初期値に戻す」の確認のダイアログの中の表示（`RecordKeyRow`、`ResetAllDialog`）: F-43
 - 課題局面を保存するモーダルの中の表示（`StudyPositionSaveModal`）: G-4
 - 局面検索のステータスバー（`PositionSearchStatusBar`）: G-5、F-40
-- 設定の画面の「状態」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
-- 「エンジン管理」のタブの節の中の表示（`EngineFolderSections`）: G-7
+- 設定の画面の「局面検索の索引」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
+- 「エンジン」のタブの節の中の表示（`FolderNextStep`、`EngineFolderSection`）: G-7
 - 定跡のビューの操作の行（`BookControls`）: F-35
 - 対局を開始するモーダルの中の表示（`GameStartDialog`）: F-24、F-27
 - 終局のモーダル（`GameOverDialog`）: F-19、F-23

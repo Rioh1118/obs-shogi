@@ -1,25 +1,20 @@
 @use "@/index.scss" as index;
 
 .wsTab {
+  max-width: 76rem;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
   font-size: index.$font-body;
 
   &__word {
-    margin: 0;
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: index.$space-2;
     font-size: index.$font-body;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-primary;
+    color: index.$color-text-muted;
 
     &--warn {
       color: index.$color-danger;
-    }
-
-    &--work {
-      color: index.$color-text-muted;
     }
   }
 
@@ -65,95 +60,62 @@
     white-space: nowrap;
   }
 
-  &__warnTitle {
+  &__summary,
+  &__note {
     margin: 0;
+  }
+
+  &__note {
+    color: index.$color-text-muted;
+  }
+
+  &__warnTitle {
+    margin: 0 0 index.$space-1;
     font-size: index.$font-body;
-    font-weight: index.$weight-strong;
+    font-weight: index.$weight-regular;
     color: index.$color-text-primary;
   }
 
-  &__warnMore {
-    margin: index.$space-1 0 0;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-  }
+  &__warns {
+    width: 100%;
+    margin-bottom: index.$space-2;
+    border-collapse: collapse;
 
-  &__warnList {
-    margin: index.$space-2 0 0;
-    padding: 0;
-    list-style: none;
-  }
+    th,
+    td {
+      padding: index.$space-1 index.$space-3;
+      border-bottom: 1px solid index.$stroke-weak;
+      text-align: left;
+      vertical-align: top;
+      font-weight: index.$weight-regular;
+      overflow-wrap: anywhere;
+    }
 
-  &__warnItem {
-    display: grid;
-    gap: index.$space-1;
-    padding: index.$space-2 0;
-    border-top: 1px solid index.$stroke-weak;
+    th {
+      color: index.$color-text-muted;
+    }
   }
 
   &__warnPath {
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-    overflow-wrap: anywhere;
+    width: 40%;
     user-select: text;
+  }
+
+  &__clear.uiBtn {
+    margin-top: index.$space-2;
   }
 
   &__pathRow {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__change {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: index.$space-2 index.$space-5;
-  }
-
-  &__changeNote {
-    margin: 0;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-  }
-
-  &__confirm {
-    padding: index.$space-3;
-    border-radius: index.$radius-surface;
-    background: index.$surface-raised;
-  }
-
-  &__confirmTitle {
-    margin: 0;
-    font-size: index.$font-body;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-primary;
-  }
-
-  &__confirmDesc {
-    margin: index.$space-1 0 index.$space-2;
-    font-size: index.$font-body;
-  }
-
-  &__confirmButtons {
-    margin-top: index.$space-2;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: index.$space-2;
-  }
-
-  &__updateResult {
-    margin: 0;
-  }
-
-  &__updateSkipped {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
     gap: index.$space-2;
   }
 }

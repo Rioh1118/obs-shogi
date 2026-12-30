@@ -15,12 +15,12 @@ export function folderBadge(
   return null;
 }
 
-/** 「見つかったもの」の行に表示する文を返す。 */
-export function foundText(
+/** フォルダの場所の下に表示する、見つかったものの行を返す。 */
+export function foundLines(
   scan: ScanState,
   { indexed, engineNames, profiles }: EngineFilesContents,
-): string {
-  if (scan.status === "idle" || scan.status === "loading") return "読み込み中…";
-  if (!indexed) return "—";
-  return `エンジン ${engineNames.length}件・評価関数と定跡のフォルダ ${profiles.length}件`;
+): string[] {
+  if (scan.status === "idle" || scan.status === "loading") return ["読み込み中…"];
+  if (!indexed) return [];
+  return [`エンジン ${engineNames.length}件`, `評価関数と定跡のフォルダ ${profiles.length}件`];
 }

@@ -15,8 +15,8 @@
 ## 関係する画面
 
 - 定跡のビュー（`docs/spec/screens/book-view.md`）
-- プリセットを編集するダイアログ（`docs/spec/screens/engine-preset-dialog.md`）: 「定跡」の入力欄
-- 設定のモーダルの「エンジン管理」のタブの「エンジンのフォルダ」（`docs/spec/screens/settings.md`）: `book/` の定跡の読み取り
+- プリセットを編集するパネル（`docs/spec/screens/engine-preset-dialog.md`）: 「定跡」の入力欄
+- 設定のモーダルの「エンジン」のタブの「エンジンのフォルダ」（`docs/spec/screens/settings.md`）: `book/` の定跡の読み取り
 - 通知のバー（`docs/spec/screens/app-layout.md`）: エンジンの起動時の警告
 
 ## 現在の動作

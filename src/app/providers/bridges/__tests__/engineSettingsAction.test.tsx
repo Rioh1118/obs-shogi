@@ -9,7 +9,7 @@ import type { EnginePresetsState } from "@/entities/engine-presets";
 import type { NotifyAction, NotifyRequest } from "@/shared/lib/notification/types";
 import type { ModalType, URLParams } from "@/shared/lib/router/useURLParams";
 
-const FAILURE_BODY = "画面右上の「設定」を押し、「エンジン管理」を選択してください。";
+const FAILURE_BODY = "画面右上の「設定」を押し、「エンジン」を選択してください。";
 
 type OpenModal = (modal: ModalType, extra?: Partial<URLParams>) => void;
 let openModal = vi.fn<OpenModal>();
@@ -185,7 +185,7 @@ describe("「設定を開く」", () => {
   );
 
   test.each(cases)(
-    "%s: URL が動いても出し直さず、押せばいまの画面の処理でエンジン管理を開く",
+    "%s: URL が動いても出し直さず、押せばいまの画面の処理でエンジンを開く",
     async (_, arrange, element) => {
       arrange();
       const calls = await mountThenMoveURL(element);

@@ -30,13 +30,13 @@ export default function DisplayTab() {
       )}
 
       <WorkspaceLayoutSection save={save} />
+      <AnalysisViewSection save={save} />
       <DockTabsSection tabs={tabs} savedStartupTab={config?.dock_startup_tab} save={save} />
       <StartupTabSection
         tabs={tabs}
         startupTab={resolveStartupTab(tabs, config?.dock_startup_tab)}
         save={save}
       />
-      <AnalysisViewSection save={save} />
     </div>
   );
 }

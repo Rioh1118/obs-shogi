@@ -47,7 +47,7 @@ test("揃っていれば、どこにも出さない", () => {
 });
 
 describe("エンジンのフォルダ", () => {
-  test.each([null, undefined, "", "  "])("フォルダが %j ならエンジン管理に出す", (engine_root) => {
+  test.each([null, undefined, "", "  "])("フォルダが %j ならエンジンに出す", (engine_root) => {
     world.config = { engine_root };
 
     expect(needs()).toEqual(["engine"]);
@@ -73,7 +73,7 @@ describe("エンジンのフォルダ", () => {
   });
 });
 
-describe("エンジン管理", () => {
+describe("エンジン", () => {
   test("適用中のプリセットにエンジンが無ければ出す", () => {
     world.presets.selectedPresetId = "p2";
 

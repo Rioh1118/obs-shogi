@@ -1,4 +1,4 @@
-# 状態遷移表: プリセットを編集するダイアログの、エンジンの情報の読み込み
+# 状態遷移表: プリセットを編集するパネルの、エンジンの情報の読み込み
 
 対象は `src/features/settings/model/presetDialogReducer.ts` の `presetDialogReducer` である。状態の型は `PresetDialogState` で、編集中の内容（`draft`）、オプションの定義に合わせる元の値（`baseline`）、待っている読み込み（`probe`）、読み込みの失敗（`probeFailure`）、変更した値の一覧（`fitNote`）、利用者が変更したかどうか（`touched`）を保持する。action を dispatch するのは `src/features/settings/model/usePresetDialog.ts` の `usePresetDialog` である。画面の表示は、`docs/spec/screens/engine-preset-dialog.md` の「エンジンの情報の読み込み」に記載している。
 
@@ -92,8 +92,8 @@
 ## 不変条件
 
 1. `draft` にオプションの定義を格納するのは、結果が、待っている読み込みの結果で、`draft` のエンジンが、その読み込みのエンジンである場合だけである。エンジンが同じかどうかは、`src/entities/engine-presets/lib/withDefinitions.ts` の `withDefinitions` が判定する。検査するテストは「R1（手動のパス欄でパスが変わっていた）: 下書きは触らない」である
-2. オプションの定義に合わせる対象は `baseline` である。`baseline` は、開いた時点の値に、このダイアログでの編集（V と C）を反映した値である。合わせた後の `draft` を、次の読み込みで合わせる対象にしない。合わせた後の値を対象にすると、あるエンジンで削除した値が、その値を受け付ける別のエンジンを選択し直しても、戻らないためである。検査するテストは「R1 を2回: 2回目も当てる元の値から当てる（一覧が消えない）」である
-3. 読み込み中（P1）は保存できない。保存を無効にするのは、保存のボタン（`EnginePresetEditDialogPanel`）だけである。`usePresetDialog` は、読み込み中かどうか（`probing`）を返すだけで、`save` は読み込み中かどうかを判定しない。P1 から P0 に遷移するイベントは、R1、F1、A の3つだけである。検査するテストは、`src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogProbe.test.tsx` にある
+2. オプションの定義に合わせる対象は `baseline` である。`baseline` は、開いた時点の値に、このパネルでの編集（V と C）を反映した値である。合わせた後の `draft` を、次の読み込みで合わせる対象にしない。合わせた後の値を対象にすると、あるエンジンで削除した値が、その値を受け付ける別のエンジンを選択し直しても、戻らないためである。検査するテストは「R1 を2回: 2回目も当てる元の値から当てる（一覧が消えない）」である
+3. 読み込み中（P1）は保存できない。保存を無効にするのは、保存のボタン（`PresetEditPanel`）だけである。`usePresetDialog` は、読み込み中かどうか（`probing`）を返すだけで、`save` は読み込み中かどうかを判定しない。P1 から P0 に遷移するイベントは、R1、F1、A の3つだけである。検査するテストは、`src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogProbe.test.tsx` にある
 
 ## 設計の判断
 

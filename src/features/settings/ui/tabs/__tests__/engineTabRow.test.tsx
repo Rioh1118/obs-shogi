@@ -4,12 +4,19 @@ import { cleanup, render } from "@testing-library/react";
 
 import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
+import type { EngineFolder } from "@/features/settings/model/useEngineFolder";
 
 const presets = { current: [] as EnginePreset[] };
 
-vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSections", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
+vi.mock("@/features/settings/model/useEngineFolder", () => {
+  const folder = { configLoaded: true, hasRoot: true, next: null, warnings: [], run: () => {} };
+  const mocked = { useEngineFolder: () => folder as unknown as EngineFolder };
+  return mocked satisfies typeof import("@/features/settings/model/useEngineFolder");
+});
+
+vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSection", () => {
+  const mocked = { EngineFolderSection: () => <></> };
+  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSection");
 });
 
 vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
@@ -47,11 +54,11 @@ afterEach(cleanup);
 
 const files = (container: HTMLElement) =>
   [...container.querySelectorAll(".presetRow")].map((row) => [
-    row.querySelector(".presetRow__engine")?.textContent,
-    row.querySelector(".presetRow__eval")?.textContent,
+    row.querySelector(".presetRow__file--engine")?.textContent,
+    row.querySelector(".presetRow__file:not(.presetRow__file--engine)")?.textContent,
   ]);
 
-describe("エンジン管理の行", () => {
+describe("エンジンの行", () => {
   test("エンジンと評価関数を出す。評価関数はフォルダとファイルで", () => {
     presets.current = [PRESET];
     const { container, queryByText } = render(<EngineTab />);
@@ -65,12 +72,12 @@ describe("エンジン管理の行", () => {
     presets.current = [PRESET];
     const { container } = render(<EngineTab />);
 
-    expect(container.querySelector<HTMLElement>(".presetRow__engine")?.title).toBe(
+    expect(container.querySelector<HTMLElement>(".presetRow__file--engine")?.title).toBe(
       "/ai/engines/YaneuraOu",
     );
-    expect(container.querySelector<HTMLElement>(".presetRow__eval")?.title).toBe(
-      "/ai/hao/eval/nn.bin",
-    );
+    expect(
+      container.querySelector<HTMLElement>(".presetRow__file:not(.presetRow__file--engine)")?.title,
+    ).toBe("/ai/hao/eval/nn.bin");
   });
 
   test("評価関数（と、そのフォルダの名前）が無くても何も言わない。エンジンが無ければ要設定", () => {
@@ -81,7 +88,7 @@ describe("エンジン管理の行", () => {
     const { container, getAllByText } = render(<EngineTab />);
 
     expect(files(container)).toEqual([
-      ["YaneuraOu", "指定しない"],
+      ["YaneuraOu", "なし"],
       ["未設定", "hao / nn.bin"],
     ]);
     expect(getAllByText("要設定")).toHaveLength(1);

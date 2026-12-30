@@ -7,8 +7,11 @@ type WorkspaceLayoutMeta = {
 };
 
 const SPECS = {
-  standard: { label: "標準", hint: "駒台は盤の左右、候補手は盤の下" },
-  "wide-board": { label: "盤を広くする", hint: "駒台は盤の上下、候補手は盤の右" },
+  standard: { label: "標準", hint: "候補手を盤の下に、駒台を盤の左右に表示します。" },
+  "wide-board": {
+    label: "盤を広くする",
+    hint: "候補手を盤の右に、駒台を盤の上下に表示します。盤が大きくなり、1行の読み筋は短くなります。",
+  },
 } as const satisfies Record<WorkspaceLayout, Omit<WorkspaceLayoutMeta, "key">>;
 
 export const WORKSPACE_LAYOUTS: readonly WorkspaceLayoutMeta[] = Object.keys(SPECS).map((key) => {

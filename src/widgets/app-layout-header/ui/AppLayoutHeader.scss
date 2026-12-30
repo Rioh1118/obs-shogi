@@ -83,3 +83,17 @@
     }
   }
 }
+
+.app-header--behind-settings {
+  .app-header__toggle {
+    display: none;
+  }
+
+  .app-header__actions {
+    visibility: hidden;
+  }
+}
+
+.titlebar__slot:has(> .app-header--behind-settings) {
+  opacity: 1;
+}

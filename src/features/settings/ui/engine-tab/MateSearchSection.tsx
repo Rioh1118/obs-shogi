@@ -29,7 +29,7 @@ function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
   );
 
   return (
-    <SSection title="詰み探索" description="検討ペインの「詰み探索」で使うエンジンと時間です。">
+    <SSection title="詰み探索">
       {error && (
         <InlineNotice
           tier="warning"
@@ -38,7 +38,7 @@ function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
         />
       )}
       <div className="engineTab__mate">
-        <SField label="詰み探索に使う" inline>
+        <SField label="使用するプリセット">
           <SSelect
             value={presetId}
             aria-label="詰み探索に使うプリセット"
@@ -46,7 +46,7 @@ function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
             options={presetOptions}
           />
         </SField>
-        <SField label="上限時間" inline>
+        <SField label="上限時間">
           <SRadioGroup
             name="mate-search-limit"
             layout="segment"
