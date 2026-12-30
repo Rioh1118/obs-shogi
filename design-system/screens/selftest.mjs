@@ -35,6 +35,11 @@ const CASES = {
     bad: box('white-space:nowrap', '角換わりの研究') + box('left:80px;white-space:nowrap', '矢倉の研究'),
     good: box('white-space:nowrap', '角換わりの研究') + box('left:80px;background:#151819;white-space:nowrap', '矢倉の研究').replace('<div', '<div role="menu"'),
   },
+  'overlap（折り返した文）': {
+    kind: 'overlap',
+    bad: box('width:120px', '<span>角換わり腰掛け銀同型の研究</span>') + box('top:58px;white-space:nowrap', '<span>矢倉の研究</span>'),
+    good: box('width:120px', '<b>角換わり</b><span>腰掛け銀同型の研究を、最初から並べる</span>'),
+  },
   'overlap（塗った箱）': {
     kind: 'overlap',
     bad: box('width:300px', '<div style="height:9px;margin-top:8px;background:#e2ddd0"></div>') + box('left:120px', '<span>検討中</span>'),

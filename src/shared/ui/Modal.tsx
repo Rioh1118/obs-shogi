@@ -20,10 +20,7 @@ type ModalProps = {
   variant?: ModalVariant;
   size?: ModalSize;
   scroll?: ModalScroll;
-  /**
-   * `top` は、内容の高さが変わっても、上端の位置を変えない。
-   * 高さの上限のカスタムプロパティ `--modal-height-cap` を、`className` の規則で宣言する必要がある
-   */
+  /** `top` は、ウィンドウの上端の近くに配置する。内容の高さが変わっても、上端の位置を変えない */
   anchor?: ModalAnchor;
   className?: string;
 

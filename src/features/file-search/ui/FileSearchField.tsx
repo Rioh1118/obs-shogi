@@ -8,7 +8,7 @@ type Props = {
   onKeyDown: KeyboardEventHandler<HTMLInputElement>;
   /** 選択している行の `id`。結果がない場合は `undefined` */
   activeOptionId: string | undefined;
-  /** 件数の文。検索していない場合は `null` */
+  /** 件数の文。ファイルツリーを読み込んでいない場合は `null` */
   countText: string | null;
 };
 
@@ -32,7 +32,7 @@ export default function FileSearchField({
         aria-controls={LISTBOX_ID}
         aria-autocomplete="list"
         aria-activedescendant={activeOptionId}
-        placeholder="対局者・棋戦・対局日・戦型・タグ・フォルダ名"
+        placeholder="対局者、棋戦、戦型、タグ、ファイル名"
         value={query}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}

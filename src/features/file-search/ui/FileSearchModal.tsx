@@ -15,16 +15,7 @@ export default function FileSearchModal() {
   if (!isOpen) return null;
 
   return (
-    <Modal
-      onClose={close}
-      label="棋譜検索"
-      variant="dialog"
-      size="md"
-      scroll="none"
-      anchor="top"
-      className="file-search-modal"
-      showCloseButton
-    >
+    <Modal onClose={close} label="棋譜検索" variant="dialog" size="md" scroll="none" anchor="top">
       <FileSearchDialog catalog={catalog} onOpened={closeWithoutReturn} />
     </Modal>
   );

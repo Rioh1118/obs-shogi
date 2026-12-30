@@ -76,7 +76,6 @@ export default function GameStartDialog() {
       label={TITLE}
       size="md"
       anchor="top"
-      className="game-start-modal"
       closeOnEsc={!busy}
       closeOnOverlay={false}
     >

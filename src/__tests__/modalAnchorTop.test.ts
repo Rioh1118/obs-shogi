@@ -37,41 +37,27 @@ function valueOf(decls: Declaration[], selector: string, prop: string, media: st
     .map((d) => d.value);
 }
 
-const CAP = "--modal-height-cap";
 const modal = declarations("shared/ui/Modal.scss");
-const fileSearch = declarations("features/file-search/ui/FileSearchModal.scss");
 
 describe("上端を止めるモーダル", () => {
-  it("上端の位置が、overlay の高さと上限の差の半分から出ている", () => {
-    expect(
-      valueOf(modal, ".modal--anchor-top .modal__card", "margin-top", null),
-      `上端は \`var(${CAP})\` から出すこと。別の値を見ると、最も高いときの位置が上下の中央からずれる`,
-    ).toEqual([`max(0%, (100cqh - var(${CAP}, 100cqh)) / 2)`]);
+  it("ウィンドウの上に寄せて、上端の余白を固定する", () => {
     expect(
       valueOf(modal, ".modal--anchor-top .modal__overlay", "align-items", null),
       "上に寄せないと、上下の中央に戻り、中身の高さが変わるたびに上端が動く",
     ).toEqual(["flex-start"]);
-    expect(
-      valueOf(modal, ".modal--anchor-top .modal__overlay", "container-type", null),
-      "`100cqh` は overlay を高さの問い合わせの容器にしないと、別の容器かビューポートを見る",
-    ).toEqual(["size"]);
-  });
-
-  it("ウィンドウが低いか細いときは、上端を下げずに高さいっぱいに置く", () => {
-    const narrow = modal.find(
-      (d) => d.selector === ".modal--anchor-top .modal__card" && d.media !== null,
+    expect(valueOf(modal, ".modal--anchor-top .modal__overlay", "padding-top", null)).toHaveLength(
+      1,
     );
-    expect(
-      narrow,
-      "高さいっぱいのカードに上の余白が付くと、下端が overlay の外へ出る",
-    ).toMatchObject({ prop: "margin-top", value: "0" });
   });
 
-  it("棋譜検索の中身の上限が、上端を決める上限と同じ値を見ている", () => {
-    expect(valueOf(fileSearch, ".file-search-modal", CAP, null)).toHaveLength(1);
-    expect(
-      valueOf(fileSearch, ".file-search", "max-height", null),
-      `中身の上限を \`${CAP}\` と別に書くと、最も高いときにモーダルが上下の中央からずれる`,
-    ).toEqual([`var(${CAP})`]);
+  it("ウィンドウが低いか細いときも、高さを中身に合わせる", () => {
+    const narrow = modal.find(
+      (d) =>
+        d.selector === ".modal--anchor-top .modal__card" && d.media !== null && d.prop === "height",
+    );
+    expect(narrow, "高さをいっぱいにすると、結果が少ないときに空の領域が盤を覆う").toMatchObject({
+      prop: "height",
+      value: "auto",
+    });
   });
 });

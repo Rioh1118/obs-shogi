@@ -39,10 +39,22 @@ async function openKifuHeader(page) {
   await settle(page, 400);
 }
 
+async function openKifuSearch(page) {
+  await press(page, page.getByRole('button', { name: '棋譜を検索' }));
+  await settle(page, 400);
+}
+
 async function openPositionSearch(page) {
   await press(page, '[title^="局面検索"]');
   await settle(page, 900);
 }
+
+const searchKifu = (query, ...keys) => async (page) => {
+  await page.getByRole('combobox').fill(query);
+  await settle(page, 400);
+  for (const key of keys) await page.keyboard.press(key);
+  await settle(page, 200);
+};
 
 const MAIN_KIFU = ['角換わり.kif'];
 const STUDY_SFEN = FIXTURES.normal.study.positions[0].sfen;
@@ -583,6 +595,13 @@ export const SCENARIOS = [
       await settle(page, 400);
     }) },
 
+  { id: 'file-search', screen: '棋譜検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openKifuSearch, searchKifu('佐藤')) },
+  { id: 'file-search-word', screen: '棋譜検索', state: '語を入力していない', fixture: 'normal', url: modal('file-search') },
+  { id: 'file-search-none', screen: '棋譜検索', state: '0件', fixture: 'normal', url: modal('file-search'), steps: searchKifu('佐藤 振り飛車') },
+  { id: 'file-search-long', screen: '棋譜検索', state: '長い文字', fixture: 'long', url: modal('file-search'), steps: searchKifu('全国') },
+  { id: 'file-search-loading', screen: '棋譜検索', state: '読み込み中', fixture: 'headersLoading', url: modal('file-search'), steps: searchKifu('角換わり') },
+  { id: 'file-search-partial', screen: '棋譜検索', state: '一部を読み取れない', fixture: 'headersPartial', url: modal('file-search'), steps: searchKifu('佐藤', 'ArrowDown') },
+  { id: 'file-search-error', screen: '棋譜検索', state: '情報を取得できない', fixture: 'headersBroken', url: modal('file-search'), steps: searchKifu('角換わり') },
   { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
   { id: 'position-search-long', screen: '局面検索', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), openPositionSearch) },
   { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },

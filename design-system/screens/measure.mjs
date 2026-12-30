@@ -253,17 +253,32 @@ export function measureScreen(opts = {}) {
     return false;
   };
 
+  // 折り返した文は、行ごとの範囲で比較する。全体を囲む範囲は、同じ行の前後の文を含むためである。
+  const overlapOf = (a, b) => {
+    let found = null;
+    for (const ra of a.rects) {
+      for (const rb of b.rects) {
+        const left = Math.max(ra.left, rb.left, a.visible.left, b.visible.left);
+        const top = Math.max(ra.top, rb.top, a.visible.top, b.visible.top);
+        const w = Math.min(ra.right, rb.right, a.visible.right, b.visible.right) - left;
+        const h = Math.min(ra.bottom, rb.bottom, a.visible.bottom, b.visible.bottom) - top;
+        if (w > 3 && h > 4 && (!found || w * h > found.w * found.h)) found = { left, top, w, h };
+      }
+    }
+    return found;
+  };
+
   for (let i = 0; i < shown.length; i += 1) {
     for (let j = i + 1; j < shown.length; j += 1) {
       const a = shown[i];
       const b = shown[j];
       if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if (layerOf(a.el) !== layerOf(b.el)) continue;
-      const w = Math.min(a.visible.right, b.visible.right) - Math.max(a.visible.left, b.visible.left);
-      const h = Math.min(a.visible.bottom, b.visible.bottom) - Math.max(a.visible.top, b.visible.top);
-      if (w <= 3 || h <= 4) continue;
-      const mx = Math.max(a.visible.left, b.visible.left) + w / 2;
-      const my = Math.max(a.visible.top, b.visible.top) + h / 2;
+      const shared = overlapOf(a, b);
+      if (!shared) continue;
+      const { w, h } = shared;
+      const mx = shared.left + w / 2;
+      const my = shared.top + h / 2;
       const top = document.elementFromPoint(mx, my);
       if (!top) continue;
       const aOnTop = a.el === top || a.el.contains(top) || top.contains(a.el);

@@ -90,7 +90,7 @@
   - テスト: `gameFileTreeBridge.test.tsx` の「盤に載せられなければ、どのファイルかを添えて出す」「押しても直らないので、動作は付けない」「同じ棋譜で重複をまとめる鍵を持つ」
 - F-40: ワークスペースの監視を作成できない、監視がエラーを返した、監視のスレッドが停止した。`info`。通知のバー（`WorkspaceWatchBridge`）。設定の画面の「状態」と、局面検索のパネルにも表示する（`docs/spec/screens/file-tree.md` の「監視が動作していない場合」）
   - テスト: `workspaceWatchBridge.test.tsx` の「`lost` なら、外の変更がいつ出るかと、直し方を info のトーストで伝える」
-- F-51: 棋譜検索で選択した棋譜を開けない。`danger`。棋譜検索のモーダルの中の `InlineNotice`（`docs/spec/screens/file-search.md` の「エラーの表示」）
+- F-51: 棋譜検索で選択した棋譜を開けない。`danger`。棋譜検索の入力欄の下の文（`docs/spec/screens/file-search.md` の「エラーの表示」）
 - F-52: 「インポート」のタブに貼り付けたテキストを、棋譜として読み取れない。`danger`。フォームの中の `InlineNotice`（`docs/spec/screens/create-file.md` の「エラーの表示」）
 - F-53: 開始局面の作成で、規則に違反する配置がある。`danger`。盤の右の `InlineNotice`（`EditorNotice`）。同じ操作を繰り返しても解決しないので、`danger` にする。押して解決する操作がないので、ボタンは配置しない。「作成」は押せる（`docs/state-transitions/position-editor.md`）
 - G-1: 棋譜を開けない。通知の仕組みを使用しない。モーダル（`KifuReadErrorDialog`）で表示する（`docs/spec/screens/file-tree.md` の「開けない棋譜」）
