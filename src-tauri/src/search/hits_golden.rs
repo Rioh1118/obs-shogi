@@ -1,12 +1,12 @@
-use crate::search::index::file_build::build_file_index;
-use crate::search::position::position_key::position_key_from_sfen;
-use crate::search::read::fs_scan::{scan_kifu_files, ScanOptions};
-use crate::search::store::snapshot::IndexSnapshot;
-use crate::search::types::{FileEntry, FileId};
-use serde_json::{json, Value};
 use std::path::Path;
 
-const GEN: u32 = 1;
+use serde_json::{json, Value};
+
+use crate::search::catalog::Catalog;
+use crate::search::index::file::index_file;
+use crate::search::position::position_key::position_key_from_sfen;
+use crate::search::scan::scan;
+use crate::search::store::contents::{IndexContents, IndexedFile};
 
 fn fixture() -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/search_hits.json");
@@ -14,7 +14,7 @@ fn fixture() -> Value {
         .expect("fixture が JSON でない")
 }
 
-fn index_of(files: &serde_json::Map<String, Value>, dir: &Path) -> (IndexSnapshot, Vec<String>) {
+fn index_of(files: &serde_json::Map<String, Value>, dir: &Path) -> IndexContents {
     for (name, file) in files {
         let lines: Vec<&str> = file["source"]
             .as_array()
@@ -25,54 +25,40 @@ fn index_of(files: &serde_json::Map<String, Value>, dir: &Path) -> (IndexSnapsho
         std::fs::write(dir.join(name), format!("{}\n", lines.join("\n"))).expect("置けない");
     }
 
-    let mut records = scan_kifu_files(dir, &ScanOptions::default())
-        .expect("走査できる")
-        .files;
-    records.sort_by(|a, b| a.path.cmp(&b.path));
-    assert_eq!(records.len(), files.len(), "走査が棋譜を拾い落とした");
+    let (_, cataloged) = Catalog::first(&scan(dir).expect("走査できる").files);
+    assert_eq!(cataloged.len(), files.len(), "走査が棋譜を拾い落とした");
 
-    let mut names = Vec::new();
-    let mut items = Vec::new();
-    for (i, record) in records.iter().enumerate() {
-        let file_id = FileId::try_from(i + 1).expect("file_id に収まる");
-        let name = record
-            .path
-            .file_name()
-            .expect("ファイル名")
-            .to_string_lossy()
-            .into_owned();
-        let built = build_file_index(record, file_id, GEN)
-            .unwrap_or_else(|e| panic!("{name} の索引を組めない: {e}"));
-        assert!(built.indexed, "{name} の局面が索引に入らない");
-        items.push((
-            FileEntry {
-                file_id,
-                path: record.path.to_string_lossy().into_owned(),
-                deleted: false,
-                indexed: built.indexed,
-                r#gen: GEN,
-            },
-            built.node_table,
-            built.by_bucket,
-        ));
-        names.push(name);
-    }
-    (IndexSnapshot::default().with_files(items), names)
+    let mut contents = IndexContents::default();
+    contents.add(
+        cataloged
+            .into_iter()
+            .map(|cataloged| {
+                let path = cataloged.file.path.to_string_lossy();
+                let index = index_file(&cataloged.file);
+                assert!(index.indexed, "{path} の局面が索引に入らない: {index:?}");
+                IndexedFile {
+                    file_id: cataloged.file_id,
+                    path: path.into(),
+                    indexed: index.indexed,
+                    positions: index.positions,
+                }
+            })
+            .collect(),
+    );
+    contents
 }
 
-fn hits_of(snapshot: &IndexSnapshot, names: &[String], sfen: &str) -> Value {
+fn hits_of(contents: &IndexContents, sfen: &str) -> Value {
     let key = position_key_from_sfen(sfen).unwrap_or_else(|e| panic!("引けない {sfen}: {e:?}"));
-    let mut hits: Vec<Value> = snapshot
-        .search_occurrences_by_key(key)
-        .into_iter()
+    let mut hits: Vec<Value> = contents
+        .find(key)
+        .iter()
         .map(|occ| {
-            let cursor = snapshot
-                .node_tables
-                .get(occ.file_id)
-                .and_then(|table| table.cursor_lite(occ.node_id))
-                .expect("当たりの節が節表に無い");
+            let cursor = contents.cursor(occ).expect("当たりの局面の位置が無い");
+            let entry = contents.files().get(occ.file_id).expect("棋譜が無い");
+            let name = Path::new(&*entry.path).file_name().expect("ファイル名");
             let mut hit = serde_json::to_value(&cursor).expect("JSON にできる");
-            hit["file"] = json!(names[occ.file_id as usize - 1]);
+            hit["file"] = json!(name.to_string_lossy());
             hit
         })
         .collect();
@@ -94,7 +80,7 @@ fn in_order(hits: &mut [Value]) {
 fn every_position_hits_the_same_places() {
     let fixture = fixture();
     let dir = test_support::dir::temp_dir("search-hits-golden");
-    let (snapshot, names) = index_of(fixture["files"].as_object().expect("files が無い"), &dir);
+    let contents = index_of(fixture["files"].as_object().expect("files が無い"), &dir);
 
     let queries = fixture["queries"].as_array().expect("queries が無い");
     assert!(queries.len() > 100, "引く局面が少なすぎる");
@@ -103,7 +89,7 @@ fn every_position_hits_the_same_places() {
         let mut expected = query["hits"].as_array().expect("hits が無い").clone();
         in_order(&mut expected);
         assert_eq!(
-            hits_of(&snapshot, &names, sfen),
+            hits_of(&contents, sfen),
             Value::Array(expected),
             "{sfen} の当たりが fixture と違う"
         );

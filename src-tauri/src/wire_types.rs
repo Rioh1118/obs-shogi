@@ -24,7 +24,9 @@ use crate::engine_files::index::EngineFilesIndex;
 use crate::kifu::commands::file::{WriteKifuRequest, WriteKifuResponse};
 use crate::kifu::commands::headers::HeaderRequest;
 use crate::kifu::headers::HeaderRead;
+use crate::search::status::IndexStatePayload;
 use crate::search::types as search;
+use crate::search::warnings::IndexWarnPayload;
 use crate::workspace::events::{EVT_WORKSPACE_CHANGED, EVT_WORKSPACE_WATCH_CHANGED};
 use crate::workspace::types::FileTreeNode;
 use crate::workspace::watch::WatchStatus;
@@ -101,8 +103,8 @@ fn declarations() -> BTreeMap<String, String> {
         WriteKifuResponse,
         search::CancelSearchInput,
         search::IndexProgressPayload,
-        search::IndexStatePayload,
-        search::IndexWarnPayload,
+        IndexStatePayload,
+        IndexWarnPayload,
         search::OpenProjectInput,
         search::OpenProjectOutput,
         search::SearchBeginPayload,

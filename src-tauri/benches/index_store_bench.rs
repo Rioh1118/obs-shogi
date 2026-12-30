@@ -1,18 +1,15 @@
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use app_lib::search::cache::format;
+use app_lib::kifu::format::KifuFormat;
+use app_lib::search::cache::checkpoint;
+use app_lib::search::catalog::Catalog;
 use app_lib::search::position::position_key::PositionKey;
-use app_lib::search::read::fs_scan::{snapshot_from_records, FileRecord, KifuKind};
-use app_lib::search::store::bucket::{bucketize_entries, FileBucketEntries};
-use app_lib::search::store::index_store::IndexStore;
-use app_lib::search::store::node_table::NodeTableBuilder;
-use app_lib::search::store::snapshot::{IndexState, Restart};
-use app_lib::search::types::{FileEntry, Occurrence};
+use app_lib::search::scan::{KifuFile, Scan};
+use app_lib::search::store::contents::IndexedFile;
+use app_lib::search::store::index_store::{IndexStore, Restart};
+use app_lib::search::store::positions::FilePositions;
+use app_lib::search::types::IndexState;
 use app_lib::storage::DiskStore;
 
 const COMMIT_BATCH: u32 = 64;
@@ -59,35 +56,32 @@ fn path_of(file_id: u32) -> String {
     )
 }
 
-fn entries_of(file_id: u32) -> Vec<(PositionKey, Occurrence)> {
+fn keys_of(file_id: u32) -> Vec<PositionKey> {
     let mut rng = SEED ^ (file_id as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
     let moves = 100 + (splitmix64(&mut rng) % 51) as u32;
-    (0..=moves)
-        .map(|i| {
-            let occ = Occurrence {
-                file_id,
-                r#gen: 1,
-                node_id: i,
-            };
-            (key_at(i, &mut rng), occ)
-        })
-        .collect()
+    (0..=moves).map(|i| key_at(i, &mut rng)).collect()
 }
 
-fn file_of(file_id: u32) -> FileBucketEntries {
-    let entries = entries_of(file_id);
-    let mut nodes = NodeTableBuilder::new();
-    for (_, o) in &entries {
-        nodes.push_node(o.node_id, &[]);
+fn file_of(file_id: u32) -> IndexedFile {
+    let mut positions = FilePositions::default();
+    for (key, tesuu) in keys_of(file_id).into_iter().zip(0..) {
+        positions.push(tesuu, &[], key);
     }
-    let entry = FileEntry {
+    IndexedFile {
         file_id,
-        path: path_of(file_id),
-        deleted: false,
+        path: path_of(file_id).into(),
         indexed: true,
-        r#gen: 1,
-    };
-    (entry, Arc::new(nodes.finish()), bucketize_entries(entries))
+        positions,
+    }
+}
+
+fn kifu_of(file_id: u32) -> KifuFile {
+    KifuFile {
+        path: PathBuf::from(path_of(file_id)),
+        format: KifuFormat::Kif,
+        size: 6_000,
+        mtime_ms: 1_700_000_000_000 + u64::from(file_id),
+    }
 }
 
 fn ms(d: Duration) -> f64 {
@@ -117,58 +111,59 @@ fn index_store_path() {
             .map(file_of)
             .collect();
         let t = Instant::now();
-        assert!(store.update_if_epoch(epoch, |s| s.with_files(items)));
+        store
+            .edit(epoch, |contents| contents.add(items))
+            .expect("書けない");
         let d = t.elapsed();
         commit += d;
         longest = longest.max(d);
     }
-    assert!(store.update_if_epoch(epoch, |s| s.with_state(IndexState::Ready)));
+    store.set_state(epoch, IndexState::Ready).expect("書けない");
     let snap = store.snapshot();
-    let segments = snap.buckets.iter().map(Vec::len).max().unwrap_or(0);
     println!(
-        "積む（with_files の合計）: {:.0}ms  1回の最長: {:.1}ms  桶の本数の最大: {segments}",
+        "積む（合計）: {:.0}ms  1回の最長: {:.1}ms",
         ms(commit),
         ms(longest)
     );
 
-    let unique = entries_of(n / 2 + 1)[80].0;
+    let unique = keys_of(n / 2 + 1)[80];
     for (name, key, reps) in [
         ("初期局面（全局に出る）", shared_key(0, 0), 20),
         ("一意な局面", unique, 20_000),
     ] {
-        let (hits, us) = per_query_us(reps, || snap.search_occurrences_by_key(key).len());
+        let (hits, us) = per_query_us(reps, || snap.contents().find(key).len());
         println!("引く {name}: {hits}件  {us:.2}µs");
     }
     assert_eq!(
-        snap.search_occurrences_by_key(shared_key(0, 0)).len(),
+        snap.contents().find(shared_key(0, 0)).len(),
         n as usize,
         "初期局面が全局に当たらない"
     );
 
     let t = Instant::now();
-    store.update(|s| s.with_files(vec![file_of(n + 1)]));
+    let one_more = vec![file_of(n + 1)];
+    store
+        .edit(epoch, |contents| contents.add(one_more))
+        .expect("書けない");
     println!("1局を足す: {:.2}ms", ms(t.elapsed()));
     let t = Instant::now();
-    store.update(|s| s.with_tombstones(&[1]));
+    store
+        .edit(epoch, |contents| contents.delete(&[1]))
+        .expect("書けない");
     println!("1局を消す: {:.2}ms", ms(t.elapsed()));
 
     let root = Path::new("/bench/library");
-    let records: Vec<FileRecord> = (1..=n + 1)
-        .map(|f| FileRecord {
-            path: PathBuf::from(path_of(f)),
-            kind: KifuKind::Kif,
-            size: 6_000,
-            mtime_ms: 1_700_000_000_000 + f as u128,
-        })
-        .collect();
-    let scan = snapshot_from_records(root, records);
-    let path_to_id: HashMap<String, u32> = (2..=n + 1).map(|f| (path_of(f), f)).collect();
+    let (mut catalog, _) = Catalog::first(&(1..=n + 1).map(kifu_of).collect::<Vec<_>>());
+    catalog.rescanned(&Scan {
+        files: (2..=n + 1).map(kifu_of).collect(),
+        unreadable: Vec::new(),
+        unknown_gaps: false,
+    });
     let dir = test_support::dir::temp_dir("index-store-bench");
     let blobs = DiskStore::new(dir.clone());
 
     let t = Instant::now();
-    format::save_checkpoint(&blobs, root, &store.snapshot(), &scan, &path_to_id, n + 2)
-        .expect("置けない");
+    checkpoint::save(&blobs, root, store.snapshot().contents(), &catalog).expect("置けない");
     let size: u64 = std::fs::read_dir(&dir)
         .expect("読めない")
         .filter_map(|e| e.ok()?.metadata().ok())
@@ -183,16 +178,12 @@ fn index_store_path() {
     drop(store);
 
     let t = Instant::now();
-    let restored = format::try_restore(&blobs, root).expect("読み戻せない");
+    let (contents, _) = checkpoint::restore(&blobs, root).expect("読み戻せない");
     let again = IndexStore::default();
-    again.install_restored(
-        restored.index.file_table,
-        restored.index.node_tables,
-        restored.index.buckets,
-    );
+    again.install_restored(contents);
     println!("読み戻す: {:.0}ms", ms(t.elapsed()));
     assert_eq!(
-        again.snapshot().search_occurrences_by_key(unique).len(),
+        again.snapshot().contents().find(unique).len(),
         1,
         "読み戻した索引で一意な局面を引けない"
     );

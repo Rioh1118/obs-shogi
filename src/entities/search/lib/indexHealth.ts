@@ -1,5 +1,4 @@
 import type { IndexUiState } from "@/entities/search/model/types";
-import { isIndexBusy } from "@/entities/search/lib/indexState";
 
 /**
  * 索引の状態を、画面に表示する分類にした値。
@@ -30,19 +29,27 @@ export type IndexHealth =
  * 読み取れない場所と棋譜の順に判定する。
  */
 export function indexHealth(index: IndexUiState): IndexHealth {
-  if (isIndexBusy(index.state)) {
-    return "building";
+  switch (index.state) {
+    case "Restoring":
+    case "Building":
+    case "Updating":
+      return "building";
+    case "Empty":
+      return index.scanFailed ? "buildFailed" : "notStarted";
+    case "Ready":
+      return readyHealth(index);
+    default:
+      return index.state satisfies never;
   }
-  const someNotIndexed = index.state === "Ready" && index.indexedFiles < index.totalFiles;
+}
 
+function readyHealth(index: IndexUiState): IndexHealth {
+  const isPartiallyIndexed = index.indexedFiles < index.totalFiles;
   if (index.scanFailed) {
-    if (index.state === "Empty") return "buildFailed";
-    return someNotIndexed ? "notRefreshedAndPartiallyIndexed" : "notRefreshed";
+    return isPartiallyIndexed ? "notRefreshedAndPartiallyIndexed" : "notRefreshed";
   }
-  if (index.state === "Empty") return "notStarted";
-
-  if (index.partiallyUnreadable && someNotIndexed) return "partiallyUnreadableAndIndexed";
-  if (index.partiallyUnreadable) return "partiallyUnreadable";
-  if (someNotIndexed) return "partiallyIndexed";
-  return "ok";
+  if (index.partiallyUnreadable) {
+    return isPartiallyIndexed ? "partiallyUnreadableAndIndexed" : "partiallyUnreadable";
+  }
+  return isPartiallyIndexed ? "partiallyIndexed" : "ok";
 }

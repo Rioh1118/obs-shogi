@@ -1,30 +1,18 @@
+import type { FileId, RequestId } from "@/entities/search/api/ids";
 import type {
-  SearchPositionInput,
-  IndexProgressPayload,
-  IndexState,
   IndexStatePayload,
   IndexWarnPayload,
-  SearchBeginPayload,
-  SearchEndPayload,
-  SearchErrorPayload,
-  FilePathEntry,
   PositionHit,
+  SearchPositionInput,
 } from "@/shared/api/wire.gen";
-import type { FileId, RequestId } from "@/entities/search/api/ids";
 
-export type IndexUiState = {
-  state: IndexState;
-  dirtyCount: number;
-  scanFailed: boolean;
-  partiallyUnreadable: boolean;
-  indexedFiles: number;
-  totalFiles: number;
+export type IndexUiState = IndexStatePayload & {
   doneFiles: number;
   currentPath: string | null;
 };
 
 /**
- * 1回の検索の状態。`chunks` は、届いた順のヒットである。`stale` は、検索の開始の時点で索引が
+ * 1回の検索の状態。`hits` は、届いた順のヒットである。`stale` は、検索の開始の時点で索引が
  * 最新ではなかったことを表す。
  */
 export type SearchSession = {
@@ -32,47 +20,22 @@ export type SearchSession = {
   stale: boolean;
   isDone: boolean;
   error: string | null;
-  chunks: PositionHit[][];
+  hits: PositionHit[];
 };
 
 /**
  * 検索の開始の結果。`superseded` は、番号を待っている間に索引を開き直したので、検索を
  * 取り消したことを表す。結果は届かない。
  */
-export type SearchLaunch = { status: "started"; requestId: RequestId } | { status: "superseded" };
-
-export type FilePathById = Record<FileId, string>;
+type SearchLaunch = { status: "started"; requestId: RequestId } | { status: "superseded" };
 
 export type SearchState = {
   index: IndexUiState;
   warns: IndexWarnPayload[];
-
-  filePathById: FilePathById;
-
+  filePathById: Record<FileId, string>;
   openError: string | null;
-
   sessions: Record<RequestId, SearchSession>;
 };
-
-type SearchChunksInput = {
-  requestId: RequestId;
-  chunks: PositionHit[][];
-  files: FilePathEntry[];
-};
-
-export type Action =
-  | { type: "index_state"; payload: IndexStatePayload }
-  | { type: "index_progress"; payload: IndexProgressPayload }
-  | { type: "index_warn"; payload: IndexWarnPayload }
-  | { type: "clear_warns" }
-  | { type: "open_start" }
-  | { type: "open_error"; payload: { message: string } }
-  | { type: "search_begin"; payload: SearchBeginPayload }
-  | { type: "search_chunks"; payload: SearchChunksInput }
-  | { type: "search_requested"; payload: { requestId: RequestId } }
-  | { type: "search_end"; payload: SearchEndPayload }
-  | { type: "search_error"; payload: SearchErrorPayload }
-  | { type: "clear_search"; payload: { requestId: RequestId } };
 
 /**
  * 索引と検索の状態と操作。
@@ -92,11 +55,9 @@ export type PositionSearchContextType = {
   state: SearchState;
 
   searchPosition: (input: SearchPositionInput) => Promise<SearchLaunch>;
-
   cancelSearch: (requestId: RequestId) => Promise<void>;
 
   getSessionByRequestId: (requestId: RequestId | null) => SearchSession | null;
-
   getHitsByRequestId: (requestId: RequestId | null) => PositionHit[];
   isSearchingRequest: (requestId: RequestId | null) => boolean;
   resolveHitAbsPath: (hit: PositionHit) => string | null;

@@ -3,21 +3,22 @@
 //! このモジュールが隠蔽する内容は、索引の構造、棋譜の読み取りの方法、キャッシュの形式である。
 //! フロントエンドは `commands` の Tauri コマンドと、`types` の `EVT_` で開始する名前のイベントだけを使用する。
 
-// TODO(#399): `search/` のモジュールの間の依存の方向は、`src-tauri/tests/source_checks/layering.rs` の検査の対象ではない。
-pub mod announce;
-pub mod build;
 pub mod cache;
+pub mod catalog;
 pub mod commands;
-pub(crate) mod emit;
-pub mod index;
-pub(crate) mod message;
-pub mod position;
-pub mod project_manager;
-pub mod query_service;
-pub mod read;
-pub mod state;
-pub mod store;
-pub mod types;
-
+pub mod events;
 #[cfg(test)]
 mod hits_golden;
+pub mod index;
+pub mod indexing;
+pub(crate) mod message;
+pub mod position;
+pub mod query;
+pub mod read;
+pub mod scan;
+pub mod state;
+pub mod status;
+pub mod store;
+mod tauri_host;
+pub mod types;
+pub mod warnings;

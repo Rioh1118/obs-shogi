@@ -26,7 +26,7 @@
 
 次のコードを変更した差分だけに適用する。該当しない差分では、この節の指摘も、UTM で確認する項目の案も記載しないで、要約に「OS の確認: 該当しない」と1行を記載する。手元の検証は macOS だけで実行される。Windows と Linux での動作は、CI のテスト、またはリリースの前の仮想マシンでの確認でだけ分かる。
 
-- パスと名前: `src-tauri/crates/fs/`、`src-tauri/src/workspace/`、`src-tauri/src/kifu/`、`src-tauri/src/search/read/`、`src-tauri/src/storage/`、`src-tauri/src/engine_files/`、`src-tauri/src/book/open.rs`、`src-tauri/crates/settings/`
+- パスと名前: `src-tauri/crates/fs/`、`src-tauri/src/workspace/`、`src-tauri/src/kifu/`、`src-tauri/src/search/read/`、`src-tauri/src/search/scan.rs`、`src-tauri/src/search/catalog.rs`、`src-tauri/src/storage/`、`src-tauri/src/engine_files/`、`src-tauri/src/book/open.rs`、`src-tauri/crates/settings/`
 - プロセスの起動: `src-tauri/src/engine/process.rs`、`src-tauri/src/engine/launchable.rs`、`src-tauri/src/engine/ascii_path.rs`（エンジンに渡すパス）
 - メニューとドラッグ: `src-tauri/src/app_menu.rs`、`src/app/defaultContextMenu.ts`、`src/widgets/file-tree/lib/dnd.ts`
 - ウィンドウ: `src/shared/api/window/`、`src-tauri/tauri.conf.json` の `app.windows`

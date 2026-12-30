@@ -1,130 +1,99 @@
-//! 索引に登録した棋譜の一覧。棋譜を検索の対象から除外する判定と、列ごとの配置を隠蔽する。
+//! 索引に登録した棋譜の一覧。棋譜を検索の対象から除外する判定を隠蔽する。
 
 use std::sync::Arc;
 
-use crate::search::types::{FileEntry, FileId, Gen};
+use crate::search::store::positions::NodeTable;
+use crate::search::types::{FileId, Gen, Occurrence};
 
-/// `FileId` から、棋譜のパス、世代、状態を取得する表。`FileId` を配列の添字に使用する。
+/// 索引に登録した、1つの棋譜のファイル。
+#[derive(Debug, Clone)]
+pub struct FileEntry {
+    pub path: Arc<str>,
+    pub generation: Gen,
+    pub deleted: bool,
+    /// 索引を作成できたかどうか。`false` の場合、このファイルの局面は検索の結果に含まれない。
+    ///
+    /// 指し手がない棋譜は、追加する局面がないが、`true` である。
+    pub indexed: bool,
+    pub nodes: Arc<NodeTable>,
+}
+
+/// 削除済みを除いた棋譜の数。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FileCounts {
+    /// 索引を作成できなかった棋譜を含む数
+    pub live: u32,
+    /// 索引を作成できた棋譜の数
+    pub indexed: u32,
+}
+
+/// `FileId` から棋譜の項目を取得する表。`FileId` を配列の添字に使用する。
 ///
 /// 削除した棋譜の項目は、削除済みのフラグを付けて残す。
 #[derive(Debug, Clone, Default)]
 pub struct FileTable {
-    gens: Vec<Gen>,
-    deleted: Vec<bool>,
-    paths: Vec<Option<Arc<str>>>,
-    indexed: Vec<bool>,
+    by_id: Vec<Option<FileEntry>>,
 }
 
 impl FileTable {
-    fn ensure(&mut self, file_id: FileId) {
-        let i = file_id as usize;
-        if self.gens.len() <= i {
-            self.gens.resize(i + 1, 0);
-            self.deleted.resize(i + 1, false);
-            self.paths.resize(i + 1, None);
-            self.indexed.resize(i + 1, false);
-        }
-    }
-
     /// 棋譜の項目を返す。削除済みの棋譜の項目も返す。登録していない `file_id` の場合は `None` を返す。
-    pub fn get(&self, file_id: FileId) -> Option<FileEntry> {
-        let i = file_id as usize;
-        let path = self.paths.get(i)?.as_ref()?;
-        Some(FileEntry {
-            file_id,
-            path: path.to_string(),
-            deleted: self.deleted[i],
-            indexed: self.indexed[i],
-            r#gen: self.gens[i],
-        })
+    pub fn get(&self, file_id: FileId) -> Option<&FileEntry> {
+        self.by_id.get(file_id as usize)?.as_ref()
     }
 
-    /// 棋譜のパスを返す。削除済みの棋譜のパスも返す。
-    pub fn get_path(&self, file_id: FileId) -> Option<&str> {
-        let i = file_id as usize;
-        self.paths.get(i)?.as_deref()
-    }
-
-    /// 棋譜の項目を登録する。登録済みの場合は、削除済みのフラグを含む全部の値を置き換える。
+    /// 棋譜の項目を登録する。登録済みの場合は置き換える。
     ///
     /// `FileId` までの配列を確保する。キャッシュから読み取った `FileId` は、範囲を検査してから渡す。
-    pub fn upsert(&mut self, entry: FileEntry) {
-        self.ensure(entry.file_id);
-        let i = entry.file_id as usize;
-        self.gens[i] = entry.r#gen;
-        self.deleted[i] = entry.deleted;
-        self.paths[i] = Some(Arc::from(entry.path));
-        self.indexed[i] = entry.indexed;
+    pub fn insert(&mut self, file_id: FileId, entry: FileEntry) {
+        let i = file_id as usize;
+        if self.by_id.len() <= i {
+            self.by_id.resize(i + 1, None);
+        }
+        self.by_id[i] = Some(entry);
     }
 
-    /// 棋譜を削除済みにして、世代を1増やす。項目とパスは残す。登録していない `file_id` の場合は、何も実行しない。
-    ///
-    /// 索引にある出現は、世代が一致しなくなるので、`is_occ_alive` が `false` になる。
-    pub fn tombstone(&mut self, file_id: FileId) {
-        let i = file_id as usize;
-        if i < self.gens.len() && self.paths[i].is_some() {
-            self.deleted[i] = true;
-            self.gens[i] = self.gens[i].wrapping_add(1);
+    /// 棋譜を削除済みにして、世代を1増やす。登録していない `file_id` の場合は、何も実行しない。
+    pub fn mark_deleted(&mut self, file_id: FileId) {
+        if let Some(entry) = self
+            .by_id
+            .get_mut(file_id as usize)
+            .and_then(Option::as_mut)
+        {
+            entry.deleted = true;
+            entry.generation = entry.generation.wrapping_add(1);
         }
     }
 
-    /// `occ_gen` の世代の出現を、検索の結果に含めるかどうかを返す。
+    /// 棋譜を読み取り直した場合に使用する世代を返す。登録していない棋譜の場合は、最初の世代の1を返す。
+    pub(super) fn next_generation(&self, file_id: FileId) -> Gen {
+        self.get(file_id)
+            .map_or(1, |entry| entry.generation.wrapping_add(1).max(1))
+    }
+
+    /// 出現を、検索の結果に含めるかどうかを返す。
     ///
     /// 登録していない棋譜、削除済みの棋譜、読み取り直して世代が変わった棋譜の場合は `false` を返す。
     #[inline]
-    pub fn is_occ_alive(&self, file_id: FileId, occ_gen: Gen) -> bool {
-        let i = file_id as usize;
-        i < self.gens.len()
-            && self.paths[i].is_some()
-            && !self.deleted[i]
-            && self.gens[i] == occ_gen
+    pub fn is_live(&self, occ: &Occurrence) -> bool {
+        self.get(occ.file_id)
+            .is_some_and(|entry| !entry.deleted && entry.generation == occ.r#gen)
     }
 
-    /// 登録した棋譜の数を返す。削除済みの棋譜を含む。呼び出すたびに、全部の項目を数える。
-    pub fn len(&self) -> usize {
-        self.paths.iter().filter(|p| p.is_some()).count()
-    }
-
-    /// 削除済みを除いた棋譜の数を返す。索引を作成できなかった棋譜を含む。呼び出すたびに、全部の項目を数える。
-    pub fn live_len(&self) -> usize {
-        self.paths
-            .iter()
-            .zip(self.deleted.iter())
-            .filter(|(p, d)| p.is_some() && !**d)
-            .count()
-    }
-
-    /// 削除済みを除いた棋譜のうち、索引を作成できた棋譜の数を返す。呼び出すたびに、全部の項目を数える。
-    pub fn indexed_len(&self) -> usize {
-        self.paths
-            .iter()
-            .zip(self.deleted.iter())
-            .zip(self.indexed.iter())
-            .filter(|((p, d), ix)| p.is_some() && !**d && **ix)
-            .count()
-    }
-
-    /// 棋譜を1件も登録していない場合に `true` を返す。削除済みの棋譜がある場合は `false` を返す。
-    pub fn is_empty(&self) -> bool {
-        !self.paths.iter().any(|p| p.is_some())
+    /// 削除済みを除いた棋譜の数を返す。呼び出すたびに、全部の項目を数える。
+    pub fn counts(&self) -> FileCounts {
+        let live = || self.iter().filter(|(_, entry)| !entry.deleted);
+        FileCounts {
+            live: live().count() as u32,
+            indexed: live().filter(|(_, entry)| entry.indexed).count() as u32,
+        }
     }
 
     /// `FileId` の昇順に、全部の項目を返す。削除済みの棋譜を含み、登録していない `FileId` を含まない。
-    pub fn iter_all(&self) -> impl Iterator<Item = (FileId, FileEntry)> + '_ {
-        self.paths.iter().enumerate().filter_map(move |(i, path)| {
-            let path = path.as_ref()?;
-            let file_id = i as FileId;
-            Some((
-                file_id,
-                FileEntry {
-                    file_id,
-                    path: path.to_string(),
-                    deleted: self.deleted[i],
-                    indexed: self.indexed[i],
-                    r#gen: self.gens[i],
-                },
-            ))
-        })
+    pub fn iter(&self) -> impl Iterator<Item = (FileId, &FileEntry)> {
+        self.by_id
+            .iter()
+            .zip(0..)
+            .filter_map(|(entry, file_id)| Some((file_id, entry.as_ref()?)))
     }
 }
 
@@ -132,139 +101,129 @@ impl FileTable {
 mod tests {
     use super::*;
 
-    fn entry(file_id: FileId, deleted: bool, r#gen: Gen) -> FileEntry {
+    fn entry(deleted: bool, generation: Gen) -> FileEntry {
         FileEntry {
-            file_id,
-            path: format!("{file_id}.kif"),
+            path: "a.kif".into(),
+            generation,
             deleted,
             indexed: true,
-            r#gen,
+            nodes: Arc::default(),
         }
     }
 
-    #[test]
-    fn a_tombstone_kills_every_occurrence_recorded_so_far() {
-        let mut ft = FileTable::default();
-        ft.upsert(entry(1, false, 1));
-        assert!(ft.is_occ_alive(1, 1));
+    fn occ(file_id: FileId, r#gen: Gen) -> Occurrence {
+        Occurrence {
+            file_id,
+            r#gen,
+            node_id: 0,
+        }
+    }
 
-        ft.tombstone(1);
-
-        assert!(!ft.is_occ_alive(1, 1), "古い出現が生きている");
-        assert!(ft.get(1).is_some(), "項目まで消してしまっている");
-        assert_eq!(ft.get(1).expect("消えた").r#gen, 2, "世代が上がっていない");
+    fn table(entries: &[(FileId, FileEntry)]) -> FileTable {
+        let mut files = FileTable::default();
+        for (file_id, entry) in entries {
+            files.insert(*file_id, entry.clone());
+        }
+        files
     }
 
     #[test]
-    fn an_occurrence_from_an_older_generation_is_dropped() {
-        let mut ft = FileTable::default();
-        ft.upsert(entry(1, false, 1));
+    fn deleting_a_file_kills_every_occurrence_recorded_so_far() {
+        let mut files = table(&[(1, entry(false, 1))]);
+        assert!(files.is_live(&occ(1, 1)));
 
-        ft.upsert(entry(1, false, 2));
+        files.mark_deleted(1);
 
-        assert!(!ft.is_occ_alive(1, 1), "古い世代の出現が生きている");
-        assert!(ft.is_occ_alive(1, 2), "いまの世代の出現が落ちている");
-    }
-
-    #[test]
-    fn a_restored_tombstone_is_caught_by_the_deleted_column_alone() {
-        let mut ft = FileTable::default();
-        ft.upsert(entry(1, true, 2));
-
-        assert!(
-            !ft.is_occ_alive(1, 2),
-            "世代が合う出現を、消済みの棋譜に対して生かしている"
+        assert!(!files.is_live(&occ(1, 1)), "古い出現が生きている");
+        assert_eq!(
+            files.get(1).expect("項目まで消してしまっている").generation,
+            2,
+            "世代が上がっていない"
         );
     }
 
     #[test]
-    fn upserting_a_live_entry_clears_the_tombstone() {
-        let mut ft = FileTable::default();
-        ft.upsert(entry(1, false, 1));
-        ft.tombstone(1);
+    fn an_occurrence_from_an_older_generation_is_dropped() {
+        let mut files = table(&[(1, entry(false, 1))]);
 
-        ft.upsert(entry(1, false, 2));
+        files.insert(1, entry(false, 2));
 
-        assert!(ft.is_occ_alive(1, 2), "入れ直しても生き返らない");
+        assert!(!files.is_live(&occ(1, 1)), "古い世代の出現が生きている");
+        assert!(files.is_live(&occ(1, 2)), "いまの世代の出現が落ちている");
+    }
+
+    #[test]
+    fn a_restored_deleted_file_is_dead_even_when_the_generation_matches() {
+        assert!(!table(&[(1, entry(true, 2))]).is_live(&occ(1, 2)));
+    }
+
+    #[test]
+    fn inserting_a_live_entry_brings_a_deleted_file_back() {
+        let mut files = table(&[(1, entry(false, 1))]);
+        files.mark_deleted(1);
+
+        files.insert(1, entry(false, 2));
+
+        assert!(files.is_live(&occ(1, 2)), "入れ直しても生き返らない");
     }
 
     #[test]
     fn a_missing_or_out_of_range_file_id_is_never_alive() {
-        let mut ft = FileTable::default();
-        ft.upsert(entry(3, false, 1));
+        let files = table(&[(3, entry(false, 1))]);
 
-        assert!(!ft.is_occ_alive(0, 0), "未使用の slot 0 が生きている");
-        assert!(!ft.is_occ_alive(1, 0), "欠番が生きている");
-        assert!(!ft.is_occ_alive(2, 0), "欠番が生きている");
-        assert!(!ft.is_occ_alive(9, 0), "範囲外が生きている");
+        for file_id in [0, 1, 2, 9] {
+            assert!(!files.is_live(&occ(file_id, 0)), "{file_id} が生きている");
+        }
     }
 
     #[test]
-    fn a_tombstoned_file_still_counts() {
-        let mut ft = FileTable::default();
-        assert!(ft.is_empty());
+    fn a_reread_file_gets_a_generation_no_occurrence_has() {
+        let mut files = table(&[(1, entry(false, 1)), (2, entry(false, u32::MAX))]);
+        assert_eq!(files.next_generation(1), 2);
+        assert_eq!(files.next_generation(2), 1, "0 は使用しない");
+        assert_eq!(files.next_generation(9), 1);
 
-        ft.upsert(entry(1, false, 1));
-        ft.tombstone(1);
-
-        assert_eq!(ft.len(), 1, "消された棋譜を数えていない");
-        assert!(!ft.is_empty(), "消された棋譜だけの表を空と言っている");
+        files.mark_deleted(1);
+        assert_eq!(files.next_generation(1), 3);
     }
 
     #[test]
     fn a_file_that_could_not_be_indexed_is_live_but_not_indexed() {
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "ok.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-        ft.upsert(FileEntry {
-            file_id: 2,
-            path: "broken.kif".to_owned(),
-            deleted: false,
+        let unindexed = FileEntry {
             indexed: false,
-            r#gen: 1,
-        });
+            ..entry(false, 1)
+        };
+        let files = table(&[(1, entry(false, 1)), (2, unindexed)]);
 
-        assert_eq!(ft.live_len(), 2, "表には両方載る");
-        assert_eq!(ft.indexed_len(), 1, "組めなかった棋譜を数えている");
+        assert_eq!(
+            files.counts(),
+            FileCounts {
+                live: 2,
+                indexed: 1
+            }
+        );
     }
 
     #[test]
-    fn a_tombstone_is_not_counted_as_indexed() {
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-        ft.tombstone(1);
-        assert_eq!(ft.indexed_len(), 0, "消した棋譜を数えている");
-    }
+    fn a_deleted_file_is_not_counted_but_stays_in_the_table() {
+        let mut files = table(&[
+            (1, entry(false, 1)),
+            (2, entry(false, 1)),
+            (3, entry(false, 1)),
+        ]);
 
-    #[test]
-    fn a_tombstone_leaves_len_but_not_live_len() {
-        let mut ft = FileTable::default();
-        for id in 1..=3u32 {
-            ft.upsert(FileEntry {
-                file_id: id,
-                path: format!("/w/{id}.kif"),
-                deleted: false,
-                indexed: true,
-                r#gen: 1,
-            });
-        }
-        assert_eq!(ft.len(), 3);
-        assert_eq!(ft.live_len(), 3);
+        files.mark_deleted(2);
 
-        ft.tombstone(2);
-
-        assert_eq!(ft.len(), 3, "`len` は墓標を数えない形に変わっている");
-        assert_eq!(ft.live_len(), 2, "`live_len` が墓標を数えている");
+        assert_eq!(
+            files.counts(),
+            FileCounts {
+                live: 2,
+                indexed: 2
+            }
+        );
+        assert_eq!(
+            files.iter().map(|(id, _)| id).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
     }
 }

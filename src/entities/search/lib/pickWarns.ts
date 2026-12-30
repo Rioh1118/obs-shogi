@@ -5,10 +5,11 @@ import type { IndexWarnPayload } from "@/shared/api/wire.gen";
  * 順に並べ、それぞれの中では新しい順に並べる。
  */
 export function pickWarns(warns: IndexWarnPayload[], slots: number): IndexWarnPayload[] {
-  const newestFirst = warns.slice().reverse();
+  const newestFirst = [...warns].reverse();
   const places = newestFirst.filter((w) => w.kind === "place");
-  const files = newestFirst.filter((w) => w.kind !== "place");
-  const named = places.filter((w) => w.path !== "");
-  const unnamed = places.filter((w) => w.path === "");
-  return [...named, ...unnamed, ...files].slice(0, slots);
+  return [
+    ...places.filter((w) => w.path !== ""),
+    ...places.filter((w) => w.path === ""),
+    ...newestFirst.filter((w) => w.kind === "file"),
+  ].slice(0, slots);
 }

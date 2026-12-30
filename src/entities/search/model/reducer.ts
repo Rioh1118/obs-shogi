@@ -1,13 +1,35 @@
-import type { IndexWarnPayload, FilePathEntry } from "@/shared/api/wire.gen";
 import type { RequestId } from "@/entities/search/api/ids";
+import type { SearchSession, SearchState } from "@/entities/search/model/types";
+import { appendWarn } from "@/entities/search/model/warns";
 import type {
-  Action,
-  FilePathById,
-  SearchSession,
-  SearchState,
-} from "@/entities/search/model/types";
+  FilePathEntry,
+  IndexProgressPayload,
+  IndexStatePayload,
+  IndexWarnPayload,
+  PositionHit,
+  SearchBeginPayload,
+  SearchEndPayload,
+  SearchErrorPayload,
+} from "@/shared/api/wire.gen";
 
-export type DropSearchAction = Extract<Action, { type: "open_start" | "clear_search" }>;
+export type Action =
+  | { type: "index_state"; payload: IndexStatePayload }
+  | { type: "index_progress"; payload: IndexProgressPayload }
+  | { type: "index_warn"; payload: IndexWarnPayload }
+  | { type: "clear_warns" }
+  | { type: "open_start" }
+  | { type: "open_error"; payload: { message: string } }
+  | { type: "search_requested"; payload: { requestId: RequestId } }
+  | { type: "search_begin"; payload: SearchBeginPayload }
+  | {
+      type: "search_hits";
+      payload: { requestId: RequestId; hits: PositionHit[]; files: FilePathEntry[] };
+    }
+  | { type: "search_end"; payload: SearchEndPayload }
+  | { type: "search_error"; payload: SearchErrorPayload }
+  | { type: "clear_search"; payload: { requestId: RequestId } };
+
+export const NO_HITS: PositionHit[] = [];
 
 export const initialState: SearchState = {
   index: {
@@ -22,102 +44,37 @@ export const initialState: SearchState = {
   },
   warns: [],
   filePathById: {},
-
   openError: null,
-
   sessions: {},
 };
-
-function sessionOrNew(sessions: SearchState["sessions"], requestId: RequestId): SearchSession {
-  return sessions[requestId] ?? { requestId, stale: false, isDone: false, error: null, chunks: [] };
-}
-
-function finishSession(
-  state: SearchState,
-  requestId: RequestId,
-  error: string | null,
-): SearchState {
-  const session = state.sessions[requestId];
-  if (!session) return state;
-  return {
-    ...state,
-    sessions: {
-      ...state.sessions,
-      [requestId]: { ...session, isDone: true, error: error ?? session.error },
-    },
-  };
-}
-
-function mergeFiles(base: FilePathById, files: FilePathEntry[]): FilePathById {
-  if (!files.length) return base;
-
-  let next: FilePathById | null = null;
-
-  for (const f of files) {
-    const prev = base[f.fileId];
-    if (prev !== f.absPath) {
-      if (!next) next = { ...base };
-      next[f.fileId] = f.absPath;
-    }
-  }
-
-  return next ?? base;
-}
-
-const WARNS_KEPT = 200;
-
-const PLACE_KEPT = 20;
-
-function warnKey(w: IndexWarnPayload) {
-  return `${w.kind}\u0000${w.path}\u0000${w.message}`;
-}
-
-function appendWarn(warns: IndexWarnPayload[], next: IndexWarnPayload) {
-  const key = warnKey(next);
-  const withoutDup = warns.filter((w) => warnKey(w) !== key);
-  const grown = [...withoutDup, next];
-  if (grown.length <= WARNS_KEPT) return grown;
-
-  const allPlaces = grown.filter((w) => w.kind === "place");
-  const places = allPlaces.slice(Math.max(0, allPlaces.length - PLACE_KEPT));
-
-  const allFiles = grown.filter((w) => w.kind !== "place");
-  const fileSlots = Math.max(0, WARNS_KEPT - places.length);
-  const files = allFiles.slice(Math.max(0, allFiles.length - fileSlots));
-
-  const keep = new Set([...places, ...files]);
-  return grown.filter((w) => keep.has(w));
-}
 
 export function reducer(state: SearchState, action: Action): SearchState {
   switch (action.type) {
     case "index_state": {
-      const p = action.payload;
-      const isReady = p.state === "Ready";
+      const { payload } = action;
+      const { doneFiles, currentPath } = state.index;
       return {
         ...state,
         index: {
-          ...state.index,
-          state: p.state,
-          dirtyCount: p.dirtyCount,
-          scanFailed: p.scanFailed,
-          partiallyUnreadable: p.partiallyUnreadable,
-          indexedFiles: p.indexedFiles,
-          totalFiles: p.totalFiles,
-          doneFiles: isReady ? p.totalFiles : Math.min(state.index.doneFiles, p.totalFiles),
+          ...payload,
+          currentPath,
+          doneFiles:
+            payload.state === "Ready"
+              ? payload.totalFiles
+              : Math.min(doneFiles, payload.totalFiles),
         },
       };
     }
 
     case "index_progress": {
-      const p = action.payload;
+      const { currentPath, doneFiles, totalFiles } = action.payload;
       return {
         ...state,
         index: {
           ...state.index,
-          currentPath: p.currentPath || state.index.currentPath,
-          doneFiles: p.doneFiles,
-          totalFiles: state.index.totalFiles > 0 ? state.index.totalFiles : p.totalFiles,
+          currentPath: currentPath || state.index.currentPath,
+          doneFiles,
+          totalFiles: state.index.totalFiles || totalFiles,
         },
       };
     }
@@ -129,57 +86,69 @@ export function reducer(state: SearchState, action: Action): SearchState {
       return { ...state, warns: [] };
 
     case "open_start":
-      return { ...state, openError: null, filePathById: {}, sessions: {}, warns: [] };
+      return { ...initialState, index: state.index };
 
     case "open_error":
       return { ...state, openError: action.payload.message };
 
+    case "search_requested":
+      return withSession(state, action.payload.requestId, {});
+
     case "search_begin": {
       const { requestId, stale } = action.payload;
-      const session = sessionOrNew(state.sessions, requestId);
+      return withSession(state, requestId, { stale, isDone: false, error: null });
+    }
+
+    case "search_hits": {
+      const { requestId, hits, files } = action.payload;
+      const before = state.sessions[requestId]?.hits ?? NO_HITS;
       return {
-        ...state,
-        sessions: {
-          ...state.sessions,
-          [requestId]: { ...session, stale, isDone: false, error: null },
-        },
+        ...withSession(state, requestId, { hits: [...before, ...hits] }),
+        filePathById: withPaths(state.filePathById, files),
       };
     }
 
-    case "search_chunks": {
-      const { requestId, chunks, files } = action.payload;
-      const session = sessionOrNew(state.sessions, requestId);
-      return {
-        ...state,
-        filePathById: mergeFiles(state.filePathById, files),
-        sessions: {
-          ...state.sessions,
-          [requestId]: { ...session, chunks: [...session.chunks, ...chunks] },
-        },
-      };
-    }
-
-    case "search_requested": {
+    case "search_end": {
       const { requestId } = action.payload;
-      return {
-        ...state,
-        sessions: { ...state.sessions, [requestId]: sessionOrNew(state.sessions, requestId) },
-      };
+      if (!state.sessions[requestId]) return state;
+      return withSession(state, requestId, { isDone: true });
     }
 
-    case "search_end":
-      return finishSession(state, action.payload.requestId, null);
-
-    case "search_error":
-      return finishSession(state, action.payload.requestId, action.payload.message);
+    case "search_error": {
+      const { requestId, message } = action.payload;
+      if (!state.sessions[requestId]) return state;
+      return withSession(state, requestId, { isDone: true, error: message });
+    }
 
     case "clear_search": {
-      const rid = action.payload.requestId;
-      if (!state.sessions[rid]) return state;
-
-      const sessions = { ...state.sessions };
-      delete sessions[rid];
+      const { requestId } = action.payload;
+      if (!state.sessions[requestId]) return state;
+      const { [requestId]: _, ...sessions } = state.sessions;
       return { ...state, sessions };
     }
   }
+}
+
+function withSession(
+  state: SearchState,
+  requestId: RequestId,
+  changed: Partial<Omit<SearchSession, "requestId">>,
+): SearchState {
+  const session = state.sessions[requestId] ?? {
+    requestId,
+    stale: false,
+    isDone: false,
+    error: null,
+    hits: NO_HITS,
+  };
+  return { ...state, sessions: { ...state.sessions, [requestId]: { ...session, ...changed } } };
+}
+
+function withPaths(
+  paths: SearchState["filePathById"],
+  files: FilePathEntry[],
+): SearchState["filePathById"] {
+  const changed = files.filter((f) => paths[f.fileId] !== f.absPath);
+  if (changed.length === 0) return paths;
+  return { ...paths, ...Object.fromEntries(changed.map((f) => [f.fileId, f.absPath])) };
 }

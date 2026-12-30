@@ -61,11 +61,9 @@
 
 ## Rust の構造
 
-- Tauri コマンドの `open_project`（`src-tauri/src/search/commands.rs`）に、コマンドの処理、索引の処理、入出力が同居している
 - `src-tauri/src/storage/mod.rs` が、`pub use` で再公開していて、関数も定義している。`mod.rs` にモジュールの宣言だけを記載する規則（`docs/rules/rust.md`）の検査の対象は、`engine/` だけである
 - `commands` のレイヤーの外に、Tauri コマンドが1つある（`src-tauri/src/app_menu.rs` の `update_app_menu`）。配置を変更するか、規則に例外を記載するかを決定する
 - 公開する項目にドキュメントコメントを記載する規則と、可視性を最小にする規則を、自動検査にする。`missing_docs` と `unreachable_pub` は設定していない（Issue 392番）
-- `src-tauri/src/search/read/kifu_reader.rs`（2123行）を、責務で分割する。行数では分割しない（Issue 393番）
 - 棋譜を保存する `write_kifu_to_file` は、失敗を `FsError` ではない英語の文字列で返す
 - 設定を書き込む Tauri コマンド（`save_config` など）と `load_keybindings` は、メインスレッドで実行している（`src-tauri/tests/source_checks/commands_are_async.rs` の `ON_THE_MAIN_THREAD`）。書き込む対象ごとに順番に実行する構造にしてから、メインスレッドの外に移動する
 - `src-tauri/src/engine/commands.rs` に、対局の拒否をログに記録する処理（`rejection_line`）と、ログの target の直接の記載がある。判断を記載しないレイヤーなので、`game` の中に移動する
@@ -89,10 +87,8 @@
 
 ## 索引と局面検索
 
-- 索引の状態の列挙型 `IndexState` が、`src-tauri/src/search/store/snapshot.rs` と `src-tauri/src/search/types.rs` の2つにあり、変換の処理がない。値を追加するときに一方だけを変更すると、画面の状態だけが旧い値になる。索引の状態を追加するときに、1つにまとめる（Issue 400番）
+- 索引のキャッシュの、次に割り当てるファイルの ID（`src-tauri/src/search/cache/format.rs` の `read_catalog` の `next_id`）を検査していない。キャッシュが破損して小さい値になると、追加した棋譜が既存の棋譜の項目を置き換える。大きい値になると、`FileTable::insert` が、その値までの配列を確保する。割り当て済みの最大の ID より大きいことと、上限を検査する
 - 索引のベンチマーク（`src-tauri/benches/search_bench.rs`）は、利用者のフォルダを対象にしていて、1回の測定の変動より小さい変化を判別できない。索引の速度の作業を開始するときに、繰り返しの測定と、アプリが索引を作成するときと同じ関数を呼び出す測定を追加する（Issue 402番）
-- `IndexedFile`（`src-tauri/src/search/index/index_builder.rs`）と `FileBuild`（`src-tauri/src/search/index/file_build.rs`）の名前が、内容と一致していない。`src-tauri/src/search/` を整理するときに、1つの PR で修正する（Issue 409番）
-- 索引を復元する関数 `decode_all`（`src-tauri/src/search/cache/format.rs`）が、200行を超えている。復元の形式を変更するときに、節ごとの関数に分割する（Issue 411番）
 
 ## SCSS とデザインシステム
 
@@ -130,9 +126,8 @@
 次の項目は過去のレビューまたは整理で記録された。この文書の作成では、アプリの起動、検証のコマンドの実行、処理の順序の確認をしていない。着手する前に、現在も発生するかどうかを確認する。
 
 - symlink の名前の拡張子と、リンク先の拡張子が異なる場合、保存の処理がリンクの名前の形式の内容を、リンク先に書き込む。開く処理もリンクの名前の形式で読み取る
-- 索引がファイルの監視から変更を受信できない場合（`src-tauri/src/search/project_manager.rs` の `start_ingest`）、ログにだけ出力して、画面の監視の表示が変化しない
+- 索引がファイルの監視から変更を受信できない場合（`src-tauri/src/search/indexing/workspace.rs` の `Workspace::start_ingest`）、ログにだけ出力して、画面の監視の表示が変化しない
 - 索引のキャッシュの、以前の保存場所のファイルが削除されない。以前のバージョンから更新した環境にだけ残る。キャッシュの保存場所またはバージョンを次に変更するときに、以前のファイルの扱いを決定する（Issue 427番）
-- 棋譜の警告（`src-tauri/src/search/announce.rs`）が、索引の世代を確認しないで出力されて、ワークスペースを変更した直後に、以前のワークスペースのパスが表示される
 - 定跡の `lookup`（`src-tauri/src/book/reader.rs`）が、候補手の全部を複製して、手順の探索が先頭の1手だけを使用する
 - 定跡を開いている間に WebView が作成し直されると、定跡のハンドルが、次の読み込みまで残る（`src-tauri/src/book/commands.rs`）
 - 手順の探索の失敗の処理（`src/entities/book/model/provider.tsx`）が、`invalid_handle` を、検索の分岐でだけ処理している
@@ -149,7 +144,6 @@
 - エンジンが局面に追従するのを待機する処理が、検討の Provider に2つある。検討の自動の再開を Provider の外に移動する作業（Issue 489番）で、1つにする（Issue 473番）
 - `import type` だけの循環を、lint の規則 `import-x/no-cycle` が検出しない（Issue 499番）
 - ソースコードを検査するテストが保持している、対象のファイルの数の下限（例: `src/__tests__/colorTruthiness.test.ts` の `MIN_FILES`）が、実際の数より小さい
-- `src-tauri/src/search/` のドキュメントコメントで、「節」と「段」が複数の意味で使用されている（Issue 408番）
 - 棋譜を保存すると、KIF では変化がある手の後ろの `+` がなくなり、KI2 では指し手の間の空白が1つになる
 - オンの状態の表現が、クラス、`aria-pressed`、アイコンの差し替えの3通りに分かれている。盤の向きを切り替えるボタンは後手を手前に表示している間も、通常の状態と同じ外観である
 - サイドバーの境界の表示が2か所で、別の固定値で指定されている
@@ -162,7 +156,7 @@
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（例: `rename_directory`）
-- 整理（`/tidy-code`）を実施していない Rust の範囲がある。定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である
+- 整理（`/tidy-code`）を実施していない Rust の範囲がある。定跡（`src-tauri/src/book`）である
 - コメントの保存中に本文を元に戻して、付箋を閉じるか検討盤に入ると、戻す前の本文がファイルに残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）。`savedText` が保存を開始する前の本文のままで、変更がないと判定するためである。保存の失敗の後に元に戻した場合も同じである
 - 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）
 - 終局の最後の書き込みに失敗すると、対局のビューが「次の手で、抜けた手から書き直します」と表示する（`src/widgets/play-view/ui/PlayRecord.tsx`）。終局の後は次の手がないので、書き直しは実行されず、最後に書き込めた後の指し手と終局が、ファイルに残らない

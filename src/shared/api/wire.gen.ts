@@ -542,15 +542,14 @@ export type HeaderRequest = { path: string; stamp: string | null };
 export type IndexProgressPayload = { currentPath: string; doneFiles: number; totalFiles: number };
 
 /**
- * 画面に発行する、索引の状態。
+ * 索引の状態。
  *
- * `store::snapshot::IndexState` とは別の型である。全件の構築に失敗した場合は、
- * 索引の状態が `Building` のまま、画面には `Empty` を発行する。
+ * 検索は、`Ready` ではない場合に、結果が最新ではない可能性があることを発行する。
  */
 export type IndexState = "Empty" | "Restoring" | "Building" | "Ready" | "Updating";
 
 /**
- * `EVT_INDEX_STATE` のペイロード。`IndexStatePayload::of` で作成する。
+ * `EVT_INDEX_STATE` のペイロード。`IndexStatus::payload` だけが作成する。
  */
 export type IndexStatePayload = {
   state: IndexState;
@@ -582,8 +581,6 @@ export type IndexWarnKind = "place" | "file";
  * `EVT_INDEX_WARN` のペイロード。索引を作成している間に発生した、1件の問題を表す。
  *
  * 棋譜の一部だけを索引に追加した場合も発行するので、棋譜の全体が索引にないことを意味しない。
- * `IndexWarnPayload::place` または `IndexWarnPayload::file` で作成する。
- * `Deserialize` を実装しない理由は、`SearchErrorPayload` と同じである。
  */
 export type IndexWarnPayload = {
   kind: IndexWarnKind;
@@ -712,7 +709,7 @@ export type MateStartFailure =
 export type Occurrence = {
   fileId: number;
   /**
-   * この値を作成した時点のファイルの世代。現在の世代は `FileEntry` が保持する
+   * この値を作成した時点のファイルの世代
    */
   gen: number;
   nodeId: number;
@@ -897,14 +894,12 @@ export type SearchChunkPayload = {
  * `EVT_SEARCH_END` のペイロード。
  *
  * 中止した検索でも発行する場合があるので、全部のヒットを発行したことを意味しない。
- * 失敗した検索では発行しない。発行する条件は `QueryService::start_search` に記載している。
+ * 失敗した検索では発行しない。発行する条件は `Searches::start` に記載している。
  */
 export type SearchEndPayload = { requestId: number };
 
 /**
  * `EVT_SEARCH_ERROR` のペイロード。
- *
- * `Deserialize` を実装しない。文字列から `ScreenMessage` を作成できると、`for_screen` を経由しない文を含められるためである。
  */
 export type SearchErrorPayload = {
   requestId: number;

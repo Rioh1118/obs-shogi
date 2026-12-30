@@ -13,8 +13,6 @@ mod wire_types;
 pub mod workspace;
 
 pub use book::session::BookState;
-pub use search::state::SearchState;
-pub use search::store::index_store::IndexStore;
 
 pub use engine::game::clock::HARD_TURN_LIMIT;
 pub use engine::game::session::{CLOSE_ABORT_TIMEOUT, CLOSE_IDLE_TIMEOUT, START_TIMEOUT};
@@ -43,9 +41,6 @@ pub const SWEEP_TIMEOUT: Duration = Duration::from_secs(4);
 /// Tauri のアプリを構築できない場合にパニックする。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let store = Arc::new(IndexStore::default());
-    let search_state = SearchState::new(store);
-
     let builder = tauri::Builder::default();
     // Tauri の `Builder::menu` に渡したメニューは、macOS を除く OS では、全部のウィンドウに表示される。
     #[cfg(target_os = "macos")]
@@ -127,19 +122,13 @@ pub fn run() {
             crate::book::commands::list_books,
         ])
         .plugin(tauri_plugin_dialog::init())
-        .manage(search_state)
+        .manage(search::state::SearchState::default())
         .setup(|app| {
             #[cfg(windows)]
             browser_keys::disable(app.handle());
 
             let events = crate::engine::commands::TauriEvents::new(app.handle().clone());
             app.state::<AppState>().analysis_events.send_to(events);
-
-            let handle = app.handle().clone();
-            let query = app.state::<SearchState>().query.clone();
-            tauri::async_runtime::spawn(async move {
-                query.set_app_handle(handle).await;
-            });
 
             Ok(())
         })

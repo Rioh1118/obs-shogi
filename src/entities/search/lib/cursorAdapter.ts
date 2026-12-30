@@ -6,12 +6,6 @@ import type { CursorLite } from "@/shared/api/wire.gen";
  * 選択を除く。索引を作成した後に棋譜が変更されている場合があるので、移動した後に、到達した位置を
  * 確認する。
  */
-export function cursorFromLite(c: CursorLite): CursorPath {
-  return {
-    tesuu: c.tesuu,
-    forkPointers: normalizeForkPointers(
-      c.forkPointers.map((p) => ({ te: p.te, forkIndex: p.forkIndex })),
-      c.tesuu,
-    ),
-  };
+export function cursorFromLite({ tesuu, forkPointers }: CursorLite): CursorPath {
+  return { tesuu, forkPointers: normalizeForkPointers(forkPointers, tesuu) };
 }

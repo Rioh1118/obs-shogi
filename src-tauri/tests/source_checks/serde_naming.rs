@@ -4,7 +4,7 @@ use crate::scanning::{blank_out_comments, blank_out_noncode};
 use std::collections::BTreeSet;
 use std::fs;
 
-const EXEMPT: [(&str, &str); 10] = [
+const EXEMPT: [(&str, &str); 6] = [
     ("AppConfig", "保存ファイル: アプリ設定"),
     (
         "EnginePreset",
@@ -14,10 +14,6 @@ const EXEMPT: [(&str, &str); 10] = [
     ("StudyPositionsFile", "保存ファイル: 研究局面"),
     ("StudyPosition", "同上の要素"),
     ("StudyPositionState", "同上の欄"),
-    ("ScanSnapshot", "境界に出ない: 検索インデックスのキャッシュ"),
-    ("FileRecord", "同上"),
-    ("ScanDiff", "同上"),
-    ("KifuKind", "同上"),
 ];
 
 const BASELINE: usize = 18;

@@ -57,4 +57,15 @@ describe("警告の積み方", () => {
     expect(s.warns.filter((w) => w.kind === "place")).toHaveLength(1);
     expect(s.warns.length).toBeLessThanOrEqual(200);
   });
+
+  it("上限を超えたら、場所の警告は新しい20件だけを残す", () => {
+    let s = initialState;
+    for (let i = 0; i < 30; i++) s = push(s, warn("place", i));
+    for (let i = 0; i < 250; i++) s = push(s, warn("file", i));
+
+    const places = s.warns.filter((w) => w.kind === "place");
+    expect(places).toEqual(Array.from({ length: 20 }, (_, i) => warn("place", i + 10)));
+    expect(s.warns).toHaveLength(200);
+    expect(s.warns[199]).toEqual(warn("file", 249));
+  });
 });
