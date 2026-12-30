@@ -157,11 +157,6 @@ async function gameOver(page) {
   await settle(page, 600);
 }
 
-async function closeGameOver(page) {
-  await press(page, page.locator('.modal').getByRole('button', { name: '閉じる', exact: true }));
-  await settle(page, 400);
-}
-
 const open = (names, ply) => async (page) => {
   await openKifu(page, names);
   if (ply) await goTo(page, ply);
@@ -645,8 +640,11 @@ export const SCENARIOS = [
   { id: 'play-failed', screen: '対局のタブ', state: '始められなかった', fixture: 'gameFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   { id: 'play-create-failed', screen: '対局のタブ', state: '記録先に棋譜を作れなかった', fixture: 'gameCreateFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
-  { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
-  { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  { id: 'play-over', screen: '対局のタブ', state: '終局の結果（投了）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  { id: 'play-over-closed', screen: '対局のタブ', state: '結果を閉じた後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, async (page) => {
+      await press(page, page.getByRole('button', { name: '結果を閉じる' }));
+      await settle(page, 300);
+    }) },
   { id: 'dock-actions-analysis-game', screen: 'ドックの右端', state: '検討のタブ・対局中・検討中', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, startGame, gameTurn, showDockTab('検討')) },
   {
     id: 'dock-actions-book-game',

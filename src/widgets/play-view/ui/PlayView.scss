@@ -8,127 +8,67 @@
   display: grid;
   gap: index.$space-2;
   align-content: start;
-  padding: index.$space-2 var(--pane-px, #{index.$space-3});
+  padding: index.$space-3 var(--pane-px, #{index.$space-3});
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
+  font-size: index.$font-body;
+  line-height: index.$line-body;
 
-  &--slate {
-    place-content: safe center;
-    justify-items: safe center;
-    text-align: center;
+  p {
+    margin: 0;
   }
 
-  &__lead {
+  &__headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: index.$space-2;
+    overflow-wrap: anywhere;
+  }
+
+  &__heading {
     margin: 0;
-    font-size: index.$font-body;
-    color: index.$color-text-primary;
+    min-width: 0;
+    font-family: index.$font-heading;
+    font-size: index.$font-title;
+    font-weight: index.$weight-strong;
+    line-height: index.$line-title;
+
+    span {
+      margin-right: index.$space-3;
+    }
   }
 
   &__sub {
-    margin: 0;
     max-width: 60ch;
-    font-size: index.$font-body;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
   }
 
-  &__result {
-    margin: 0;
-    font-size: index.$font-section;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-primary;
-  }
-
-  &__reason,
-  &__progress {
-    margin: 0;
-    display: flex;
-    align-items: baseline;
-    gap: index.$space-2;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-  }
-
-  &__ruling {
-    color: index.$color-text-primary;
-  }
-
-  &__players {
-    margin: 0;
-    display: grid;
-    grid-template-columns: max-content fit-content(32ch) max-content;
-    justify-content: start;
-    align-items: baseline;
-    column-gap: index.$space-3;
-    row-gap: index.$space-1;
-
-    &--noKind {
-      grid-template-columns: max-content fit-content(32ch);
-    }
-  }
-
-  &__player {
-    display: contents;
-  }
-
-  &__side {
-    color: index.$color-text-muted;
-  }
-
-  &__name {
-    margin: 0;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: index.$font-body;
-  }
-
-  &__kind {
-    margin: 0;
-    font-size: index.$font-body;
-    color: index.$color-text-muted;
-  }
-
-  &__record {
-    margin: 0;
-    display: flex;
-    align-items: baseline;
-    gap: index.$space-2;
-    min-width: 0;
-    font-size: index.$font-body;
-  }
-
-  &__recordLabel {
-    flex: none;
-    color: index.$color-text-muted;
-  }
-
-  &__recordPath {
-    min-width: 0;
-    font-family: index.$font-sans;
+  &__problem {
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
     overflow-wrap: anywhere;
   }
 
-  &__band {
-    justify-self: stretch;
+  &__row {
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: index.$space-2;
-
-    padding: index.$space-2 index.$space-2;
-    border-radius: index.$radius-control;
-    background: index.$surface-raised;
-
-    text-align: left;
-    font-size: index.$font-body;
-    color: index.$color-text-primary;
+    align-items: baseline;
+    column-gap: index.$space-3;
     overflow-wrap: anywhere;
+  }
 
-    &--info {
-      background: index.$surface-raised;
-    }
+  &__label {
+    flex: none;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+  }
+
+  &__path {
+    min-width: 0;
   }
 }
 

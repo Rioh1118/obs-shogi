@@ -8,6 +8,10 @@ const game = { hasKifu: true };
 const config = { current: null as Record<string, unknown> | null };
 const commands = vi.hoisted(() => ({ analysis: vi.fn(), trial: vi.fn(), endTrial: vi.fn() }));
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
 vi.mock("@/entities/app-config/model/useAppConfig", () => {
   const mocked = {
     useAppConfig: (() => ({

@@ -4,6 +4,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
 vi.mock("@/entities/game", () => {
   const mocked = {
     useGame: () => ({

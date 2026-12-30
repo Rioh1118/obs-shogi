@@ -35,6 +35,7 @@ const spies = vi.hoisted(() => ({
   resign: vi.fn(),
   abort: vi.fn(),
   openModal: vi.fn(),
+  updateParams: vi.fn(),
   openRecord: vi.fn(),
   notify: vi.fn(),
 }));
@@ -81,6 +82,7 @@ vi.mock("@/shared/lib/router/useURLParams", async (importOriginal) => {
     ...actual,
     useURLParams: (() => ({
       openModal: spies.openModal,
+      updateParams: spies.updateParams,
     })) as unknown as typeof actual.useURLParams,
   };
   return mocked satisfies typeof import("@/shared/lib/router/useURLParams");
@@ -98,7 +100,8 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
 
 const { default: PlayView } = await import("@/widgets/play-view/ui/PlayView");
 const { default: PlayActions } = await import("@/widgets/play-view/ui/PlayActions");
-const { default: GameOverModal } = await import("@/widgets/play-view/ui/GameOverModal");
+const { useShowResultOnGameOver } =
+  await import("@/widgets/play-view/model/useShowResultOnGameOver");
 const { default: PlayNotice } = await import("@/widgets/play-view/ui/PlayNotice");
 
 const PLAYERS = {
@@ -222,50 +225,41 @@ describe("対局のタブの本体", () => {
     expect(screen.getByRole("button", { name: "やり直す" })).toBeTruthy();
   });
 
-  test("V1: 対局者2つ（後手が上）、人かエンジンか、手数、裁定中、記録先", () => {
+  test("V1: 手数、手番の対局者、相手、裁定中、記録先", () => {
     state.view = live({ awaitingRuling: true });
     setRecord(RECORD);
-    const { container } = render(<PlayView />);
+    render(<PlayView />);
 
-    const players = [...container.querySelectorAll(".play-view__player")].map(
-      (row) => row.textContent,
-    );
-    expect(players).toEqual(["☖YaneuraOuエンジン", "☗あなた人"]);
-    expect(screen.getByText("2手")).toBeTruthy();
+    expect(screen.getByRole("heading").textContent).toBe("2手目 ☗あなた（人）の手番です");
+    expect(screen.getByText("相手").parentElement?.textContent).toBe("相手☖YaneuraOu（エンジン）");
     expect(screen.getByText("裁定中")).toBeTruthy();
     expect(screen.getByText("/対局/a.kif")).toBeTruthy();
   });
 
-  test("V1: 裁定を待たず、盤が記録先を開いていて、失敗が無ければ、帯も「裁定中」も出さない", () => {
-    state.view = live();
+  test("V1: 裁定を待たず、盤が記録先を開いていて、失敗が無ければ、失敗の文も「裁定中」も出さない", () => {
+    state.view = live({ toMove: "white", blackName: "" });
     setRecord(RECORD);
-    const { container } = render(<PlayView />);
+    render(<PlayView />);
 
+    expect(screen.getByRole("heading").textContent).toBe("2手目 ☖YaneuraOu（エンジン）の手番です");
+    expect(screen.getByText("相手").parentElement?.textContent).toBe("相手☗先手（人）");
     expect(screen.queryByText("裁定中")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "記録先を開く" })).toBeNull();
-    expect(screen.getByTitle("YaneuraOu").textContent).toBe("YaneuraOu");
-    expect(container.querySelector(".play-view__players--noKind")).toBeNull();
   });
 
-  test.each([
-    ["V1", live({ rulingFailure: "judge crashed" })],
-    [
-      "V3",
-      over({ winner: null, reason: "aborted", detail: null }, { rulingFailure: "judge crashed" }),
-    ],
-  ])("%s: 裁定を返せなかった理由と、記録先に書けなかった理由を、別々の帯に出す", (_, view) => {
-    state.view = view;
-    setRecord({ ...RECORD!, failure: "フォルダがありません" });
+  test("V1: 裁定を返せなかった理由と、記録先に書けなかった理由を、別々の文で出す", () => {
+    state.view = live({ rulingFailure: "judge crashed" });
+    setRecord({ ...RECORD!, failure: "フォルダがありません", rewrites: true });
     render(<PlayView />);
 
-    const bands = screen.getAllByRole("alert").map((band) => band.textContent);
-    expect(bands).toHaveLength(2);
-    expect(bands.join()).toContain("アプリが裁定を返せませんでした（judge crashed）");
-    expect(bands.join()).toContain("記録先の棋譜に書けませんでした（フォルダがありません）");
+    expect(screen.getAllByRole("alert").map((problem) => problem.textContent)).toEqual([
+      "記録先の棋譜に書けませんでした（フォルダがありません）。次の手で、抜けた手から書き直します。",
+      "アプリが裁定を返せませんでした（judge crashed）",
+    ]);
   });
 
-  test("V1: 記録先に書けなかったら帯を出し、作れなかった理由とは混ぜない", () => {
+  test("V1: 記録先に書けなかったら理由を出し、作れなかった理由とは混ぜない", () => {
     state.view = live();
     setRecord({ ...RECORD!, failure: "フォルダがありません" });
     render(<PlayView />);
@@ -281,29 +275,108 @@ describe("対局のタブの本体", () => {
     state.elsewhere = true;
     render(<PlayView />);
 
+    expect(screen.getByRole("status").textContent).toContain("対局の手は記録先に書き続けます。");
     fireEvent.click(screen.getByRole("button", { name: "記録先を開く" }));
     expect(spies.openRecord).toHaveBeenCalledTimes(1);
   });
 
-  test("V3: 勝敗・理由・手数と、エンジンを終了できなかった帯", () => {
-    state.view = over(
-      { winner: "white", reason: "resign", detail: null },
-      { closeFailure: "応答なし" },
-    );
+  test("V3: 勝敗と、手数と理由の文と、記録先", () => {
+    state.view = over({ winner: "white", reason: "resign", detail: null });
     setRecord(RECORD);
+    render(<PlayView />);
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "対局が終了しました☖YaneuraOuの勝ち2手で☗あなたが投了",
+    );
+    expect(screen.getByText("/対局/a.kif")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("終局の処理をしています")).toBeNull();
+  });
+
+  test("V3: 書けていない手、裁定の失敗、エンジンの終了の失敗を、別々の文で出す。書き直すとは言わない", () => {
+    state.view = over(
+      { winner: null, reason: "aborted", detail: null },
+      { rulingFailure: "judge crashed", engineClosed: false, closeFailure: "応答なし" },
+    );
+    setRecord({ ...RECORD!, failure: "フォルダがありません", rewrites: true });
+    render(<PlayView />);
+
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
+    expect(screen.getByRole("heading").textContent).toBe("勝敗なし");
+    expect(screen.getAllByRole("alert").map((problem) => problem.textContent)).toEqual([
+      "記録先の棋譜に書けていない手があります（フォルダがありません）",
+      "アプリが裁定を返せませんでした（judge crashed）",
+      "エンジンを終了できませんでした（応答なし）。次の対局を始めるときに、もう一度終了します。",
+    ]);
+    expect(screen.queryByText("終局の処理をしています")).toBeNull();
+  });
+
+  test("V3: 盤が別の棋譜を開いていたら、記録先を開くボタンを出し、書き続けるとは言わない", () => {
+    state.view = over({ winner: "black", reason: "resign", detail: null });
+    setRecord(RECORD);
+    state.elsewhere = true;
     const { container } = render(<PlayView />);
 
-    expect(screen.getByText("☖後手の勝ち")).toBeTruthy();
-    expect(screen.getByText("投了 ／ 2手")).toBeTruthy();
-    expect(container.querySelector(".play-view__players--noKind")).not.toBeNull();
-    expect(container.querySelector(".play-view__kind")).toBeNull();
-    expect(screen.getByRole("alert").textContent).toContain(
-      "エンジンを終了できませんでした（応答なし）",
+    expect(screen.getByRole("button", { name: "記録先を開く" })).toBeTruthy();
+    expect(container.textContent).not.toContain("書き続けます");
+  });
+
+  test("V3: エンジンの終了を待つ間は、結果と、処理をしていることを出す", () => {
+    state.view = over(
+      { winner: "black", reason: "timeout", detail: null },
+      { engineClosed: false },
     );
+    render(<PlayView />);
+
+    expect(screen.getByText("☗あなたの勝ち")).toBeTruthy();
+    expect(screen.getByText("終局の処理をしています")).toBeTruthy();
+  });
+
+  test("V3: 結果を閉じた対局は、ようこそ画面にも出し直さず、次の対局の結果は出す", () => {
+    const ended = (gameId: string) =>
+      over({ winner: "black", reason: "timeout", detail: null }, { gameId: gameId as GameId });
+    state.view = ended("closed-1");
+    const { rerender } = render(<PlayView />);
+
+    fireEvent.click(screen.getByRole("button", { name: "結果を閉じる" }));
+    expect(screen.getByText("対局していません")).toBeTruthy();
+    rerender(<PlayNotice />);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    state.view = ended("closed-2");
+    rerender(<PlayView />);
+    expect(screen.getByText("☗あなたの勝ち")).toBeTruthy();
   });
 });
 
-describe("記録先の行と帯の言い分け", () => {
+describe("終局した時の、対局のタブの表示", () => {
+  function Host() {
+    useShowResultOnGameOver();
+    return null;
+  }
+
+  test("終局した時に1回だけ切り替え、次の対局の終局でも切り替える", () => {
+    const ended = (gameId: string) =>
+      over({ winner: "black", reason: "resign", detail: null }, { gameId: gameId as GameId });
+    state.view = live();
+    const { rerender } = render(<Host />);
+    expect(spies.updateParams).not.toHaveBeenCalled();
+
+    state.view = ended("g1");
+    rerender(<Host />);
+    state.view = { ...ended("g1"), engineClosed: true } as GameSessionView;
+    rerender(<Host />);
+    expect(spies.updateParams.mock.calls).toEqual([[{ dock: "play" }]]);
+
+    state.view = live();
+    rerender(<Host />);
+    state.view = ended("g2");
+    rerender(<Host />);
+    expect(spies.updateParams).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("記録先に書けなかった理由の言い分け", () => {
   test("手を棋譜に組めなかったときは、書き直すと言わない", () => {
     state.view = live();
     setRecord({
@@ -327,7 +400,7 @@ describe("記録先の行と帯の言い分け", () => {
 });
 
 describe("ようこそ画面の上の対局の姿", () => {
-  test("棋譜を作っている間・始めている間・始められなかった、だけ出す", () => {
+  test("棋譜を作っている間・始めている間・始められなかった・終局した、だけ出す", () => {
     const shown = (view: GameSessionView, record: RecordStub = null) => {
       state.view = view;
       setRecord(record);
@@ -348,7 +421,7 @@ describe("ようこそ画面の上の対局の姿", () => {
     ).toBe(true);
     expect(shown({ kind: "idle", eventsUnavailable: null })).toBe(false);
     expect(shown(live(), RECORD)).toBe(false);
-    expect(shown(over({ winner: "black", reason: "resign", detail: null }), RECORD)).toBe(false);
+    expect(shown(over({ winner: "black", reason: "resign", detail: null }), RECORD)).toBe(true);
   });
 });
 
@@ -442,92 +515,5 @@ describe("対局の記号", () => {
     await screen.findByRole("group", { busy: false });
 
     expect(spies.notify).not.toHaveBeenCalled();
-  });
-});
-
-describe("終局のモーダル", () => {
-  const table = () =>
-    [...document.querySelectorAll(".game-over__table > div")].map((row) =>
-      [...row.children].map((cell) => cell.textContent),
-    );
-
-  test("結果を表にする。勝った側を先手・後手で書き、対局者ごとに勝ち負けを添える", () => {
-    state.view = over({ winner: "white", reason: "resign", detail: null });
-    setRecord(RECORD);
-    render(<GameOverModal />);
-
-    expect(screen.getByText("対局が終了しました")).toBeTruthy();
-    expect(screen.getByText("☖後手の勝ち")).toBeTruthy();
-    expect(table()).toEqual([
-      ["理由", "投了"],
-      ["手数", "2手"],
-      ["☗先手", "あなた負け"],
-      ["☖後手", "YaneuraOu勝ち"],
-    ]);
-  });
-
-  test("勝った側の「勝ち」だけを強く出し、名前が空の対局者には名前の欄を置かない", () => {
-    state.view = over({ winner: "white", reason: "resign", detail: null }, { blackName: "" });
-    setRecord(RECORD);
-    render(<GameOverModal />);
-
-    const strong = [...document.querySelectorAll(".game-over__outcome--win")];
-    expect(strong.map((cell) => cell.textContent)).toEqual(["勝ち"]);
-    const names = [...document.querySelectorAll(".game-over__name")];
-    expect(names.map((cell) => cell.textContent)).toEqual(["YaneuraOu"]);
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  test("裁定を返せなかった理由と、記録先に書けなかった理由を添える", () => {
-    state.view = over(
-      { winner: null, reason: "aborted", detail: null },
-      { rulingFailure: "judge crashed" },
-    );
-    setRecord({ ...RECORD!, failure: "フォルダがありません" });
-    render(<GameOverModal />);
-
-    expect(screen.getAllByRole("alert").map((band) => band.textContent)).toEqual([
-      "アプリが裁定を返せませんでした（judge crashed）",
-      "記録先の棋譜に書けていない手があります（フォルダがありません）",
-    ]);
-  });
-
-  test("アプリが何をしたか（棋譜に書いたこと）は書かない", () => {
-    state.view = over({ winner: "white", reason: "resign", detail: null });
-    setRecord(RECORD);
-    render(<GameOverModal />);
-
-    expect(screen.getByRole("dialog").textContent).not.toMatch(/書きました|書き/);
-  });
-
-  test("中断の回は勝敗なしとし、対局者に勝ち負けを添えない", () => {
-    state.view = over({ winner: null, reason: "aborted", detail: null });
-    setRecord(RECORD);
-    render(<GameOverModal />);
-
-    expect(screen.getByText("対局が終了しました")).toBeTruthy();
-    expect(screen.getByText("勝敗なし")).toBeTruthy();
-    expect(table().slice(2)).toEqual([
-      ["☗先手", "あなた"],
-      ["☖後手", "YaneuraOu"],
-    ]);
-  });
-
-  test("閉じた対局は出し直さず、次の対局の終局は出す", () => {
-    state.view = over({ winner: "black", reason: "timeout", detail: null });
-    setRecord(RECORD);
-    const view = render(<GameOverModal />);
-
-    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    state.view = over(
-      { winner: "black", reason: "timeout", detail: null },
-      {
-        gameId: "g2" as GameId,
-      },
-    );
-    view.rerender(<GameOverModal />);
-    expect(screen.getByText("対局が終了しました")).toBeTruthy();
   });
 });

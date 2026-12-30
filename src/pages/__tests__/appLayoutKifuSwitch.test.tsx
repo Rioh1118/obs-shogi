@@ -6,6 +6,10 @@ import { MemoryRouter, Route, Routes } from "react-router";
 
 const game = { hasKifu: false };
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
 vi.mock("@/entities/app-config/model/useAppConfig", () => {
   const mocked = {
     useAppConfig: (() => ({

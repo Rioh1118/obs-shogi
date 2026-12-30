@@ -1,5 +1,8 @@
 import {
   RULED_ENDING_LABELS,
+  oppositeSide,
+  playerNameOf,
+  sideGlyph,
   sideLabel,
   type GameOverReason,
   type GameSessionView,
@@ -7,18 +10,34 @@ import {
 } from "@/entities/game-session";
 
 type Ended = Pick<Extract<GameSessionView, { kind: "over" }>, "result" | "ruledEnding">;
+type Players = { blackName: string; whiteName: string };
 type RuledEnding = NonNullable<Ended["ruledEnding"]>;
 
-/** 勝った側、「引き分け」、「勝敗なし」のいずれかを返す。中断とアプリの異常は「勝敗なし」である。 */
-export function gameResultLabel(ended: Ended): string {
-  if (ended.result.winner === null) return hasNoWinner(ended) ? "勝敗なし" : "引き分け";
-  return `${sideLabel(ended.result.winner)}の勝ち`;
+/** 手番の記号と名前を返す。名前が空の場合は、名前の代わりに「先手」または「後手」を使用する。 */
+export function playerLabel(players: Players, side: Side): string {
+  const name = playerNameOf(players, side);
+  return name === "" ? sideLabel(side) : `${sideGlyph(side)}${name}`;
 }
 
-/** 対局者の結果を返す。勝敗がない終局の場合は `null` を返す。 */
-export function playerOutcome(ended: Ended, side: Side): "勝ち" | "負け" | "引き分け" | null {
-  if (ended.result.winner === null) return hasNoWinner(ended) ? null : "引き分け";
-  return ended.result.winner === side ? "勝ち" : "負け";
+/** 勝った対局者、「引き分け」、「勝敗なし」のいずれかを返す。中断とアプリの異常は「勝敗なし」である。 */
+export function gameResultLabel(ended: Ended & Players): string {
+  if (ended.result.winner === null) return hasNoWinner(ended) ? "勝敗なし" : "引き分け";
+  return `${playerLabel(ended, ended.result.winner)}の勝ち`;
+}
+
+/** 手数と終局の理由を、1つの文で返す。投了、時間切れ、入玉宣言は、その対局者を含める。 */
+export function gameResultSummary(
+  ended: Ended & Players & { usiMoves: readonly string[] },
+): string {
+  const actor = actorOf(ended);
+  const who = actor === null ? "" : `${playerLabel(ended, actor)}が`;
+  return `${ended.usiMoves.length}手で${who}${gameResultReason(ended)}`;
+}
+
+function actorOf({ result: { reason, winner } }: Ended): Side | null {
+  if (winner === null) return null;
+  if (reason === "declareWin") return winner;
+  return reason === "resign" || reason === "timeout" ? oppositeSide(winner) : null;
 }
 
 /**

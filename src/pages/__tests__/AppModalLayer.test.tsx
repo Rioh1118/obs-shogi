@@ -37,7 +37,6 @@ for (const path of [
   "@/features/create-file/ui/CreateFileModal",
   "@/pages/StudyPositionsPage",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",
-  "@/widgets/play-view/ui/GameOverModal",
 ]) {
   vi.doMock(path, () => noModal);
 }

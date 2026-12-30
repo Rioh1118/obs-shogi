@@ -27,6 +27,15 @@ const bookmarked = { value: false };
 const mate = { availability: "unset" as "unset" | "ready" };
 
 const config = { current: null as Record<string, unknown> | null };
+const session = vi.hoisted(() => ({ kind: "idle" }));
+vi.mock("@/entities/game-session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game-session")>();
+  const mocked = {
+    ...actual,
+    useGameSession: (() => ({ view: session })) as unknown as typeof actual.useGameSession,
+  };
+  return mocked satisfies typeof import("@/entities/game-session");
+});
 vi.mock("@/entities/app-config/model/useAppConfig", () => {
   const mocked = {
     useAppConfig: (() => ({
@@ -114,6 +123,7 @@ async function press(element: HTMLElement) {
 
 beforeEach(() => {
   config.current = null;
+  session.kind = "idle";
   analysis.state = { isAnalyzing: false, starting: false, stopping: false };
   analysis.startAnalysis.mockClear();
   analysis.stopAnalysis.mockClear();
@@ -159,6 +169,21 @@ describe("▶ と ■", () => {
 
     expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
     expect(analysis.stopAnalysis).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["対局していない", "idle", "?dock=play", "analysis"],
+    ["終局した", "over", "?dock=play", "analysis"],
+    ["対局中", "live", "?dock=play", "play"],
+    ["別のタブを表示している", "idle", "?dock=comment", "comment"],
+  ])("%s 間に検討を始めた後のタブ", async (_, kind, search, dock) => {
+    session.kind = kind;
+    const { params } = mount(search);
+
+    await press(screen.getByTitle(keyed("検討を開始")));
+
+    expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
+    expect(params().get("dock")).toBe(dock);
   });
 
   test("検討中に押すと中断する", async () => {

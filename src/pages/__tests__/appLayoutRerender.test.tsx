@@ -7,6 +7,10 @@ import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 type FakeGame = { hasKifu: boolean; revision: number; inTrial?: boolean };
 const FakeGameContext = createContext<FakeGame>({ hasKifu: true, revision: 0 });
 
+vi.mock("@/widgets/play-view/model/useShowResultOnGameOver", () => {
+  const mocked = { useShowResultOnGameOver: () => {} };
+  return mocked satisfies typeof import("@/widgets/play-view/model/useShowResultOnGameOver");
+});
 vi.mock("@/entities/app-config/model/useAppConfig", () => {
   const mocked = {
     useAppConfig: (() => ({

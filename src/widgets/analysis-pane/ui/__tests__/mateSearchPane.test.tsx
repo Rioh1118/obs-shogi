@@ -41,6 +41,14 @@ const game = {
   view: { currentSfen: SFEN as string | null, currentTurn: Color.Black },
 };
 
+vi.mock("@/entities/game-session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game-session")>();
+  const mocked = {
+    ...actual,
+    useGameSession: (() => ({ view: { kind: "idle" } })) as unknown as typeof actual.useGameSession,
+  };
+  return mocked satisfies typeof import("@/entities/game-session");
+});
 vi.mock("@/entities/analysis", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/analysis")>();
   const mocked = {
