@@ -97,7 +97,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tslib | 2.9.1 | 0BSD | Copyright (c) Microsoft Corporation. |
 | typescript | 6.0.3 | Apache-2.0 | Microsoft Corp. |
 
-## Rust の依存（431 件）
+## Rust の依存（429 件）
 
 `cargo metadata` の解決結果のうち、dev-dependencies を除いたもの。
 配っている 4 ターゲット分の和なので、1つの OS のバイナリには載らないものも含む。
@@ -167,7 +167,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | darling | 0.24.1 | MIT | Copyright (c) 2017 Ted Driggs |
 | darling_core | 0.24.1 | MIT | Copyright (c) 2017 Ted Driggs |
 | darling_macro | 0.24.1 | MIT | Copyright (c) 2017 Ted Driggs |
-| dashmap | 6.2.1 | MIT | Copyright (c) 2019 Acrimon |
 | dbus | 0.9.12 | Apache-2.0/MIT | David Henningsson <diwic@ubuntu.com> |
 | deranged | 0.5.9 | MIT OR Apache-2.0 | Jacob Pratt <jacob@jhpratt.dev> |
 | derive_more | 2.1.1 | MIT | Copyright (c) 2016 Jelte Fennema |
@@ -239,7 +238,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | gtk-sys | 0.19.0 | MIT | The gtk-rs Project Developers |
 | gtk3-macros | 0.19.0 | MIT | The gtk-rs Project Developers |
 | hashbrown | 0.12.3 | MIT OR Apache-2.0 | Amanieu d'Antras <amanieu@gmail.com> |
-| hashbrown | 0.14.5 | MIT OR Apache-2.0 | Amanieu d'Antras <amanieu@gmail.com> |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 | — |
 | heck | 0.5.0 | MIT OR Apache-2.0 | — |
 | hex | 0.4.3 | MIT OR Apache-2.0 | KokaKiwi <kokakiwi@kokakiwi.net> |

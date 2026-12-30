@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { Err, Ok, type Result } from "@/shared/lib/result";
 import type { BookError, BookInfo, BookLine, BookMove } from "@/shared/api/wire.gen";
-import type { BookContextType, BookViewState } from "@/entities/book/model/context";
+import type { BookContextType, BookViewState } from "@/entities/book/model/types";
 import { BookProvider } from "@/entities/book/model/provider";
 import { useBook } from "@/entities/book/model/useBook";
 
@@ -521,6 +521,218 @@ describe("定跡の provider", () => {
     expect(seen!.info).toBeNull();
     expect(seen!.view.kind).toBe("closed");
     expect(seen!.failure?.error.code).toBe("invalid_handle");
+  });
+
+  describe("遅れて届いた結果", () => {
+    it("検索している途中に閉じると、後で届いた結果を表示しない", async () => {
+      const { handle } = await openAt("sfen-a");
+      act(() => seen!.close());
+
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Ok([move("7g7f")]));
+      });
+
+      expect(seen!.view.kind).toBe("closed");
+      expect(walks.size).toBe(0);
+    });
+
+    it("検索している途中に盤の局面がなくなると、後で届いた結果を表示しない", async () => {
+      const { view, handle } = await openAt("sfen-a");
+      view.rerender(at_(null));
+
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Err(failure("io")));
+      });
+
+      expect(seen!.view.kind).toBe("noPosition");
+      expect(seen!.failure).toBeNull();
+    });
+
+    it.each([
+      ["成功", Ok([line("7g7f", 9)])],
+      ["失敗", Err(failure("io"))],
+    ])("局面が変わった後に届いた、たどった結果（%s）を破棄する", async (_, walked) => {
+      const { view, handle } = await openAt("sfen-a");
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Ok([move("7g7f")]));
+      });
+      view.rerender(at_("sfen-b"));
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-b")).settle(Ok([]));
+      });
+
+      await act(async () => {
+        pending<WalkResult>(walks, at(handle, "sfen-a")).settle(walked);
+      });
+
+      expect(seen!.view.kind).toBe("absent");
+      expect(seen!.failure).toBeNull();
+    });
+  });
+
+  it("盤に局面がない状態から局面が入ると、検索を開始する", async () => {
+    const view = mount(null);
+    await act(async () => {
+      await seen!.openBook("/books/a.db");
+    });
+    expect(seen!.view.kind).toBe("noPosition");
+    expect(lookups.size).toBe(0);
+
+    view.rerender(at_("sfen-a"));
+
+    expect(seen!.view.kind).toBe("looking");
+    expect([...lookups.keys()]).toEqual([at(nextHandle, "sfen-a")]);
+  });
+
+  it("結果が届く前に元の局面に戻ると、保持している結果を表示して、もう一度検索する", async () => {
+    const { view, handle } = await openAt("sfen-a");
+    await act(async () => {
+      pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Ok([move("7g7f")]));
+    });
+    view.rerender(at_("sfen-b"));
+    lookups.delete(at(handle, "sfen-a"));
+
+    view.rerender(at_("sfen-a"));
+
+    expect(rowMoves(seen!.view)).toEqual(["7g7f"]);
+    await act(async () => {
+      pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Ok([move("2g2f")]));
+    });
+    expect(rowMoves(seen!.view)).toEqual(["2g2f"]);
+  });
+
+  describe("定跡を開き直している途中", () => {
+    async function reopening(sfen = "sfen-a") {
+      const { view, handle } = await openAt(sfen);
+      openHold = deferred<Result<BookInfo, BookError>>();
+      const hold = openHold;
+      let opening!: ReturnType<BookContextType["openBook"]>;
+      act(() => {
+        opening = seen!.openBook("/books/b.db");
+      });
+      const finish = (result: Result<BookInfo, BookError>) =>
+        act(async () => {
+          hold.settle(result);
+          await opening;
+        });
+      return { view, handle, finish };
+    }
+
+    it("開いていた定跡で検索を続けて、行は表示しない", async () => {
+      const { view, handle } = await reopening();
+      view.rerender(at_("sfen-b"));
+
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-b")).settle(Ok([move("7g7f")]));
+      });
+      expect(seen!.view).toEqual({ kind: "opening", path: "/books/b.db" });
+
+      await act(async () => {
+        pending<WalkResult>(walks, at(handle, "sfen-b")).settle(Err(failure("io")));
+      });
+      expect(seen!.view.kind).toBe("opening");
+      expect(seen!.failure?.origin).toBe("walk");
+    });
+
+    it("開いていた定跡のハンドルが無効になると、その定跡だけを破棄する", async () => {
+      const { handle } = await reopening();
+
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Err(failure("invalid_handle")));
+      });
+
+      expect(seen!.view.kind).toBe("opening");
+      expect(seen!.info).toBeNull();
+      expect(seen!.failure?.origin).toBe("lookup");
+    });
+
+    it("失敗すると、開いていた定跡と行が残る", async () => {
+      const { handle, finish } = await reopening();
+      await act(async () => {
+        pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Ok([move("7g7f")]));
+      });
+
+      await act(async () => {
+        pending<WalkResult>(walks, at(handle, "sfen-a")).settle(Ok([line("7g7f", 9)]));
+      });
+      expect(seen!.view.kind).toBe("opening");
+
+      await finish(Err(failure("not_found")));
+
+      expect(seen!.info?.handle).toBe(handle);
+      expect(seen!.view).toEqual({
+        kind: "rows",
+        rows: [{ move: move("7g7f"), line: { state: "walked", line: line("7g7f", 9) } }],
+      });
+      expect(seen!.failure).toEqual({ origin: "open", error: failure("not_found") });
+      expect(closed).toEqual([]);
+    });
+
+    it("盤の局面がなくなると、開いた後に、盤に局面がない状態になる", async () => {
+      const { view, finish } = await reopening();
+      view.rerender(at_(null));
+      expect(seen!.view.kind).toBe("opening");
+
+      await finish(Ok(info(++nextHandle, "/books/b.db")));
+
+      expect(seen!.view.kind).toBe("noPosition");
+      expect(seen!.info?.path).toBe("/books/b.db");
+    });
+  });
+
+  describe.each([
+    ["局面が定跡にない状態", Ok([]), "absent"],
+    ["検索できなかった状態", Err(failure("io")), "unavailable"],
+  ] as const)("%s", (_, result, kind) => {
+    async function settled() {
+      const opened = await openAt("sfen-a");
+      await act(async () => {
+        pending<LookupResult>(lookups, at(opened.handle, "sfen-a")).settle(result as LookupResult);
+      });
+      expect(seen!.view.kind).toBe(kind);
+      return opened;
+    }
+
+    it("開き直すと、開いている途中になる", async () => {
+      await settled();
+      openHold = deferred<Result<BookInfo, BookError>>();
+
+      act(() => void seen!.openBook("/books/b.db"));
+
+      expect(seen!.view.kind).toBe("opening");
+      expect(seen!.failure).toBeNull();
+    });
+
+    it("閉じると、定跡を開いていない状態になる", async () => {
+      await settled();
+
+      act(() => seen!.close());
+
+      expect(seen!.view.kind).toBe("closed");
+      expect(seen!.failure).toBeNull();
+    });
+
+    it("局面が変わると検索して、局面がなくなると盤に局面がない状態になる", async () => {
+      const { view } = await settled();
+
+      view.rerender(at_("sfen-b"));
+      expect(seen!.view.kind).toBe("looking");
+
+      view.rerender(at_(null));
+      expect(seen!.view.kind).toBe("noPosition");
+    });
+  });
+
+  it("検索が成功しても、検索している途中に設定された失敗は残る", async () => {
+    const { handle } = await openAt("sfen-a");
+    act(() => seen!.reportError(failure("io")));
+
+    await act(async () => {
+      pending<LookupResult>(lookups, at(handle, "sfen-a")).settle(Ok([move("7g7f")]));
+    });
+
+    expect(rowMoves(seen!.view)).toEqual(["7g7f"]);
+    expect(seen!.failure).toEqual({ origin: "external", error: failure("io") });
   });
 
   it("定跡の外で起きた失敗も帯に載る", async () => {

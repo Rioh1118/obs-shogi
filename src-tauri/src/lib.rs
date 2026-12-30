@@ -12,7 +12,7 @@ pub mod storage;
 mod wire_types;
 pub mod workspace;
 
-pub use book::session::BookState;
+pub use book::state::BookState;
 
 pub use engine::game::clock::HARD_TURN_LIMIT;
 pub use engine::game::session::{CLOSE_ABORT_TIMEOUT, CLOSE_IDLE_TIMEOUT, START_TIMEOUT};

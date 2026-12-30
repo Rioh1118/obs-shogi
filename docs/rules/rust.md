@@ -11,7 +11,7 @@
 - 大文字と小文字の使い分けと、語の順序を Rust の慣例に合わせる（`C-CASE`、`C-WORD-ORDER`。大文字と小文字は rustc が検査する）
 - 変換のメソッドの名前は `as_`、`to_`、`into_` で開始する。値を取得するメソッドの名前に `get_` を付けない（`C-CONV`、`C-GETTER`）
 - 型には実装できる共通のトレイトを実装する。公開する型には `Debug` を実装する（`C-COMMON-TRAITS`、`C-DEBUG`）
-- `BookState`（`src-tauri/src/book/session.rs`）には `Default` を実装しない。`src-tauri/src/lib.rs` が再公開しているので、実装すると、クレートの外部から作成できるようになるためである
+- `BookState`（`src-tauri/src/book/state.rs`）には `Default` を実装しない。`src-tauri/src/lib.rs` が再公開しているので、実装すると、クレートの外部から作成できるようになるためである
 - 変換は `From` と `AsRef` で実装する。変換は、関係する型のうち最も具体的な型に定義する（`C-CONV-TRAITS`、`C-CONV-SPECIFIC`）
 - エラーの型は意味が分かる型にして、`Error` を実装する。公開する API の失敗を `String` で返さない（`C-GOOD-ERR`）
 - レシーバーが明確な関数は、メソッドにする。出力は引数ではなく戻り値で返す（`C-METHOD`、`C-NO-OUT`）
@@ -45,9 +45,8 @@
 - `mod.rs` にはモジュールの宣言だけを記載する。`pub use` で再公開しない。再公開があると、レイヤーの名前を経由しないで項目を参照できて、`layering.rs` がその参照を依存として検出しない（`layering.rs` の `the_engine_root_only_declares_modules`。対象は `engine/` だけである）
 - レイヤーとファイルは、決定する内容を1行で説明できること。クレートの外部に公開する `pub` の項目には、ドキュメントコメントを記載する。説明できない場合は、そのレイヤーまたはファイルは配置の都合だけで作成されている。`#![deny(missing_docs)]` はまだ設定していない（`layering.rs` の `LAYERS` の `decides`、ファイルの冒頭の `//!`、`scripts/check-rustdoc-warnings.sh`）
 - 可視性は必要な最小の範囲にする。レイヤーの外部から使用しない項目は、`pub(crate)` または `pub(super)` にする。`LAYERS` が許可した依存と、実際に参照できる範囲を一致させる
-- `src-tauri/src/search/` のモジュールは、`src-tauri/tests/source_checks/search_boundary.rs` の `ORDER` の順に、前のモジュールだけを `use` する。`tauri` を使用するモジュールは `tauri_host` と `commands` だけである。同じファイルのテストが検査する
+- `src-tauri/src/search/` と `src-tauri/src/book/` のモジュールは、決定した順に、前のモジュールだけを `use` する。順序は、`src-tauri/tests/source_checks/search_boundary.rs` と `src-tauri/tests/source_checks/book_boundary.rs` の `order` に記載している。`tauri` を使用するモジュールは、`search/` では `tauri_host` と `commands`、`book/` では `commands` だけである。同じファイルのテストが検査する
 - `src-tauri/src/search/hits_golden.rs` は、テストだけのモジュールで、この順序の対象外である
-- `src-tauri/src/book/` のモジュールは、`types`、`error`、`sfen`、`reader`、`yaneuraou_db` と `yaneuraou_ybb`、`formats`、`open`、`session`、`walk`、`commands` の順に、前のモジュールだけを `use` する（`error.rs` のテストは例外である）。`layering.rs` は `book/` の中の順序を検査しないので、人が確認する
 - 2つ以上のクレートが使用するライブラリのバージョンは、`src-tauri/Cargo.toml` の `[workspace.dependencies]` だけで指定する。クレートごとに指定すると、バージョンが異なるクレートの間で、同じ名前の型が一致しなくなる
 - エンジンに送るコマンドの要約（`cmd_summary`）は、`GuiCommand` の全部の列挙子を記載して、catch-all を使用しない。`oxshogi_usi` に列挙子が追加された場合に、値をそのままログに出力しないで、コンパイルの失敗にするためである
 - `src-tauri/src/engine/` の、フロントエンドに渡す型は、`src-tauri/tests/source_checks/layering.rs` の `WIRE_SHAPE_FILES` のファイルだけに定義する。TypeScript の型と比較する箇所を限定するためである

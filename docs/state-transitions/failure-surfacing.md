@@ -121,7 +121,7 @@
 
 ### 定跡
 
-- F-33: 定跡のファイルを開けない。`bookNoticeTier` が種類を返す。定跡のビューの中の `InlineNotice`。Rust が返す文は、利用者が次に実行する操作の文で終了する（`every_code_ends_with_something_the_user_can_do`、`a_failure_from_open_at_still_ends_with_an_action`）。表示は `docs/spec/screens/book-view.md` の「エラーの表示」に記載している
+- F-33: 定跡のファイルを開けない。`bookNoticeTier` が種類を返す。定跡のビューの中の `InlineNotice`。Rust が返す文は、利用者が次に実行する操作の文で終了する（`src-tauri/src/book/` の各モジュールのテストが、失敗の種類ごとに検査する。例は `an_io_error_keeps_its_kind_and_ends_with_something_the_user_can_do`、`a_failure_through_a_link_names_both_paths`）。表示は `docs/spec/screens/book-view.md` の「エラーの表示」に記載している
 - F-34: 定跡を検索できない（ハンドルが閉じている、局面を SFEN として読み取れない）。F-33 と同じ `InlineNotice`
 - F-35: 定跡の読み取りで、読み取らなかったフィールドがある。通知の仕組みを使用しない。定跡のビューの操作の行に「読めない欄」と数を表示して、ログに出力する
 - F-36: 定跡の解放の異常終了。表示しない（`log::error!` だけ）。ハンドルは解放済みなので、失敗として返さない

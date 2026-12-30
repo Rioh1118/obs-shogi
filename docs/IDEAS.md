@@ -75,7 +75,7 @@
 - `BlobStore` の `delete`（`src-tauri/src/storage/mod.rs`）は、テストだけが呼び出す。索引の復元がバージョンの違いで失敗した場合に、以前のデータを削除するかどうかを、索引のキャッシュを次に変更するときに決定する。削除しない場合は、トレイトから削除する
 - `src-tauri/src/storage/disk.rs` の `load` は、本体のファイルがないと判定した後に、バックアップの存在を確認する。その間に書き込みが完了すると、本体に値があるのに、ないと返す可能性がある
 - WebView2 のブラウザのキー（F5、Ctrl+R、Ctrl+F）を無効にする処理（`src-tauri/src/browser_keys.rs`）を、Tauri のウィンドウの設定 `browserAcceleratorKeys` に変更する。変更すると、`unsafe` の呼び出しと、Windows だけの依存（`webview2-com`、`windows-core`）が不要になる
-- SFEN の検査（`src-tauri/src/book/sfen/key.rs`）と、局面を作成する処理を、oxshogi 0.3.0 の関数（`Position::parse_sfen`、`jkfPresetToSFEN`、`positionToSFEN`、`pieceTypeToStringForBoard`）に変更する。変更するまで、定跡の失敗の文を維持するために、現在の SFEN の検査を残す。局面検索の SFEN を読み取れない場合の理由は、現在は3種類である（`src-tauri/src/search/position/position_key.rs` の `SfenParseError`）。移行を決定した時点の記録では、移行の前は9種類だった。変更する場合は、理由を元の種類に戻す
+- SFEN の検査（`src-tauri/src/book/sfen.rs`）と、局面を作成する処理を、oxshogi 0.3.0 の関数（`Position::parse_sfen`、`jkfPresetToSFEN`、`positionToSFEN`、`pieceTypeToStringForBoard`）に変更する。変更するまで、定跡の失敗の文を維持するために、現在の SFEN の検査を残す。局面検索の SFEN を読み取れない場合の理由は、現在は3種類である（`src-tauri/src/search/position/position_key.rs` の `SfenParseError`）。移行を決定した時点の記録では、移行の前は9種類だった。変更する場合は、理由を元の種類に戻す
 - KIF と KI2 の局面図を、oxshogi が出力する形式に変更する。変更すると、`src-tauri/src/kifu/text.rs` の `in_saved_board_style` を削除できる
 
 ## 設定ファイルとエンジンのオプション
@@ -128,9 +128,8 @@
 - symlink の名前の拡張子と、リンク先の拡張子が異なる場合、保存の処理がリンクの名前の形式の内容を、リンク先に書き込む。開く処理もリンクの名前の形式で読み取る
 - 索引がファイルの監視から変更を受信できない場合（`src-tauri/src/search/indexing/workspace.rs` の `Workspace::start_ingest`）、ログにだけ出力して、画面の監視の表示が変化しない
 - 索引のキャッシュの、以前の保存場所のファイルが削除されない。以前のバージョンから更新した環境にだけ残る。キャッシュの保存場所またはバージョンを次に変更するときに、以前のファイルの扱いを決定する（Issue 427番）
-- 定跡の `lookup`（`src-tauri/src/book/reader.rs`）が、候補手の全部を複製して、手順の探索が先頭の1手だけを使用する
 - 定跡を開いている間に WebView が作成し直されると、定跡のハンドルが、次の読み込みまで残る（`src-tauri/src/book/commands.rs`）
-- 手順の探索の失敗の処理（`src/entities/book/model/provider.tsx`）が、`invalid_handle` を、検索の分岐でだけ処理している
+- 手順の探索の失敗の処理（`src/entities/book/model/bookSession.ts`）が、`invalid_handle` を、検索の分岐でだけ処理している
 - `DNN_Model` と `EvalDir` の両方を定義するエンジンで、評価関数を読み込めるかどうか。実機のオプションの定義を取得していない
 - エンジンの起動の失敗の通知が、その通知から開いた設定のモーダルに重なる。推測であり、実際のアプリで重なりを確認してから修正する（Issue 534番）
 - エンジンの競合の状態を、順序を指定して再現するテストを作成できない。エンジンの子プロセスを差し替えられる構造にするときに着手する（Issue 360番）
@@ -156,7 +155,6 @@
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（例: `rename_directory`）
-- 整理（`/tidy-code`）を実施していない Rust の範囲がある。定跡（`src-tauri/src/book`）である
 - コメントの保存中に本文を元に戻して、付箋を閉じるか検討盤に入ると、戻す前の本文がファイルに残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）。`savedText` が保存を開始する前の本文のままで、変更がないと判定するためである。保存の失敗の後に元に戻した場合も同じである
 - 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）
 - 終局の最後の書き込みに失敗すると、対局のビューが「次の手で、抜けた手から書き直します」と表示する（`src/widgets/play-view/ui/PlayRecord.tsx`）。終局の後は次の手がないので、書き直しは実行されず、最後に書き込めた後の指し手と終局が、ファイルに残らない

@@ -1,18 +1,18 @@
 //! 定跡の Tauri コマンド。スレッドの切り替えと、失敗のログの出力を隠蔽する。
 
-use crate::book::error::{truncate_path, BookError, BookErrorCode};
-use crate::book::open::{open_at, validate_book_path};
-use crate::book::session::BookSession;
-use crate::book::session::BookState;
-use crate::book::sfen::key::to_book_key;
+use tauri::async_runtime::spawn_blocking;
+use tauri::State;
+
+use crate::book::error::{BookError, BookErrorCode};
+use crate::book::open::{open_at, BookPath};
+use crate::book::sfen::to_book_key;
+use crate::book::state::{BookState, OpenBook};
+use crate::book::text::truncate_path;
 use crate::book::types::{
-    BookHandle, BookHandleInput, BookInfo, BookMove, LookupBookMovesInput, OpenBookInput,
+    BookHandle, BookHandleInput, BookInfo, BookLine, BookMove, LookupBookMovesInput, OpenBookInput,
     WalkBookLinesInput,
 };
-use crate::book::walk::{walk_lines, BookLine};
-use oxshogi_book::BookKey;
-use std::sync::Arc;
-use tauri::State;
+use crate::book::walk::walk_lines;
 
 /// 定跡を開いて、ハンドルを含む情報を返す。
 ///
@@ -27,18 +27,7 @@ pub async fn open_book(
     state: State<'_, BookState>,
     input: OpenBookInput,
 ) -> Result<BookInfo, BookError> {
-    logged("open_book", open_book_inner(&state, input).await)
-}
-
-async fn open_book_inner(state: &BookState, input: OpenBookInput) -> Result<BookInfo, BookError> {
-    let path = validate_book_path(&input.path)?;
-    log::info!("[cmd] open_book path={}", truncate_path(&input.path));
-
-    let opened = tauri::async_runtime::spawn_blocking(move || open_at(&path))
-        .await
-        .map_err(join_error(input.path, None))?;
-
-    Ok(state.register(opened?))
+    logged("open_book", open(&state, input).await)
 }
 
 /// 局面の指し手を、定跡に記載されている順に返す。局面が定跡にない場合は、空の `Vec` を返す。
@@ -52,28 +41,7 @@ pub async fn lookup_book_moves(
     state: State<'_, BookState>,
     input: LookupBookMovesInput,
 ) -> Result<Vec<BookMove>, BookError> {
-    logged("lookup_book_moves", lookup_inner(&state, input).await)
-}
-
-async fn lookup_inner(
-    state: &BookState,
-    input: LookupBookMovesInput,
-) -> Result<Vec<BookMove>, BookError> {
-    let (book, key) = resolve_lookup(state, &input)?;
-    let path = book.info.path.clone();
-
-    tauri::async_runtime::spawn_blocking(move || book.reader.lookup(&key))
-        .await
-        .map_err(join_error(path, Some(input.handle)))?
-}
-
-fn resolve_lookup(
-    state: &BookState,
-    input: &LookupBookMovesInput,
-) -> Result<(Arc<BookSession>, BookKey), BookError> {
-    state.info(input.handle)?;
-    let key = to_book_key(&input.sfen)?;
-    Ok((state.get(input.handle)?, key))
+    logged("lookup_book_moves", lookup(&state, input).await)
 }
 
 /// 指定した指し手ごとに、その後の手順が定跡に登録されている手数を返す。
@@ -88,20 +56,7 @@ pub async fn walk_book_lines(
     state: State<'_, BookState>,
     input: WalkBookLinesInput,
 ) -> Result<Vec<BookLine>, BookError> {
-    logged("walk_book_lines", walk_inner(&state, input).await)
-}
-
-async fn walk_inner(
-    state: &BookState,
-    input: WalkBookLinesInput,
-) -> Result<Vec<BookLine>, BookError> {
-    let (book, key) = resolve_lookup(state, &input.position)?;
-    let handle = input.position.handle;
-    let path = book.info.path.clone();
-
-    tauri::async_runtime::spawn_blocking(move || walk_lines(&book, &key, &input.moves))
-        .await
-        .map_err(join_error(path, Some(handle)))?
+    logged("walk_book_lines", walk(&state, input).await)
 }
 
 /// 開いている全部の定跡の情報を、ハンドルの昇順に返す。
@@ -122,19 +77,63 @@ pub async fn close_book(
     input: BookHandleInput,
 ) -> Result<(), BookError> {
     log::info!("[cmd] close_book handle={}", input.handle);
-    logged("close_book", close_book_inner(&state, input).await)
+    logged("close_book", close(&state, input).await)
 }
 
-async fn close_book_inner(state: &BookState, input: BookHandleInput) -> Result<(), BookError> {
-    let session = state.close(input.handle)?;
-    drop_in_background(session).await;
+async fn open(state: &BookState, input: OpenBookInput) -> Result<BookInfo, BookError> {
+    let path = BookPath::new(&input.path)?;
+    log::info!("[cmd] open_book path={}", truncate_path(&input.path));
+
+    let opened = spawn_blocking(move || open_at(&path))
+        .await
+        .map_err(|err| crashed(&err, "もう一度開き直すこと").with_path(&input.path))?;
+    Ok(state.register(opened?))
+}
+
+async fn lookup(
+    state: &BookState,
+    LookupBookMovesInput { handle, sfen }: LookupBookMovesInput,
+) -> Result<Vec<BookMove>, BookError> {
+    with_book(state, handle, move |book| book.moves(&to_book_key(&sfen)?)).await
+}
+
+async fn walk(
+    state: &BookState,
+    WalkBookLinesInput { position, moves }: WalkBookLinesInput,
+) -> Result<Vec<BookLine>, BookError> {
+    with_book(state, position.handle, move |book| {
+        walk_lines(book, &to_book_key(&position.sfen)?, &moves)
+    })
+    .await
+}
+
+async fn close(state: &BookState, input: BookHandleInput) -> Result<(), BookError> {
+    let book = state.close(input.handle)?;
+    if let Err(err) = spawn_blocking(move || drop(book)).await {
+        log::error!("[cmd] 定跡の解放が異常終了した: {err}");
+    }
     Ok(())
 }
 
-async fn drop_in_background<T: Send + 'static>(value: T) {
-    if let Err(err) = tauri::async_runtime::spawn_blocking(move || drop(value)).await {
-        log::error!("[cmd] 定跡の解放が異常終了した: {err}");
-    }
+/// 開いている定跡を使用する同期の処理を、別のスレッドで実行する。定跡の参照も、そのスレッドで破棄する。
+async fn with_book<T: Send + 'static>(
+    state: &BookState,
+    handle: BookHandle,
+    job: impl FnOnce(&OpenBook) -> Result<T, BookError> + Send + 'static,
+) -> Result<T, BookError> {
+    let book = state.get(handle)?;
+    let path = book.info.path.clone();
+
+    spawn_blocking(move || job(&book))
+        .await
+        .map_err(|err| crashed(&err, "この定跡を閉じてから開き直すこと").with_path(path))?
+}
+
+fn crashed(cause: &tauri::Error, recovery: &str) -> BookError {
+    BookError::new(
+        BookErrorCode::Unknown,
+        format!("定跡の処理が異常終了した（{cause}）。{recovery}"),
+    )
 }
 
 fn logged<T>(command: &str, result: Result<T, BookError>) -> Result<T, BookError> {
@@ -144,210 +143,7 @@ fn logged<T>(command: &str, result: Result<T, BookError>) -> Result<T, BookError
     result
 }
 
-fn join_error(
-    path: impl Into<String>,
-    handle: Option<BookHandle>,
-) -> impl FnOnce(tauri::Error) -> BookError {
-    move |err| {
-        BookError::new(
-            BookErrorCode::Unknown,
-            unknown_message(&err.to_string(), recovery_for(handle)),
-        )
-        .with_path(path)
-    }
-}
-
-fn recovery_for(handle: Option<BookHandle>) -> &'static str {
-    match handle {
-        None => "もう一度開き直すこと",
-        Some(_) => "この定跡を閉じてから開き直すこと",
-    }
-}
-
-fn unknown_message(cause: &str, recovery: &str) -> String {
-    format!("定跡の処理が異常終了した（{cause}）。{recovery}")
-}
-
 #[cfg(test)]
 mod golden;
-
 #[cfg(test)]
-mod tests {
-
-    fn open(state: &BookState, path: &std::path::Path) -> Result<BookInfo, BookError> {
-        tauri::async_runtime::block_on(open_book_inner(
-            state,
-            OpenBookInput {
-                path: path.to_string_lossy().into_owned(),
-            },
-        ))
-    }
-
-    #[test]
-    fn the_entry_opens_looks_up_and_closes() {
-        let dir = test_support::dir::temp_dir("book-entry-round-trip");
-        let path = dir.join("a.db");
-        std::fs::write(
-            &path,
-            "#YANEURAOU-DB2016 1.00\nsfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1\n7g7f none 50 32 1\n",
-        )
-        .expect("テスト用の定跡");
-
-        let state = BookState::new();
-        let info = open(&state, &path).expect("開けるはず");
-
-        assert_eq!(info.position_count, Some(1));
-        assert_eq!(info.dropped_fields, Some(0));
-        assert_eq!(state.list().len(), 1);
-
-        let moves = tauri::async_runtime::block_on(lookup_inner(
-            &state,
-            LookupBookMovesInput {
-                handle: info.handle,
-                sfen: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1".to_string(),
-            },
-        ))
-        .expect("引けるはず");
-        assert_eq!(moves.len(), 1);
-
-        tauri::async_runtime::block_on(close_book_inner(
-            &state,
-            BookHandleInput {
-                handle: info.handle,
-            },
-        ))
-        .expect("閉じられるはず");
-        assert!(state.list().is_empty());
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_entry_walks_a_line_through_a_real_book() {
-        let dir = test_support::dir::temp_dir("book-entry-walk");
-        let path = dir.join("line.db");
-        std::fs::write(
-            &path,
-            "#YANEURAOU-DB2016 1.00\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1\n\
-             7g7f none 50 32 1\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2\n\
-             3c3d none 40 32 1\n\
-             sfen lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3\n\
-             8h2b+ none 60 32 1\n\
-             sfen lnsgkgsnl/1r5+B1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL w B 4\n\
-             8c8d none 30 32 1\n",
-        )
-        .expect("テスト用の定跡");
-
-        let state = BookState::new();
-        let info = open(&state, &path).expect("開けるはず");
-
-        let lines = tauri::async_runtime::block_on(walk_inner(
-            &state,
-            WalkBookLinesInput {
-                position: LookupBookMovesInput {
-                    handle: info.handle,
-                    sfen: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
-                        .to_string(),
-                },
-                moves: vec!["7g7f".to_string()],
-            },
-        ))
-        .expect("辿れるはず");
-
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].usi_move, "7g7f");
-        assert_eq!(
-            lines[0].plies, 4,
-            "実物の定跡を最後まで辿れていない（持駒の付いた局面で鍵が噛み合っていない可能性）"
-        );
-
-        drop(state.close(info.handle).expect("閉じられるはず"));
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_failed_open_registers_nothing() {
-        let dir = test_support::dir::temp_dir("book-entry-failed-open");
-        let path = dir.join("broken.db");
-        std::fs::write(&path, b"not a book\n").expect("テスト用のファイル");
-
-        let state = BookState::new();
-        let Err(err) = open(&state, &path) else {
-            panic!("定跡でない中身なのに開けてしまった");
-        };
-
-        assert_eq!(err.code(), BookErrorCode::InvalidContent);
-        assert!(state.list().is_empty(), "失敗したのにハンドルが残っている");
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_recovery_depends_on_whether_a_handle_exists() {
-        assert_ne!(recovery_for(None), recovery_for(Some(1)));
-        assert!(recovery_for(Some(1)).contains("閉じ"));
-        assert!(!recovery_for(None).contains("閉じ"));
-    }
-
-    #[test]
-    fn the_unknown_message_ends_with_something_the_user_can_do() {
-        for handle in [None, Some(1)] {
-            let message = unknown_message("join に失敗", recovery_for(handle));
-
-            assert!(message.ends_with("こと"), "{message}");
-            assert!(message.contains("join に失敗"), "{message}");
-        }
-    }
-    use super::*;
-    use crate::book::reader::{BookReader, OpenedBook};
-    use crate::book::types::BookFormat;
-    use std::path::PathBuf;
-
-    struct FakeReader;
-
-    impl BookReader for FakeReader {
-        fn lookup(&self, _key: &BookKey) -> Result<Vec<BookMove>, BookError> {
-            Ok(Vec::new())
-        }
-    }
-
-    fn opened(path: &str) -> OpenedBook {
-        OpenedBook {
-            path: PathBuf::from(path),
-            format: BookFormat::YaneuraouDb,
-            position_count: Some(0),
-            dropped_fields: Some(0),
-            reader: Box::new(FakeReader),
-        }
-    }
-
-    fn lookup_input(handle: u64, sfen: &str) -> LookupBookMovesInput {
-        LookupBookMovesInput {
-            handle,
-            sfen: sfen.to_string(),
-        }
-    }
-
-    #[test]
-    fn reports_a_closed_handle_before_a_broken_position() {
-        let state = BookState::new();
-        let info = state.register(opened("/books/a.db"));
-        drop(state.close(info.handle).unwrap());
-
-        let err = resolve_lookup(&state, &lookup_input(info.handle, "壊れた局面")).unwrap_err();
-        assert_eq!(err.code(), BookErrorCode::InvalidHandle);
-    }
-
-    #[test]
-    fn a_broken_position_does_not_take_a_reference() {
-        let state = BookState::new();
-        let info = state.register(opened("/books/a.db"));
-
-        let err = resolve_lookup(&state, &lookup_input(info.handle, "壊れた局面")).unwrap_err();
-
-        assert_eq!(err.code(), BookErrorCode::InvalidSfen);
-        assert_eq!(state.get_calls(), 0);
-    }
-}
+mod tests;

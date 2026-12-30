@@ -9,9 +9,9 @@ use ts_rs::{Config, TypeVisitor, TS};
 
 use crate::book::error::BookError;
 use crate::book::types::{
-    BookHandleInput, BookInfo, BookMove, LookupBookMovesInput, OpenBookInput, WalkBookLinesInput,
+    BookHandleInput, BookInfo, BookLine, BookMove, LookupBookMovesInput, OpenBookInput,
+    WalkBookLinesInput,
 };
-use crate::book::walk::BookLine;
 use crate::engine::commands as engine_events;
 use crate::engine::game::types::{
     GameEvent, GameSettings, GameSnapshot, MAX_NAME_BYTES, MAX_TIME_MS,

@@ -1,12 +1,13 @@
-use super::{lookup_inner, open_book_inner, walk_inner};
+use super::{lookup as lookup_moves, open as open_book, walk as walk_lines};
 use crate::book::error::BookError;
-use crate::book::session::BookState;
+use crate::book::fixtures::{
+    ybb, AFTER_7G7F, BOTH_HANDS_PACKED, EXCHANGED_PACKED, HIRATE, HIRATE_PACKED, M_7G7F,
+};
+use crate::book::state::BookState;
 use crate::book::types::{BookInfo, LookupBookMovesInput, OpenBookInput, WalkBookLinesInput};
 use serde_json::{json, Value};
 use std::path::Path;
 
-const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-const AFTER_7G7F: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
 const AFTER_3C3D: &str = "lnsgkgsnl/1r5b1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL b - 3";
 const EXCHANGED: &str = "lnsgkgsnl/1r5+B1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL w B 4";
 const BOTH_HANDS: &str =
@@ -18,7 +19,7 @@ const NOT_IN_BOOK: &str = "4k4/9/9/9/9/9/9/9/4K4 b - 1";
 fn open(state: &BookState, dir: &Path, name: &str, bytes: &[u8]) -> (BookInfo, Value) {
     let path = dir.join(name);
     std::fs::write(&path, bytes).expect("題材を書けない");
-    let info = tauri::async_runtime::block_on(open_book_inner(
+    let info = tauri::async_runtime::block_on(open_book(
         state,
         OpenBookInput {
             path: path.to_string_lossy().into_owned(),
@@ -33,7 +34,7 @@ fn open(state: &BookState, dir: &Path, name: &str, bytes: &[u8]) -> (BookInfo, V
 }
 
 fn lookup(state: &BookState, info: &BookInfo, sfen: &str) -> Value {
-    let moves = tauri::async_runtime::block_on(lookup_inner(
+    let moves = tauri::async_runtime::block_on(lookup_moves(
         state,
         LookupBookMovesInput {
             handle: info.handle,
@@ -44,7 +45,7 @@ fn lookup(state: &BookState, info: &BookInfo, sfen: &str) -> Value {
 }
 
 fn walk(state: &BookState, info: &BookInfo, sfen: &str, moves: &[&str]) -> Value {
-    let lines = tauri::async_runtime::block_on(walk_inner(
+    let lines = tauri::async_runtime::block_on(walk_lines(
         state,
         WalkBookLinesInput {
             position: LookupBookMovesInput {
@@ -189,47 +190,19 @@ fn a_db_book_with_illegal_moves_stops_at_the_illegal_move() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-const HIRATE_PACKED: &str = "58a451220ceb67227e9653221caf447824c22b119e53221ceb6f223e9651220c";
-const EXCHANGED_PACKED: &str = "59a451220ceb57227e9693241caf447824c22b119e53121ceb6f222ca344181e";
-const BOTH_HANDS_PACKED: &str = "7c9b91140cab1458bc02e03802672200c09ae2fb07525846523000e743ce7b9f";
-
-const M_7G7F: u16 = 59 | (60 << 7);
 const M_2G2F: u16 = 14 | (15 << 7);
 const M_8C8D: u16 = 66 | (65 << 7);
 const M_DROP_R_5E: u16 = 40 | (6 << 7) | (1 << 14);
 
-fn bytes_of_hex(hex: &str) -> Vec<u8> {
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("16進"))
-        .collect()
-}
-
-type Moves = &'static [(u16, i16, u16)];
-
 fn ybb_book() -> Vec<u8> {
-    let entries: [(&str, Moves); 3] = [
-        (HIRATE_PACKED, &[(M_7G7F, 53, 40), (M_2G2F, 31, 38)]),
-        (EXCHANGED_PACKED, &[(M_8C8D, -20, 12)]),
-        (BOTH_HANDS_PACKED, &[(M_DROP_R_5E, 15, 20)]),
-    ];
-    let mut out = b"YANE-BINBOOK-V1\0".to_vec();
-    out.extend_from_slice(&(entries.len() as u64).to_le_bytes());
-    out.extend_from_slice(&1u64.to_le_bytes());
-    let mut moves = Vec::new();
-    for (packed, list) in entries {
-        out.extend_from_slice(&bytes_of_hex(packed));
-        out.extend_from_slice(&(moves.len() as u64).to_le_bytes());
-        out.extend_from_slice(&1u16.to_le_bytes());
-        out.extend_from_slice(&(list.len() as u16).to_le_bytes());
-        for (mv, value, depth) in list {
-            moves.extend_from_slice(&mv.to_le_bytes());
-            moves.extend_from_slice(&value.to_le_bytes());
-            moves.extend_from_slice(&depth.to_le_bytes());
-        }
-    }
-    out.extend_from_slice(&moves);
-    out
+    ybb(
+        &[
+            (HIRATE_PACKED, &[(M_7G7F, 53, 40), (M_2G2F, 31, 38)]),
+            (EXCHANGED_PACKED, &[(M_8C8D, -20, 12)]),
+            (BOTH_HANDS_PACKED, &[(M_DROP_R_5E, 15, 20)]),
+        ],
+        true,
+    )
 }
 
 #[test]
