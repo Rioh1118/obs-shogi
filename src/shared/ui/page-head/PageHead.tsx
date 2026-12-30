@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import IconButton from "@/shared/ui/IconButton";
 import "@/shared/ui/page-head/PageHead.scss";
 
 type Props = {
@@ -13,12 +14,13 @@ type Props = {
 
 /** `Modal` の `variant="page"` の画面の、上端の見出し。 */
 export function PageHead({ title, onBack, backTo = "作業画面", aside }: Props) {
+  const backLabel = `${backTo}に戻る`;
+
   return (
     <header className="page-head">
-      <button type="button" className="page-head__back" onClick={onBack}>
+      <IconButton ariaLabel={backLabel} title={backLabel} onClick={onBack}>
         <ArrowLeft size={16} aria-hidden="true" />
-        {backTo}に戻る
-      </button>
+      </IconButton>
       <h2 className="page-head__title">{title}</h2>
       {aside && <div className="page-head__aside">{aside}</div>}
     </header>
