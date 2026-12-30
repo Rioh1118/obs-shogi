@@ -1,6 +1,6 @@
 import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucide-react";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
-import Title from "@/shared/ui/Title";
+import { Brand } from "@/shared/ui/Brand";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
 import { useHeaderCenterInfo } from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
 import { useHeaderCommands } from "@/widgets/app-layout-header/model/useHeaderCommands";
@@ -37,10 +37,7 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
           onClick={toggleSidebar}
         />
 
-        <div className="app-header__brand">
-          <img className="app-header__mark" src="/icon.svg" alt="" width={16} height={19} />
-          <Title as="div" variant="header" />
-        </div>
+        <Brand />
 
         <HeaderDocument info={info} onEdit={openKifuHeader} />
 

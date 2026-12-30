@@ -39,7 +39,7 @@ function Probe() {
   return (
     <div>
       <span data-testid="loading">{String(isLoading)}</span>
-      <span data-testid="error">{error ?? "-"}</span>
+      <span data-testid="error">{error?.title ?? "-"}</span>
       <button
         data-testid="set"
         onClick={() => {
@@ -365,7 +365,7 @@ describe("成否の返し方", () => {
     const view = await mounted();
 
     expect(view.result.current.config).toBeNull();
-    expect(view.result.current.error).toContain("壊れている");
+    expect(view.result.current.error?.detail).toContain("壊れている");
   });
 
   it("ワークスペースを選べたら読み直して、選んだ先を返す", async () => {
@@ -395,7 +395,7 @@ describe("成否の返し方", () => {
     });
 
     expect(picked).toBeNull();
-    expect(view.result.current.error).toContain("書けない");
+    expect(view.result.current.error?.detail).toContain("書けない");
   });
 
   it("エンジンのフォルダを選べたら読み直して、選んだ先を Ok で返す", async () => {
@@ -483,7 +483,7 @@ describe("成否の返し方", () => {
     });
 
     expect(saveConfig).not.toHaveBeenCalled();
-    expect(view.result.current.error).toContain("壊れている");
+    expect(view.result.current.error?.detail).toContain("壊れている");
   });
 
   it("使うプリセットを書けなければ error に積む", async () => {
@@ -494,7 +494,7 @@ describe("成否の返し方", () => {
       await view.result.current.setLastPresetId("preset-1");
     });
 
-    expect(view.result.current.error).toContain("書けない");
+    expect(view.result.current.error?.detail).toContain("書けない");
     expect(view.result.current.isLoading).toBe(false);
   });
 

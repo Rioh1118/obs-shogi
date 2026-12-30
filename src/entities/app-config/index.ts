@@ -1,5 +1,6 @@
 export type {
   AppConfig,
+  AppConfigFailure,
   DisplayConfigPatch,
   MateSearchConfigPatch,
 } from "@/entities/app-config/model/types";

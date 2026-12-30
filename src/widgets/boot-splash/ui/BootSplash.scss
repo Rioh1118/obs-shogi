@@ -8,7 +8,7 @@
     place-items: center;
     background-color: index.$color-primary-dark;
     color: index.$color-text-primary;
-    font-family: "Orbitron", index.$font-sans;
+    font-family: index.$font-sans;
   }
 
   &__content {
@@ -25,58 +25,6 @@
 
   &__text {
     margin: 0;
-    display: flex;
-    align-items: baseline;
-    gap: index.$space-1;
-    font-size: index.$font-title;
-    letter-spacing: 0.12em;
-    font-weight: index.$weight-strong;
-  }
-
-  &__dots {
-    display: inline-flex;
-
-    span {
-      animation: loadingDot 1.4s infinite ease-in-out;
-    }
-
-    span:nth-child(1) {
-      animation-delay: 0s;
-    }
-    span:nth-child(2) {
-      animation-delay: 0.15s;
-    }
-    span:nth-child(3) {
-      animation-delay: 0.3s;
-    }
-  }
-
-  &__srOnly {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-    border: 0;
-    padding: 0;
-  }
-}
-
-@keyframes loadingDot {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-  }
-  30% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loading__dots span {
-    animation: none !important;
+    font-size: index.$font-body;
   }
 }

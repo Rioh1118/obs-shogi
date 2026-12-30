@@ -11,7 +11,7 @@ export type HeaderCenterInfo = {
   fileLabel: string;
   fileTitle: string;
 
-  /** ファイルの名前、対局者、手番、手数の1行。中央の領域の `title` 属性に使用する。棋譜がない場合は「ファイル未選択」 */
+  /** ファイルの名前、対局者、手番、手数の1行。中央の領域の `title` 属性に使用する。棋譜がない場合は「棋譜を選択していません」 */
   tooltip: string;
 };
 
@@ -29,7 +29,7 @@ export function useHeaderCenterInfo(): HeaderCenterInfo {
 
   return useMemo(() => {
     if (!kifu) {
-      const none = "ファイル未選択";
+      const none = "棋譜を選択していません";
       return { hasKifu, fileLabel: none, fileTitle: loadedAbsPath ?? none, tooltip: none };
     }
 

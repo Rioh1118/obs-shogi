@@ -55,9 +55,9 @@ const LOADED: HeaderCenterInfo = {
 
 const EMPTY: HeaderCenterInfo = {
   hasKifu: false,
-  fileLabel: "ファイル未選択",
-  fileTitle: "ファイル未選択",
-  tooltip: "ファイル未選択",
+  fileLabel: "棋譜を選択していません",
+  fileTitle: "棋譜を選択していません",
+  tooltip: "棋譜を選択していません",
 };
 
 const location = { search: "" };
@@ -317,10 +317,10 @@ describe("開いている棋譜", () => {
     expect(text()).not.toContain("先手A");
   });
 
-  test("棋譜が無ければファイル未選択とだけ出す", () => {
+  test("棋譜が無ければ棋譜を選択していませんとだけ出す", () => {
     mount(EMPTY);
 
-    const name = screen.getByText("ファイル未選択");
+    const name = screen.getByText("棋譜を選択していません");
     expect(name.className).toContain("app-header__filename--none");
   });
 });

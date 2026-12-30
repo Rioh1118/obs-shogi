@@ -7,9 +7,6 @@ import { SRC, scssFiles } from "@/__tests__/walk";
 
 const WAIT_RING_MIXIN = "wait-ring";
 
-// 起動の画面の「Loading」の後に表示する3つの点は、待機中の表示である。
-const WAIT_INDICATOR_FILES = new Set(["widgets/boot-splash/ui/BootSplash.scss"]);
-
 const ANIMATION = /^(-webkit-)?animation(-iteration-count)?$/;
 
 function loopingDecls(css: string, skipWaitRing: boolean): number {
@@ -38,19 +35,15 @@ describe("繰り返す動き", () => {
   });
 
   it("待ちの表示の外で、繰り返す動きを書かない", () => {
-    const found = files
-      .filter((file) => !WAIT_INDICATOR_FILES.has(file))
-      .filter((file) => loopingDecls(read(file), true) > 0);
+    const found = files.filter((file) => loopingDecls(read(file), true) > 0);
 
     expect(found, "検討中などの状態は、点滅でなく語と進む経過時間で示す").toEqual([]);
   });
 
-  it("許している待ちの表示は、いまも繰り返す動きを持つ", () => {
-    const stale = [...WAIT_INDICATOR_FILES].filter((file) => loopingDecls(read(file), false) === 0);
+  it("待ちの輪は、いまも繰り返す動きを持つ", () => {
     const ringLoops =
       loopingDecls(read("index.scss"), false) - loopingDecls(read("index.scss"), true);
 
-    expect(stale, "繰り返さなくなったファイルは一覧から外す").toEqual([]);
     expect(
       ringLoops,
       `\`@mixin ${WAIT_RING_MIXIN}\` が見つからないか、繰り返していない`,

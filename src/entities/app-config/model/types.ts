@@ -71,10 +71,13 @@ export type SaveDirConfigPatch = Pick<
 /** `force` が真の場合は、設定にフォルダがあっても、フォルダを選択するダイアログを表示する */
 export type ChooseOpts = { force?: boolean };
 
+/** 設定の読み込みまたは保存の失敗。`hint` は利用者が次に実行する操作、`detail` はエラーの内容である */
+export type AppConfigFailure = { title: string; hint: string; detail: string };
+
 export type ConfigState = {
   config: AppConfig | null;
   isLoading: boolean;
-  error: string | null;
+  error: AppConfigFailure | null;
 };
 
 export type ConfigAction =
@@ -83,7 +86,7 @@ export type ConfigAction =
   | { type: "settled" }
   // TODO(#249): `chooseRootDir` と `setLastPresetId` の失敗を、`error` に設定しないで呼び出し側に
   // 返す
-  | { type: "error"; payload: string };
+  | { type: "error"; payload: AppConfigFailure };
 
 /**
  * 設定と、設定を変更する関数。

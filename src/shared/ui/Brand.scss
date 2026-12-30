@@ -1,0 +1,33 @@
+@use "@/index.scss" as index;
+
+.brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: index.$space-2;
+
+  &__mark {
+    display: block;
+    width: auto;
+    height: 2rem;
+  }
+
+  &__name {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4em;
+    font-size: index.$font-body;
+    font-weight: index.$weight-strong;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  &__obs {
+    font-family: "Orbitron", index.$font-sans;
+  }
+
+  &__shogi {
+    font-family: "Zen Kaku Gothic Antique", index.$font-sans;
+  }
+}

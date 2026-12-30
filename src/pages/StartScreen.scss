@@ -1,43 +1,94 @@
 @use "@/index.scss" as index;
 
 .start-screen {
-  container-type: size;
-  width: 100vw;
-  height: 100vh;
+  height: 100%;
+  padding-top: index.$titlebar-height;
   display: grid;
-  place-items: safe center;
-  overflow: auto;
+  grid-template-columns: 43.5% minmax(0, 1fr);
+  overflow: hidden;
   background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+  line-height: index.$line-body;
 
-  &__content {
-    padding: index.$space-5;
+  p {
+    margin: 0;
+  }
+
+  &__choose {
+    min-height: 0;
+    padding: index.$space-5 5vw;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
-    background: index.$color-primary-dark;
-    color: index.$color-text-primary;
+    align-items: flex-start;
+    justify-content: safe center;
+    overflow-y: auto;
+    border-right: 1px solid index.$stroke-weak;
 
-    --title-size: clamp(#{index.$font-display}, 8cqmin, #{index.$font-display * 2});
+    .notice {
+      width: 100%;
+      margin-bottom: index.$space-6;
+    }
   }
 
-  &__mark {
-    width: clamp(10.4rem, 20.5cqmin, 25.2rem);
-    height: auto;
+  &__title {
+    margin: 0 0 index.$space-6;
+    font-family: index.$font-heading;
+    font-size: index.$font-display;
+    font-weight: index.$weight-strong;
+    line-height: 1.4;
   }
 
-  .title {
-    margin: clamp(#{index.$space-5}, 4.4cqmin, #{index.$space-5 * 2}) 0 0;
+  &__lead {
+    padding-top: index.$space-3;
   }
 
-  &__message {
-    max-width: 64rem;
-    margin: clamp(#{index.$space-3}, 2.4cqmin, #{index.$space-5}) 0
-      clamp(#{index.$space-5}, 3.6cqmin, #{index.$space-5 * 2});
-    font-size: clamp(#{index.$font-section}, 2.6cqmin, #{index.$font-display});
-    line-height: 1.6;
-    color: index.$color-text-muted;
-    overflow-wrap: anywhere;
-    word-break: auto-phrase;
+  &__notes {
+    width: 100%;
+    margin: index.$space-6 0 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid index.$stroke-weak;
+
+    li {
+      padding: index.$space-3 0;
+      display: grid;
+      border-top: 1px solid index.$stroke-weak;
+    }
+
+    strong {
+      font-weight: inherit;
+    }
+
+    span {
+      color: index.$color-text-muted;
+    }
+  }
+
+  &__example {
+    min-width: 0;
+    padding: index.$space-5 0 0 index.$space-6;
+    overflow: hidden;
+
+    p {
+      color: index.$color-text-muted;
+    }
+  }
+
+  &__example-title {
+    margin: 0;
+    font-family: index.$font-heading;
+    font-size: index.$font-section;
+    font-weight: index.$weight-strong;
+  }
+
+  // 画面の例は、右と下を画面の外まで表示する
+  &__preview {
+    width: 75vw;
+    max-width: none;
+    margin-top: index.$space-5;
+    display: block;
+    border: 1px solid index.$stroke-strong;
+    filter: brightness(0.82);
   }
 }

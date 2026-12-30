@@ -55,7 +55,11 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       dispatch({
         type: "error",
-        payload: `ワークスペースを開けませんでした。ワークスペースを選択し直してください（${String(err)}）`,
+        payload: {
+          title: "ワークスペースを開けませんでした",
+          hint: "別のフォルダを選択するか、フォルダの権限を確認してください。",
+          detail: String(err),
+        },
       });
       return null;
     }
@@ -100,7 +104,11 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         dispatch({
           type: "error",
-          payload: `使うプリセットを保存できませんでした。ワークスペースを選択し直してください（${String(err)}）`,
+          payload: {
+            title: "使うプリセットを保存できませんでした",
+            hint: "棋譜のファイルは変わっていません。フォルダをもう一度選択すると、続けられます。",
+            detail: String(err),
+          },
         });
       }
     },
@@ -155,7 +163,11 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           dispatch({
             type: "error",
-            payload: `設定を読み込めませんでした。ワークスペースを選択し直してください（${String(err)}）`,
+            payload: {
+              title: "設定を読み込めませんでした",
+              hint: "棋譜のファイルは変わっていません。フォルダをもう一度選択すると、続けられます。",
+              detail: String(err),
+            },
           });
         }
       }

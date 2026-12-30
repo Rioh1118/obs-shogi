@@ -74,11 +74,11 @@ describe("ヘッダ中央の出どころ", () => {
     expect(seen.info!.tooltip).toContain("先手 先手A / 後手 後手A");
   });
 
-  test("何も載っていなければ「ファイル未選択」", () => {
+  test("何も載っていなければ「棋譜を選択していません」", () => {
     const seen = mount();
 
     expect(seen.info!.hasKifu).toBe(false);
-    expect(seen.info!.fileLabel).toBe("ファイル未選択");
-    expect(seen.info!.fileTitle).toBe("ファイル未選択");
+    expect(seen.info!.fileLabel).toBe("棋譜を選択していません");
+    expect(seen.info!.fileTitle).toBe("棋譜を選択していません");
   });
 });

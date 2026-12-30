@@ -29,19 +29,6 @@
     }
   }
 
-  &__brand {
-    flex: none;
-    display: flex;
-    align-items: center;
-    gap: index.$space-2;
-  }
-
-  &__mark {
-    display: block;
-    width: auto;
-    height: 2rem;
-  }
-
   &__doc {
     flex: 1 1 0;
     min-width: 9.6rem;
