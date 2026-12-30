@@ -21,6 +21,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const view = () => ({ hasKifu: game.hasKifu, currentSfen: "sfen", trial: null });
   const mocked = {
     ...actual,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => <>{children}</>,
     useGame: (() => ({
       view: view(),
       state: { selectedPosition: null },

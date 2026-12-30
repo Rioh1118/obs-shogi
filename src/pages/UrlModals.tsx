@@ -4,7 +4,6 @@ import KifuHeaderModal from "@/features/edit-kifu-header/ui/KifuHeaderModal";
 import { FileSearchModal } from "@/features/file-search";
 import SettingsModal from "@/features/settings/ui/SettingsModal";
 import StudyPositionsPage from "@/pages/StudyPositionsPage";
-import { GameStartModal } from "@/widgets/game-start";
 import GameOverModal from "@/widgets/play-view/ui/GameOverModal";
 
 /** 表示するかどうかを、モーダルが自分で判定するモーダルの一覧。 */
@@ -16,7 +15,6 @@ export const UrlModals = memo(function UrlModals() {
       <StudyPositionsPage />
       <FileSearchModal />
       <KifuHeaderModal />
-      <GameStartModal />
       <GameOverModal />
     </>
   );

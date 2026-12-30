@@ -49,7 +49,7 @@
 
 - F-1: 設定の読み込みの失敗。通知の仕組みを使用しない。`RequireRootDir` が起動の画面に戻して、起動の画面（`StartScreen`）が理由を表示する（`docs/spec/screens/boot.md` の「エラーの表示」）
 - F-38: 設定の書き込みの失敗（`chooseRootDir`、`setLastPresetId`）。通知の仕組みを使用しない。`app-config` の `error` に保持して、F-1 と同じ表示になる。作業画面を表示している場合も、起動の画面に戻る。`setRootDir` と `chooseEngineRoot` の失敗は、`error` に保持しないで、呼び出すコードが表示する
-- F-49: 対局を開始するモーダルで、対局の設定を保存できない。`warning`。通知のバー。対局は開始する（`docs/spec/features/game-play.md` の「対局を開始するモーダル」）
+- F-49: 対局を開始するパネルで、対局の設定を保存できない。`warning`。通知のバー。対局は開始する（`docs/spec/features/game-play.md` の「対局を開始するパネル」）
   - テスト: `src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「設定を保存できなくても始め、通知で知らせる（F-49）」
 - F-50: 詰み探索の設定、または表示の設定を保存できない。`warning`。設定のタブの中の `InlineNotice`（`MateSearchSection`、`DisplayTab`）
 
@@ -133,7 +133,7 @@
 - F-21: 探索の停止を確認できないまま、対局を閉じた。表示しない（`warn` のログだけ）。その対局のエンジンを終了させる
 - F-22: 終局を `gameover` でエンジンに送れない。表示しない（`warn` のログだけ）
 - F-23: エンジンの異常による終局。通知の仕組みを使用しない。終局のモーダルが、終局の理由を表示する（`docs/spec/features/game-play.md` の「終局のモーダル」）
-- F-24: 対局を閉じられない。通知の仕組みを使用しない。対局を開始するモーダルの中に、前の対局のエンジンを終了できなかったことを表示する。閉じる処理をもう一度呼び出して成功しうるのは、他の操作が対局を使用中であった場合だけである
+- F-24: 対局を閉じられない。通知の仕組みを使用しない。対局を開始するパネルの中に、前の対局のエンジンを終了できなかったことを表示する。閉じる処理をもう一度呼び出して成功しうるのは、他の操作が対局を使用中であった場合だけである
 - F-25: アプリの終了の時点で、エンジンを終了させられない。表示しない（ログだけ）。終了の操作の後、最大で `CLOSE_TIMEOUT` と `SWEEP_TIMEOUT` の合計の時間（`src-tauri/src/lib.rs`）、ウィンドウは応答しない
 - F-27: 対局を開始できない。モーダルを開いている間は、通知の仕組みを使用しないで、モーダルの中に表示する。モーダルを閉じた後に拒否された場合は、`danger` の通知のバーを表示する（`docs/spec/features/game-play.md` の「開始できなかった場合」）。Rust が返す文のうち、起動の時間切れの文は、`TIMED_OUT` の文字列で開始する。時間切れは、設定を修正しても解決しない失敗であり、文の先頭で区別するためである。文の途中に一致する文字列があるかどうかでは判定しない（`src-tauri/tests/source_checks/timeout_marker.rs` の `every_timeout_carries_the_marker`）
   - テスト: `src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「閉じた後に断られたら、通知で理由と、残った棋譜のパスを知らせる」「閉じた後に記録先の棋譜を組めなかったら、通知で知らせる（F-27）」
@@ -167,7 +167,7 @@
 - `GameFileTreeBridge`: F-31
 - `WorkspaceWatchBridge`: F-40
 - `KifuCommentNote`: F-12a のうち、付箋が閉じた後の保存の失敗
-- `useStartGame`（対局を開始するモーダル）: F-27 のうち、モーダルを閉じた後の拒否と、F-49
+- `useStartGame`（対局を開始するパネル）: F-27 のうち、モーダルを閉じた後の拒否と、F-49
 - `PlayActions`: F-28
 - `useEngineFiles`、`useEngineFilesIndex`、`useOpenKeybindingsFolder`、`RowMenu`: F-13
 - `useEngineFiles`: F-37
@@ -197,7 +197,7 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - 設定の画面の「局面検索の索引」（`IndexStatusSection`）: G-9、G-10、G-11、F-40
 - 「エンジン」のタブの節の中の表示（`FolderNextStep`、`EngineFolderSection`）: G-7
 - 定跡のビューの操作の行（`BookControls`）: F-35
-- 対局を開始するモーダルの中の表示（`GameStartDialog`）: F-24、F-27
+- 対局を開始するパネルの中の表示（`GameStartDialog`）: F-24、F-27
 - 終局のモーダル（`GameOverDialog`）: F-19、F-23
 - 更新の通知（`UpdaterScreen`）: G-8
 - エラーバウンダリの代わりの表示（`AppErrorBoundary`、`RootErrorFallback`）: G-3

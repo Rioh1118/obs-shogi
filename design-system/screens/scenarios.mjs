@@ -90,7 +90,7 @@ async function startAnalysis(page) {
 async function startGame(page) {
   await press(page, '.app-header button:has-text("対局を始める")');
   await settle(page, 400);
-  await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
+  await press(page, page.locator('.side-panel').getByRole('button', { name: '対局を始める', exact: true }));
   await settle(page, 600);
 }
 
@@ -115,7 +115,7 @@ const clockScene = ({ blackName = '自分', black, white, run, flip = false }) =
   await press(page, '.app-header button:has-text("対局を始める")');
   await settle(page, 400);
   await page.getByLabel('☗先手の名前', { exact: true }).fill(blackName);
-  await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
+  await press(page, page.locator('.side-panel').getByRole('button', { name: '対局を始める', exact: true }));
   await settle(page, 900);
   if (!run) return;
   await page.evaluate(({ black, white, run }) => {
@@ -224,11 +224,10 @@ const dragEdges = (toward) => async (page) => {
 };
 
 const SELECT_SCENARIOS = [
-  ['game-start-handicap', '対局を始める', modal('game-start'), 'normal'],
+  ['game-start-position', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-black', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-white', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-folder', '対局を始める', modal('game-start'), 'normal'],
-  ['game-start-format', '対局を始める', modal('game-start'), 'normal'],
   ['pos-editor-handicap', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
   ['pos-editor-dir', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
   ['pos-editor-study-state', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'long', openStudyPicker],
@@ -632,6 +631,13 @@ export const SCENARIOS = [
       await press(page, '.app-header button:has-text("対局を始める")');
       await settle(page, 400);
     }) },
+  { id: 'game-start-handicap', screen: '対局を始める', state: '手合割の局面を盤に表示', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await press(page, '.app-header button:has-text("対局を始める")');
+      await settle(page, 400);
+      await openSelect('game-start-position')(page);
+      await press(page, page.getByRole('option', { name: '二枚落ち', exact: true }));
+      await settle(page, 300);
+    }) },
   { id: 'game-start-empty', screen: '対局を始める', state: '棋譜を開いていない', fixture: 'normal', url: modal('game-start') },
   { id: 'play-idle', screen: '対局のタブ', state: '対局なし', fixture: 'normal', url: `${APP}?dock=play`, steps: open(MAIN_KIFU) },
   { id: 'play-starting', screen: '対局のタブ', state: '始めている', fixture: 'gameStarting', url: APP, steps: then(open(MAIN_KIFU), startGame) },
@@ -672,7 +678,7 @@ export const SCENARIOS = [
       const tops = (label) =>
         page.getByLabel(label, { exact: true }).evaluate((input) => ({
           input: Math.round(input.getBoundingClientRect().top),
-          card: Math.round(input.closest('.modal__card').getBoundingClientRect().top),
+          card: Math.round(input.closest('.side-panel').getBoundingClientRect().top),
         }));
       for (const [label, values] of [
         ['☗先手の名前', ['あ', 'あああああ', 'あ'.repeat(43)]],

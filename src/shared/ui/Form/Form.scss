@@ -38,7 +38,7 @@
   &__input,
   &__textarea {
     min-height: 3.2rem;
-    padding: index.$space-2 index.$space-2;
+    padding: 0 index.$space-2;
 
     border: 1px solid index.$stroke-strong;
     border-radius: index.$radius-control;
@@ -81,6 +81,7 @@
   &__textarea {
     resize: vertical;
     min-height: 8rem;
+    padding-block: index.$space-2;
   }
 
   &__label {

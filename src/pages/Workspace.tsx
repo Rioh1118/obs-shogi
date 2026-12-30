@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import "@/pages/Workspace.scss";
 import { useWorkspaceLayout } from "@/entities/app-config";
-import { useGame } from "@/entities/game";
+import { BoardPreviewScope, useGame } from "@/entities/game";
 import DockActions from "@/pages/DockActions";
 import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
 import { HoldableRegion } from "@/pages/HoldableRegion";
@@ -58,14 +58,16 @@ export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
     <HoldableRegion className={`workspace workspace--${isWideBoard ? "wide-board" : "standard"}`}>
       <section className="workspace__boardPane">
         <KifuPaneBoundary label={BOUNDARY_LABELS.board}>
-          <GameBoard
-            hands={isWideBoard ? "stacked" : "beside"}
-            topLeft={<Hand isSente={false} form={handForm} />}
-            center={<Board />}
-            bottomRight={<Hand isSente={true} form={handForm} />}
-            goteAside={<StandClock side="white" inline={isWideBoard} />}
-            senteAside={<StandClock side="black" inline={isWideBoard} />}
-          />
+          <BoardPreviewScope>
+            <GameBoard
+              hands={isWideBoard ? "stacked" : "beside"}
+              topLeft={<Hand isSente={false} form={handForm} />}
+              center={<Board />}
+              bottomRight={<Hand isSente={true} form={handForm} />}
+              goteAside={<StandClock side="white" inline={isWideBoard} />}
+              senteAside={<StandClock side="black" inline={isWideBoard} />}
+            />
+          </BoardPreviewScope>
         </KifuPaneBoundary>
         {isWideBoard && <GameControls tools={<BoardTools />} />}
       </section>

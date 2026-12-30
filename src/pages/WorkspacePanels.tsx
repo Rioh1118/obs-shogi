@@ -4,6 +4,7 @@ import StudyPositionSavePanel from "@/features/study-position-save/ui/StudyPosit
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
+import { GameStartPanel } from "@/widgets/game-start";
 
 /** 作業画面の隣に表示するパネル。表示するかどうかは、パネルが自分で判定する。 */
 export function WorkspacePanels() {
@@ -22,6 +23,7 @@ export function WorkspacePanels() {
     >
       <PositionSearchPanel />
       <StudyPositionSavePanel />
+      <GameStartPanel />
     </AppErrorBoundary>
   );
 }

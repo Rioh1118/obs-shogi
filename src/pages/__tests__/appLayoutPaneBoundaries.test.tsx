@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 
 vi.mock("@/entities/game", () => {
@@ -13,6 +14,7 @@ vi.mock("@/entities/game", () => {
   };
   return {
     ...mocked,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => children,
     useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
   };
 });

@@ -1,3 +1,5 @@
+export { BoardPreviewScope } from "@/entities/game/model/BoardPreviewScope";
+export { useShowHandicapOnBoard } from "@/entities/game/model/handicapOnBoard";
 export { GameProvider } from "@/entities/game/model/provider";
 export { useGame, useGamePosition, useLoadedKifuPath } from "@/entities/game/model/useGame";
 export { createKifuView } from "@/entities/game/lib/kifuView";

@@ -1,6 +1,6 @@
 import { isInGame, type GameSessionView, type StartRefusal } from "@/entities/game-session";
 
-/** モーダルの上部に表示する通知。 */
+/** パネルの上部に表示する通知。 */
 export type StartNotice = {
   kind: "playing" | "closing" | "closeFailed" | "eventsUnavailable" | "analysisRunning";
   tier: "danger" | "warning";

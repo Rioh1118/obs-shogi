@@ -62,7 +62,7 @@
 - プリセットを編集するパネル: [screens/engine-preset-dialog.md](screens/engine-preset-dialog.md)
 - 画面に共通のダイアログと通知: [screens/system-dialogs.md](screens/system-dialogs.md)
 
-棋譜の情報のダイアログ、対局を開始するモーダル、終局のモーダルには、画面の仕様書がない。機能の仕様書（[features/kifu-metadata.md](features/kifu-metadata.md) と [features/game-play.md](features/game-play.md)）に記載している。
+棋譜の情報のダイアログ、対局を開始するパネル、終局のモーダルには、画面の仕様書がない。機能の仕様書（[features/kifu-metadata.md](features/kifu-metadata.md) と [features/game-play.md](features/game-play.md)）に記載している。
 
 モーダルを開く URL のパラメータの値は `docs/spec/navigation-map.md` の「モーダル」に記載している。
 

@@ -31,7 +31,7 @@ export type AppConfig = {
   mate_search_limit?: string | null;
   /** 最近開いた定跡のパス。先頭が最新である。`readRecentBooks` で変換してから使用する */
   book_recent_paths?: string[] | null;
-  /** 対局を開始するモーダルの、前回の設定。Rust は内容を検査しない */
+  /** 対局を開始するパネルの、前回の設定。Rust は内容を検査しない */
   game_start?: Record<string, unknown> | null;
   /**
    * 棋譜を作成するモーダルで、前回作成したフォルダ。ワークスペースからの相対パスで、

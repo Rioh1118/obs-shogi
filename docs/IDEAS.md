@@ -92,7 +92,7 @@
 
 - メディアクエリのブレークポイントが、固定値で分散している（幅は 1150px、920px、760px、640px、高さは 800px、720px）。共有の定義が `src/index.scss` になく、スケールの検査（`src/__tests__/scssScale.ts`）も `@media` の条件を対象外にしている
 - `.tsx` のインラインの `style` の固定値を、どの検査も数えていない。スケールの検査とコントラストの検査の対象は、`.scss` だけである
-- `features` と `widgets` のレイヤーの SCSS が、`shared/ui` のコンポーネントの内部のクラスを、セレクターで指定している。Form のクラスを指定しているのは `CreateFileDialog.scss`、`KifuImportForm.scss`、`PositionEditor.scss`、`KifuHeaderModal.scss`、`GameStartModal.scss` で、通知のクラスを指定しているのは `FileSearchModal.scss` である。コンポーネントの DOM の構造を変更すると、これらの画面のレイアウトが、検査で検出されないで変化する
+- `features` と `widgets` のレイヤーの SCSS が、`shared/ui` のコンポーネントの内部のクラスを、セレクターで指定している。Form のクラスを指定しているのは `CreateFileDialog.scss`、`KifuImportForm.scss`、`PositionEditor.scss`、`KifuHeaderModal.scss`、`GameStart.scss` で、通知のクラスを指定しているのは `FileSearchModal.scss` である。コンポーネントの DOM の構造を変更すると、これらの画面のレイアウトが、検査で検出されないで変化する
 - ホバーの表示（背景の色、下線、カーソル）が、それぞれ何を意味するかを、デザインシステムの `design-system/design_system/patterns/` に記載する
 - `:disabled` の不透明度は 0.45 に統一済みであるが、トークンがなく、件数の上限の検査もない
 - `z-index` の宣言のうち、20件が数値を直接指定している。トークンに変更する（Issue 229番）
@@ -157,3 +157,4 @@
 - 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）
 - 終局の最後の書き込みに失敗すると、対局のビューが「次の手で、抜けた手から書き直します」と表示する（`src/widgets/play-view/ui/PlayRecord.tsx`）。終局の後は次の手がないので、書き直しは実行されず、最後に書き込めた後の指し手と終局が、ファイルに残らない
 - テスト `a_process_that_exits_on_its_own_is_not_waited_for`（`src-tauri/src/engine/process.rs`）が、全部のテストを並行して実行した場合に、上限の300ミリ秒を数ミリ秒超えて不合格になることがある。1つだけで実行した6回は、0.12秒から0.24秒で合格した。コンピューターの負荷に依存しない判定に変更する
+- 選択欄（`src/shared/ui/Form/Select.tsx`）の一覧を開いたまま Esc キーを押すと、一覧ではなく、選択欄を配置したモーダルまたはパネルが閉じて、入力した内容を失う。保存先の入力欄（`FolderField`）は、一覧だけを閉じる

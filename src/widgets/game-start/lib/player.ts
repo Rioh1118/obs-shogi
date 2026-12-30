@@ -73,6 +73,10 @@ function playablePresets(presets: readonly EnginePreset[]): EnginePreset[] {
   return presets.filter((preset) => runtimeConfigOf(preset) !== null);
 }
 
+export function hasPlayablePreset(presets: readonly EnginePreset[]): boolean {
+  return playablePresets(presets).length > 0;
+}
+
 export function defaultPlayers(presets: readonly EnginePreset[]): Players {
   const [first] = playablePresets(presets);
   return {

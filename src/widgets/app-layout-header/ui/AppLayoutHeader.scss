@@ -77,9 +77,14 @@
     white-space: nowrap;
     cursor: pointer;
 
-    &:hover {
+    &:hover:not(:disabled) {
       background: index.$surface-hover;
       color: index.$color-text-primary;
+    }
+
+    &:disabled {
+      color: index.$color-text-disabled;
+      cursor: default;
     }
   }
 }

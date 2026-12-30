@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { EnginePreset } from "@/entities/engine-presets";
 import type { FileTreeNode } from "@/entities/file-tree";
 import type { GameSessionView, GameStartRequest, StartRefusal } from "@/entities/game-session";
 import { ROOT_CURSOR, type CursorPath } from "@/entities/kifu/model/cursor";
+import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { FolderPickOutcome } from "@/shared/ui/Form/useFolderPick";
@@ -36,6 +38,7 @@ const env: {
   refusal: StartRefusal | null;
   closeResult: () => AsyncResult<void>;
   analyzing: boolean;
+  shownHandicap: HandicapPreset | null;
   started: { request: GameStartRequest; target: unknown }[];
   notified: unknown[];
   saveResult: () => AsyncResult<void>;
@@ -89,6 +92,14 @@ vi.mock("@/entities/game", async (importActual) => {
         state: { jkf: env.jkf, cursor: env.cursor, loadedAbsPath: env.loadedAbsPath },
         view: { trial: env.inTrial ? { rows: [], selected: 0 } : null },
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
+    useShowHandicapOnBoard: (preset: HandicapPreset | null) => {
+      useEffect(() => {
+        env.shownHandicap = preset;
+        return () => {
+          env.shownHandicap = null;
+        };
+      }, [preset]);
+    },
   } satisfies typeof import("@/entities/game");
 });
 
@@ -148,7 +159,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importActual) => {
   } satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: GameStartModal } = await import("@/widgets/game-start/ui/GameStartModal");
+const { default: GameStartPanel } = await import("@/widgets/game-start/ui/GameStartPanel");
 
 const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const fu = (x: number, y: number, color: 0 | 1) => ({
@@ -199,6 +210,7 @@ beforeEach(() => {
     refusal: null,
     closeResult: async () => Ok(undefined),
     analyzing: false,
+    shownHandicap: null,
     started: [],
     notified: [],
     saveResult: async () => Ok(undefined),
@@ -225,6 +237,10 @@ const selected = (selectId: string) => {
   const field = document.getElementById(selectId)!;
   return field instanceof HTMLInputElement ? field.value : field.textContent;
 };
+function positionOptions() {
+  fireEvent.click(document.getElementById("game-start-position")!);
+  return within(screen.getByRole("listbox")).getAllByRole("option");
+}
 const describedText = (field: HTMLElement) => {
   expect(field.getAttribute("aria-invalid")).toBe("true");
   return document.getElementById(field.getAttribute("aria-describedby")!)?.textContent;
@@ -236,56 +252,49 @@ async function start() {
 }
 
 describe("開く", () => {
-  test("題「対局を始める」で開く。閉じていれば何も描かない（AC-P1）", () => {
+  test("題「対局を始める」で開く。閉じている間は何も表示しない（AC-P1）", () => {
     params.modal = undefined;
-    const { container } = render(<GameStartModal />);
+    const { container } = render(<GameStartPanel />);
     expect(container.innerHTML).toBe("");
     cleanup();
 
     params.modal = "game-start";
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(screen.getByRole("heading", { name: "対局を始める" })).toBeTruthy();
   });
 
-  test("棋譜を開いていて記憶が無ければ、今の局面と、その説明が出る（AC-P2）", () => {
-    render(<GameStartModal />);
-    expect(radio("今の局面").getAttribute("aria-checked")).toBe("true");
-    expect(
-      screen.getByText(
-        "角換わり研究.kif の2手目（☖３四歩の後）。先手番。初手からの2手を新しい棋譜へ写します",
-      ),
-    ).toBeTruthy();
+  test("棋譜を開いていて記憶が無ければ、今の局面を手数と一緒に選択している（AC-P2）", () => {
+    render(<GameStartPanel />);
+    expect(selected("game-start-position")).toBe("今の局面（2手目）");
   });
 
-  test("保存していない棋譜の今の局面は、ファイル名の代わりに「開いている棋譜」と書く", () => {
-    env.loadedAbsPath = null;
-    render(<GameStartModal />);
-    expect(screen.getByText(/^開いている棋譜 の2手目/)).toBeTruthy();
+  test("棋譜の最初の局面は「開始局面」と表示する", () => {
+    env.cursor = ROOT_CURSOR;
+    render(<GameStartPanel />);
+    expect(selected("game-start-position")).toBe("今の局面（開始局面）");
   });
 
-  test("開くと、選んでいる開始局面にフォーカスが移る", () => {
-    env.config = { game_start: { start: "handicap" } };
-    render(<GameStartModal />);
-    expect(document.activeElement).toBe(radio("手合割"));
+  test("開くと、開始局面の選択欄にフォーカスが移る", () => {
+    render(<GameStartPanel />);
+    expect(document.activeElement).toBe(document.getElementById("game-start-position"));
   });
 
-  test("棋譜を開いていなければ、今の局面は押せず、手合割の平手で、案内が出る（AC-P3）", () => {
+  test("棋譜を開いていなければ、今の局面は選択肢になく、平手で、案内が出る（AC-P3）", () => {
     env.jkf = null;
     env.cursor = null;
     env.loadedAbsPath = null;
-    render(<GameStartModal />);
-    expect(radio("今の局面").disabled).toBe(true);
-    expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
-    expect(selected("game-start-handicap")).toContain("平手");
-    expect(screen.getByText("今の局面から始めるには、棋譜を開いてください")).toBeTruthy();
+    render(<GameStartPanel />);
+    expect(selected("game-start-position")).toBe("平手");
+    expect(positionOptions()).toHaveLength(13);
+    expect(screen.getByText("棋譜を開くと、その局面から始められます。")).toBeTruthy();
   });
 
-  test("検討盤にいる間は、今の局面は押せず、手合割で、棋譜盤に戻る案内が出る（trial-board.md の AC-T5）", () => {
+  test("検討盤の間は、今の局面は選択肢になく、棋譜盤に戻る案内が出る（trial-board.md の AC-T5）", () => {
     env.inTrial = true;
     env.config = { game_start: { start: "current" } };
-    render(<GameStartModal />);
-    expect(radio("今の局面").disabled).toBe(true);
-    expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
+    render(<GameStartPanel />);
+    expect(selected("game-start-position")).toBe("平手");
+    expect(positionOptions()).toHaveLength(13);
     expect(
       screen.getByText("検討盤の局面からは対局を始められません。棋譜盤に戻ってください。"),
     ).toBeTruthy();
@@ -293,7 +302,7 @@ describe("開く", () => {
   });
 
   test("初回の対局者・持ち時間・記録先は、仕様の表の既定", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(selected("game-start-black")).toContain("人");
     expect(selected("game-start-white")).toContain("YaneuraOu V9.00 対局用");
     expect(number("秒読み（秒）").value).toBe("30");
@@ -301,98 +310,63 @@ describe("開く", () => {
       "true",
     );
     expect(selected("game-start-folder")).toContain("/対局");
-    expect(selected("game-start-format")).toContain("kif");
+    expect(radio("kif").getAttribute("aria-checked")).toBe("true");
   });
 });
 
 describe("開始局面", () => {
-  test("手合割を選ぶと、棋譜の作成と同じ13種から選べる（AC-P4）", () => {
-    render(<GameStartModal />);
-    fireEvent.click(radio("手合割"));
-    fireEvent.click(document.getElementById("game-start-handicap")!);
-    expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(13);
+  test("今の局面と、棋譜の作成と同じ13種の手合割から選べる（AC-P4）", () => {
+    render(<GameStartPanel />);
+    expect(positionOptions()).toHaveLength(14);
   });
 
-  test("手合割の欄は手合割を選んだときだけ、今の局面の説明は今の局面を選んだときだけ出る", () => {
-    render(<GameStartModal />);
-    expect(document.getElementById("game-start-handicap")).toBeNull();
+  test("手合割を選択すると、その局面を作業画面の盤に表示して、閉じると元に戻す", () => {
+    const { unmount } = render(<GameStartPanel />);
+    expect(env.shownHandicap).toBeNull();
 
-    fireEvent.click(radio("手合割"));
-    expect(document.getElementById("game-start-handicap")).not.toBeNull();
-    expect(screen.queryByText(/角換わり研究\.kif の2手目/)).toBeNull();
-  });
+    choose("game-start-position", "角落ち");
+    expect(env.shownHandicap).toBe("KA");
+    choose("game-start-position", "今の局面（2手目）");
+    expect(env.shownHandicap).toBeNull();
 
-  test("矢印で手合割から今の局面へ戻れる", () => {
-    render(<GameStartModal />);
-    fireEvent.click(radio("手合割"));
-    fireEvent.keyDown(radio("手合割"), { key: "ArrowRight" });
-    expect(radio("今の局面").getAttribute("aria-checked")).toBe("true");
+    choose("game-start-position", "香落ち");
+    unmount();
+    expect(env.shownHandicap).toBeNull();
   });
 
   test("今の局面が終局の手の上なら、断りが出て押せない（AC-P9）", () => {
     env.cursor = { tesuu: 3, forkPointers: [] };
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(
       screen.getByText(
-        "この局面は終局しています（投了）。ほかの局面に移るか、開始局面で「手合割」を選択してください",
+        "この局面は終局しています（投了）。開始局面で手合割を選択するか、このパネルを閉じて、ほかの局面に移動してください",
       ),
     ).toBeTruthy();
     expect(startButton().disabled).toBe(true);
 
-    fireEvent.click(radio("手合割"));
+    choose("game-start-position", "平手");
     expect(startButton().disabled).toBe(false);
-  });
-
-  test.each(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"])(
-    "%s で隣の項目を選び、フォーカスも移る",
-    (key) => {
-      render(<GameStartModal />);
-      radio("今の局面").focus();
-
-      const notPrevented = fireEvent.keyDown(radio("今の局面"), { key });
-
-      expect(notPrevented).toBe(false);
-      expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
-      expect(document.activeElement).toBe(radio("手合割"));
-    },
-  );
-
-  test("組は Tab で止まる所が1つ（選んだ項目だけ）", () => {
-    render(<GameStartModal />);
-
-    expect(radio("今の局面").getAttribute("tabindex")).toBe("0");
-    expect(radio("手合割").getAttribute("tabindex")).toBe("-1");
-  });
-
-  test("棋譜を開いていなければ、押せない今の局面へは矢印でも移らない", () => {
-    env.jkf = null;
-    env.cursor = null;
-    env.loadedAbsPath = null;
-    render(<GameStartModal />);
-
-    expect(fireEvent.keyDown(radio("手合割"), { key: "ArrowLeft" })).toBe(true);
-    expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
   });
 });
 
 describe("対局者", () => {
   test("選択肢は人と、設定の揃ったプリセットだけ（AC-P5）", () => {
     env.presets = [YANE, preset("broken", "揃っていない", { enginePath: "" })];
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     fireEvent.click(document.getElementById("game-start-black")!);
     const options = within(screen.getByRole("listbox")).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["人", "YaneuraOu V9.00 対局用"]);
   });
 
   test("選んでいるプリセットを、選択肢に重ねて出さない", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     fireEvent.click(document.getElementById("game-start-white")!);
     const options = within(screen.getByRole("listbox")).getAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual(["人", "YaneuraOu V9.00 対局用"]);
   });
 
   test("人を選ぶと名前の欄が出る。エンジンの対局者には出ない（AC-P5）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(screen.queryByLabelText("☗先手の名前")).toBeTruthy();
     expect(screen.queryByLabelText("☖後手の名前")).toBeNull();
     choose("game-start-white", "人");
@@ -400,7 +374,7 @@ describe("対局者", () => {
   });
 
   test("先後を入れ替えると、対局者と名前が入れ替わる（AC-P6）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     fireEvent.change(screen.getByLabelText("☗先手の名前"), { target: { value: "研究" } });
     fireEvent.click(screen.getByRole("button", { name: "先後を入れ替える" }));
     expect(selected("game-start-black")).toContain("YaneuraOu V9.00 対局用");
@@ -409,7 +383,7 @@ describe("対局者", () => {
   });
 
   test("人の名前に全角で43文字を入れると、その対局者の下に断りが出て押せない（AC-P43）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     fireEvent.change(screen.getByLabelText("☗先手の名前"), {
       target: { value: "あ".repeat(43) },
     });
@@ -421,7 +395,7 @@ describe("対局者", () => {
   });
 
   test("後手の名前が長すぎても押せない（AC-P43）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     choose("game-start-white", "人");
     fireEvent.change(screen.getByLabelText("☖後手の名前"), {
       target: { value: "あ".repeat(43) },
@@ -430,9 +404,9 @@ describe("対局者", () => {
   });
 
   test("開いている間にプリセットが消えると、その対局者に断りが出て押せない", () => {
-    const { rerender } = render(<GameStartModal />);
+    const { rerender } = render(<GameStartPanel />);
     env.presets = [];
-    rerender(<GameStartModal />);
+    rerender(<GameStartPanel />);
     expect(selected("game-start-white")).toContain("YaneuraOu V9.00 対局用（使えません）");
     expect(screen.getByText(/このプリセットは削除されたか/)).toBeTruthy();
     expect(startButton().disabled).toBe(true);
@@ -441,8 +415,8 @@ describe("対局者", () => {
 
 describe("持ち時間", () => {
   test("チップを押すと値がまとめて入って選ばれ、欄を変えると選択が外れる（AC-P7）", () => {
-    render(<GameStartModal />);
-    const chip = screen.getByRole("button", { name: "10分＋秒読み30秒" });
+    render(<GameStartPanel />);
+    const chip = screen.getByRole("button", { name: "10分+30秒" });
     fireEvent.click(chip);
     expect(number("持ち時間（時間）").value).toBe("0");
     expect(number("持ち時間（分）").value).toBe("10");
@@ -455,23 +429,23 @@ describe("持ち時間", () => {
   });
 
   test("秒読みと加算は排他。片方に入れるともう片方が 0 になる（AC-P7）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     type("加算（秒）", "5");
     expect(number("秒読み（秒）").value).toBe("0");
     type("秒読み（秒）", "10");
     expect(number("加算（秒）").value).toBe("0");
   });
 
-  test("増減のボタンで1ずつ動く", () => {
-    render(<GameStartModal />);
-    fireEvent.click(screen.getByRole("button", { name: "持ち時間（分）を1増やす" }));
+  test("上下の矢印キーで1ずつ変わる", () => {
+    render(<GameStartPanel />);
+    fireEvent.keyDown(number("持ち時間（分）"), { key: "ArrowUp" });
     expect(number("持ち時間（分）").value).toBe("1");
-    fireEvent.click(screen.getByRole("button", { name: "持ち時間（分）を1減らす" }));
+    fireEvent.keyDown(number("持ち時間（分）"), { key: "ArrowDown" });
     expect(number("持ち時間（分）").value).toBe("0");
   });
 
   test("全部 0 にすると断りが出て押せない（AC-P8）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     type("秒読み（秒）", "0");
     expect(screen.getByText("持ち時間・秒読み・加算のいずれかを入力してください")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
@@ -481,7 +455,7 @@ describe("持ち時間", () => {
   });
 
   test("23時間59分に秒読み 86401 秒で断りが出て押せない。分の欄には 60 以上を入れられない（AC-P8）", () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     type("持ち時間（時間）", "23");
     type("持ち時間（分）", "59");
     type("秒読み（秒）", "86401");
@@ -495,10 +469,10 @@ describe("持ち時間", () => {
 
 describe("記録先", () => {
   test("開いている間に選んだフォルダが消えると、断りが出て押せない（AC-P10）", () => {
-    const { rerender } = render(<GameStartModal />);
+    const { rerender } = render(<GameStartPanel />);
     choose("game-start-folder", "/研究");
     env.tree = dir("/w");
-    rerender(<GameStartModal />);
+    rerender(<GameStartPanel />);
     expect(
       screen.getByText("このフォルダはありません。ほかのフォルダを選択してください"),
     ).toBeTruthy();
@@ -506,61 +480,65 @@ describe("記録先", () => {
   });
 
   test("作る名前の見本は時刻を字のまま出し、対局者の名前と形式を変えるとその場で変わる。形式は3つ（AC-P13）", () => {
-    render(<GameStartModal />);
-    expect(screen.getByText("年月日_時刻 vs YaneuraOu V9.00 対局用.kif")).toBeTruthy();
+    render(<GameStartPanel />);
+    expect(screen.getByText("年月日_時刻 vs YaneuraOu V9.00 対局用.kif を作成します")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("☗先手の名前"), { target: { value: "研究" } });
-    choose("game-start-format", "csa");
-    expect(screen.getByText("年月日_時刻 研究 vs YaneuraOu V9.00 対局用.csa")).toBeTruthy();
+    fireEvent.click(radio("csa"));
+    expect(
+      screen.getByText("年月日_時刻 研究 vs YaneuraOu V9.00 対局用.csa を作成します"),
+    ).toBeTruthy();
 
-    fireEvent.click(document.getElementById("game-start-format")!);
-    const formats = within(screen.getByRole("listbox")).getAllByRole("option");
-    expect(formats.map((option) => option.textContent)).toEqual(["kif", "csa", "jkf"]);
+    expect(screen.getAllByRole("radio").map((option) => option.textContent)).toEqual([
+      "kif",
+      "csa",
+      "jkf",
+    ]);
   });
 });
 
-describe("帯", () => {
-  test("対局中は danger の帯が出て押せない（AC-P11）", () => {
+describe("上端の通知", () => {
+  test("対局中は 理由が出て押せない（AC-P11）", () => {
     env.view = { kind: "live" } as GameSessionView;
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(screen.getByText("対局中です")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
   });
 
-  test("終局した後でエンジンを止めている間は、止めている帯が出て押せない（AC-P11）", () => {
+  test("終局した後でエンジンを止めている間は、終了していることが出て押せない（AC-P11）", () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: null } as GameSessionView;
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(screen.getByText("前の対局のエンジンを終了しています")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
   });
 
-  test("検討が動いていてエンジンの対局者があれば warn の帯が出る。押せる（AC-P12）", () => {
+  test("検討が動いていてエンジンの対局者があれば 注意が出る。押せる（AC-P12）", () => {
     env.analyzing = true;
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(screen.getByText("検討のエンジンが動いています")).toBeTruthy();
     expect(startButton().disabled).toBe(false);
   });
 
-  test("検討が動いていても、人どうしの対局なら帯を出さない（AC-P12）", () => {
+  test("検討が動いていても、人どうしの対局なら注意を出さない（AC-P12）", () => {
     env.analyzing = true;
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     choose("game-start-white", "人");
     expect(screen.queryByText("検討のエンジンが動いています")).toBeNull();
   });
 
   test("前の対局のエンジンを終了できていなければ、押すともう一度終了してから始める", async () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: "busy" } as GameSessionView;
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(screen.getByText("前の対局のエンジンを終了できていません")).toBeTruthy();
     await start();
     expect(closeSession).toHaveBeenCalledTimes(1);
     expect(env.started).toHaveLength(1);
   });
 
-  test("もう一度終了できなければ始めず、ダイアログに理由を出す", async () => {
+  test("もう一度終了できなければ始めず、パネルに理由を出す", async () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: "busy" } as GameSessionView;
     env.closeResult = async () => Err("still busy");
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
     expect(env.started).toHaveLength(0);
     expect(closeModal).not.toHaveBeenCalled();
@@ -570,14 +548,14 @@ describe("帯", () => {
 
 describe("押した後", () => {
   test("閉じるのと同じ移動で、ドックの対局のタブを開く", async () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
 
     expect(closeModal).toHaveBeenCalledWith({ skipReturn: true, also: { dock: "play" } });
   });
 
   test("今の局面から始めると、同じ局面を Rust と書き手へ渡し、閉じる", async () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
 
     expect(closeModal).toHaveBeenCalledTimes(1);
@@ -599,8 +577,8 @@ describe("押した後", () => {
   });
 
   test("選んだ形式を書き手へ渡し、前の対局が無ければ終了を頼まない", async () => {
-    render(<GameStartModal />);
-    choose("game-start-format", "csa");
+    render(<GameStartPanel />);
+    fireEvent.click(radio("csa"));
     await start();
     expect(env.started[0].target).toMatchObject({ format: "csa" });
     expect(closeSession).not.toHaveBeenCalled();
@@ -610,12 +588,12 @@ describe("押した後", () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: "busy" } as GameSessionView;
     let answer = (_: Awaited<AsyncResult<void>>) => {};
     env.closeResult = () => new Promise((resolve) => (answer = resolve));
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
 
     const cancel = screen.getByRole<HTMLButtonElement>("button", { name: "キャンセル" });
     expect([startButton().disabled, cancel.disabled]).toEqual([true, true]);
-    expect(screen.getByLabelText<HTMLInputElement>("フォルダ").disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("記録先").disabled).toBe(true);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(closeModal).not.toHaveBeenCalled();
 
@@ -629,11 +607,8 @@ describe("押した後", () => {
     expect(env.started).toHaveLength(1);
   });
 
-  test("Escape とキャンセルで閉じ、外側を押しても閉じない", () => {
-    render(<GameStartModal />);
-    fireEvent.click(document.querySelector(".modal__overlay")!);
-    expect(closeModal).not.toHaveBeenCalled();
-
+  test("Escape とキャンセルで閉じる", () => {
+    render(<GameStartPanel />);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(closeModal).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
@@ -641,14 +616,14 @@ describe("押した後", () => {
   });
 
   test("始められたら、何も知らせない", async () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
     expect(env.notified).toEqual([]);
   });
 
   test("設定を保存できなくても始め、通知で知らせる（F-49）", async () => {
     env.saveResult = async () => Err("disk full");
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
     expect(env.started).toHaveLength(1);
     expect(env.notified).toEqual([
@@ -668,7 +643,7 @@ describe("押した後", () => {
     "閉じた後に断られたら、通知で理由と、残った棋譜のパスを知らせる（F-27。%s）",
     async (path, body) => {
       env.later = async () => ({ refusal: "held", undiscardedPath: path });
-      render(<GameStartModal />);
+      render(<GameStartPanel />);
       await start();
       expect(env.notified).toEqual([
         {
@@ -685,7 +660,7 @@ describe("押した後", () => {
     env.later = async () => {
       throw new Error("unreachable cursor");
     };
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
     expect(env.notified).toMatchObject([
       {
@@ -696,9 +671,8 @@ describe("押した後", () => {
   });
 
   test("手合割から始めると、手の無い棋譜と開始局面のカーソルを渡す", async () => {
-    render(<GameStartModal />);
-    fireEvent.click(radio("手合割"));
-    choose("game-start-handicap", "角落ち");
+    render(<GameStartPanel />);
+    choose("game-start-position", "角落ち");
     await start();
     const [{ request, target }] = env.started;
     expect(request.settings.initialMoves).toEqual([]);
@@ -712,7 +686,7 @@ describe("押した後", () => {
 
   test("進行に断られたら始めず、閉じずに理由を出す", async () => {
     env.refusal = "held";
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await start();
     expect(env.started).toHaveLength(0);
     expect(closeModal).not.toHaveBeenCalled();
@@ -722,15 +696,14 @@ describe("押した後", () => {
 
 describe("記憶（AC-P20）", () => {
   test("押した時の値を記憶し、次に開くとその値が入る", async () => {
-    render(<GameStartModal />);
-    fireEvent.click(radio("手合割"));
-    choose("game-start-handicap", "香落ち");
+    render(<GameStartPanel />);
+    choose("game-start-position", "香落ち");
     choose("game-start-black", "YaneuraOu V9.00 対局用");
     choose("game-start-white", "人");
     fireEvent.change(screen.getByLabelText("☖後手の名前"), { target: { value: "研究" } });
-    fireEvent.click(screen.getByRole("button", { name: "3分切れ負け" }));
+    fireEvent.click(screen.getByRole("button", { name: "3分" }));
     choose("game-start-folder", "/研究");
-    choose("game-start-format", "jkf");
+    fireEvent.click(radio("jkf"));
     await start();
 
     expect(env.saved).toHaveLength(1);
@@ -738,20 +711,19 @@ describe("記憶（AC-P20）", () => {
     env.config = {
       game_start: (env.saved[0] as { game_start: Record<string, unknown> }).game_start,
     };
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
 
-    expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
-    expect(selected("game-start-handicap")).toContain("香落ち");
+    expect(selected("game-start-position")).toBe("香落ち");
     expect(selected("game-start-black")).toContain("YaneuraOu V9.00 対局用");
     expect(screen.getByLabelText<HTMLInputElement>("☖後手の名前").value).toBe("研究");
     expect(number("持ち時間（分）").value).toBe("3");
     expect(selected("game-start-folder")).toContain("/研究");
-    expect(selected("game-start-format")).toContain("jkf");
+    expect(radio("jkf").getAttribute("aria-checked")).toBe("true");
   });
 
   test("押した時に、記録先を最近使った場所の先頭に足す（AC-F7）", async () => {
     env.config = { save_dir_recent: ["研究", "対局"] };
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     choose("game-start-folder", "/対局");
     await start();
 
@@ -760,7 +732,7 @@ describe("記憶（AC-P20）", () => {
 
   test("「選択…」で選んだフォルダが記録先になり、断りは欄の下に出る（AC-F19〜AC-F21）", async () => {
     env.pick.mockResolvedValueOnce({ kind: "chosen", value: "研究" });
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "選択…" }));
     });
@@ -777,21 +749,21 @@ describe("記憶（AC-P20）", () => {
 
   test("ワークスペースを開いていなければ、記録先の欄も「選択…」も押せない（AC-F22）", () => {
     env.tree = null;
-    render(<GameStartModal />);
-    expect(screen.getByLabelText<HTMLInputElement>("フォルダ").disabled).toBe(true);
+    render(<GameStartPanel />);
+    expect(screen.getByLabelText<HTMLInputElement>("記録先").disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "選択…" }).disabled).toBe(true);
   });
 
   test("記録先の一覧の先頭に、最近使った場所が出る（AC-F8）", () => {
     env.config = { save_dir_recent: ["研究"] };
-    render(<GameStartModal />);
-    fireEvent.click(screen.getByLabelText("フォルダ"));
+    render(<GameStartPanel />);
+    fireEvent.click(screen.getByLabelText("記録先"));
 
     expect(screen.getByRole("group", { name: "最近使った場所" }).textContent).toContain("/研究");
   });
 
   test("記憶したプリセットが消えていれば人、フォルダが消えていれば 対局", async () => {
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     choose("game-start-folder", "/研究");
     await start();
     cleanup();
@@ -801,7 +773,7 @@ describe("記憶（AC-P20）", () => {
     };
     env.presets = [];
     env.tree = dir("/w");
-    render(<GameStartModal />);
+    render(<GameStartPanel />);
     expect(selected("game-start-white")).toContain("人");
     expect(selected("game-start-folder")).toContain("/対局");
   });

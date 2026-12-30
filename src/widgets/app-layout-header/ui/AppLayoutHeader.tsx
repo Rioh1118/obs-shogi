@@ -19,7 +19,7 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const info = useHeaderCenterInfo();
   const { params } = useURLParams();
   const openOfficialSite = useOpenOfficialSite();
-  const { openSettings, openKifuHeader, openGameStart } = useHeaderCommands({
+  const { openSettings, openKifuHeader, openGameStart, gameStartRefusal } = useHeaderCommands({
     hasKifu: info.hasKifu,
     isSidebarOpen,
     toggleSidebar,
@@ -52,6 +52,7 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
             command="game.start"
             label="対局を始める"
             icon={Swords}
+            refusal={gameStartRefusal}
             onClick={openGameStart}
           />
           <HeaderTextButton

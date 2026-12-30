@@ -16,12 +16,12 @@ export type TimeField = keyof TimeControl;
 export const TIME_CHIPS = [
   {
     id: "sudden3m",
-    label: "3分切れ負け",
+    label: "3分",
     value: { mainHours: "0", mainMinutes: "3", byoyomiSeconds: "0", incrementSeconds: "0" },
   },
   {
     id: "byoyomi10m30s",
-    label: "10分＋秒読み30秒",
+    label: "10分+30秒",
     value: { mainHours: "0", mainMinutes: "10", byoyomiSeconds: "30", incrementSeconds: "0" },
   },
   {
@@ -31,7 +31,7 @@ export const TIME_CHIPS = [
   },
   {
     id: "increment1m10s",
-    label: "1分＋加算10秒",
+    label: "1分+加算10秒",
     value: { mainHours: "0", mainMinutes: "1", byoyomiSeconds: "0", incrementSeconds: "10" },
   },
 ] as const satisfies readonly { id: string; label: string; value: TimeControl }[];

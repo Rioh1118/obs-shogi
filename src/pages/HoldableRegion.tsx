@@ -1,5 +1,7 @@
 import type { ReactNode, RefObject } from "react";
-import { useURLParams } from "@/shared/lib/router/useURLParams";
+import { useURLParams, type ModalType } from "@/shared/lib/router/useURLParams";
+
+const HOLDING: readonly (ModalType | undefined)[] = ["study-position-save", "game-start"];
 
 type Props = {
   as?: "div" | "aside";
@@ -16,7 +18,7 @@ export function HoldableRegion({ as: Tag = "div", className, ref, children }: Pr
     <Tag
       className={className}
       ref={ref as RefObject<HTMLDivElement | null>}
-      inert={params.modal === "study-position-save"}
+      inert={HOLDING.includes(params.modal)}
     >
       {children}
     </Tag>

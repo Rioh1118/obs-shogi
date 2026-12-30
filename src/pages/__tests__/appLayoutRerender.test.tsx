@@ -36,6 +36,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
   };
   const mocked = {
     ...actual,
+    BoardPreviewScope: ({ children }: { children: ReactNode }) => <>{children}</>,
     useGame: useFakeGame as unknown as typeof actual.useGame,
     useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
   };
@@ -228,18 +229,21 @@ test("仕切りを動かしても作業画面の部品を描き直さず、大�
   }
 });
 
-test("局面を保存するパネルの間だけ、作業画面とサイドバーを操作できなくする。中は描き直さない", () => {
-  const { container } = mount();
-  const inertClasses = () =>
-    [...container.querySelectorAll("[inert]")].map((element) => element.classList[0]);
+test.each(["study-position-save", "game-start"])(
+  "入力するパネル（%s）の間だけ、作業画面とサイドバーを操作できなくする。中は描き直さない",
+  (modal) => {
+    const { container } = mount();
+    const inertClasses = () =>
+      [...container.querySelectorAll("[inert]")].map((element) => element.classList[0]);
 
-  act(() => goTo("/app?modal=position-search"));
-  expect(inertClasses()).toEqual([]);
+    act(() => goTo("/app?modal=position-search"));
+    expect(inertClasses()).toEqual([]);
 
-  act(() => goTo("/app?modal=study-position-save"));
-  expect(inertClasses()).toEqual(["app-layout__sidebar-slot", "workspace"]);
+    act(() => goTo(`/app?modal=${modal}`));
+    expect(inertClasses()).toEqual(["app-layout__sidebar-slot", "workspace"]);
 
-  act(() => goTo("/app"));
-  expect(inertClasses()).toEqual([]);
-  for (const name of WORKSPACE) expect(renders.get(name), name).toBe(1);
-});
+    act(() => goTo("/app"));
+    expect(inertClasses()).toEqual([]);
+    for (const name of WORKSPACE) expect(renders.get(name), name).toBe(1);
+  },
+);

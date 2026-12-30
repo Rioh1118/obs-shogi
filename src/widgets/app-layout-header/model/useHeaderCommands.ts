@@ -1,3 +1,4 @@
+import { isInGame, useGameSession } from "@/entities/game-session";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
@@ -12,6 +13,10 @@ type HeaderState = {
 export function useHeaderCommands({ hasKifu, isSidebarOpen, toggleSidebar }: HeaderState) {
   const { openModal } = useURLParams();
   const openSettingsTab = useOpenSettings();
+  const { view: session } = useGameSession();
+  const gameStartRefusal = isInGame(session)
+    ? "対局中です。終局してから、次の対局を始めてください"
+    : null;
 
   const openSettings = () => openSettingsTab("workspace");
   const openStudyPositions = () => openModal("study-positions");
@@ -22,12 +27,12 @@ export function useHeaderCommands({ hasKifu, isSidebarOpen, toggleSidebar }: Hea
     "settings.open": { run: openSettings },
     "studyPositions.open": { run: openStudyPositions },
     "kifuHeader.open": { run: openKifuHeader, canRun: () => hasKifu },
-    "game.start": { run: openGameStart },
+    "game.start": { run: openGameStart, canRun: () => gameStartRefusal === null },
     "sidebar.toggle": {
       run: toggleSidebar,
       menuLabel: () => (isSidebarOpen ? "サイドバーを非表示" : "サイドバーを表示"),
     },
   });
 
-  return { openSettings, openKifuHeader, openGameStart };
+  return { openSettings, openKifuHeader, openGameStart, gameStartRefusal };
 }

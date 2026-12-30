@@ -77,10 +77,10 @@ function AppLayout() {
         <main className="app-layout__main">
           <KifuSwitch
             empty={
-              <div className="app-layout__empty">
+              <HoldableRegion className="app-layout__empty">
                 <PlayNotice />
                 <WelcomeScreen />
-              </div>
+              </HoldableRegion>
             }
             workspace={<Workspace dockHeight={dockHeight} />}
           />

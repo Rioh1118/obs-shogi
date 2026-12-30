@@ -17,21 +17,20 @@
 
 ## モーダル
 
-`AppModalLayer` は、9個のモーダルとダイアログのコンポーネントを、開いているかどうかに関係なく、常にマウントする。それぞれのコンポーネントが、開く条件を判定して、閉じている間は何も描画しない。そのため、コンポーネントの中の状態は、閉じても残る。残さない状態を破棄する方法は、コンポーネントごとに異なる。
+`AppModalLayer` は、8個のモーダルとダイアログのコンポーネントを、開いているかどうかに関係なく、常にマウントする。それぞれのコンポーネントが、開く条件を判定して、閉じている間は何も描画しない。そのため、コンポーネントの中の状態は、閉じても残る。残さない状態を破棄する方法は、コンポーネントごとに異なる。
 
-- 内容のコンポーネントを、開いている間だけマウントする: 設定、棋譜の作成、棋譜検索、対局の開始
+- 内容のコンポーネントを、開いている間だけマウントする: 設定、棋譜の作成、棋譜検索
 - 開いた時点で、入力欄の値を設定し直す: 棋譜の情報
 - 内容のコンポーネントを、開いている間と、`returnTo` がそのモーダルを指す間だけマウントする: 課題局面の一覧。他のモーダルを開いて戻るまで、絞り込みの条件と選択を残すためである
 
-9個の内訳は次のとおりである。
+8個の内訳は次のとおりである。
 
-- URL の `modal=` で開くモーダル: 6個。値は `ModalType` が定義する
+- URL の `modal=` で開くモーダル: 5個。値は `ModalType` が定義する
   - `settings`: 設定（`docs/spec/screens/settings.md`）
   - `create-file`: 棋譜の作成（`docs/spec/screens/create-file.md`）
   - `study-positions`: 課題局面の一覧（`docs/spec/screens/study-positions.md`）
   - `file-search`: 棋譜検索（`docs/spec/screens/file-search.md`）
   - `kifu-header`: 棋譜の情報（`docs/spec/features/kifu-metadata.md`）
-  - `game-start`: 対局の開始（`docs/spec/features/game-play.md`）
 - ファイルツリーの状態で開くダイアログ: 2個。同じ名前がある場合のダイアログ（`conflict`）と、棋譜を開けなかった場合のダイアログ（`kifuError`）である（`docs/spec/screens/system-dialogs.md`）
 - 対局の状態で開くモーダル: 1個。終局のモーダル（`GameOverModal`）である
 
@@ -48,10 +47,11 @@ URL で開くモーダルを追加する場合は、`ModalType` に値を追加�
 
 ## パネル
 
-`WorkspacePanels` は、作業画面の右の列に表示するパネルを、`app-layout__main` の中に表示する。パネルは2個で、モーダルと同じ `modal=` で開く。`modal=` の値は1つなので、パネルとモーダルを同時に表示しない。モーダルを開くと、パネルを閉じる。
+`WorkspacePanels` は、作業画面の右の列に表示するパネルを、`app-layout__main` の中に表示する。パネルは3個で、モーダルと同じ `modal=` で開く。`modal=` の値は1つなので、パネルとモーダルを同時に表示しない。モーダルを開くと、パネルを閉じる。
 
 - `position-search`: 局面検索（`docs/spec/screens/position-search.md`）。開いている間も、盤と、作業画面の操作に割り当てたキーを使用できる
 - `study-position-save`: 課題局面の保存と編集（`docs/spec/screens/study-positions.md`）。入力した内容を失わないように、開いている間、作業画面、サイドバー、タイトルバーを操作できない。`HoldableRegion` が領域を `inert` にして、`SidePanel` の `holdsWorkspace` が、キーとタイトルバーの操作を無効にする
+- `game-start`: 対局の開始（`docs/spec/features/game-play.md`）。`study-position-save` と同じように、開いている間、作業画面を操作できない
 
 ## URL のパラメータ
 

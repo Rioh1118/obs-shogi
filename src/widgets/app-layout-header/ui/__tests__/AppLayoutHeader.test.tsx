@@ -12,6 +12,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   forgetKeybindingsFile();
+  session.current = { kind: "idle", eventsUnavailable: null };
 });
 
 const info = vi.hoisted(() => ({ current: null as unknown as HeaderCenterInfo }));
@@ -21,6 +22,21 @@ vi.mock("@/widgets/app-layout-header/model/useHeaderCenterInfo", async (importOr
     await importOriginal<typeof import("@/widgets/app-layout-header/model/useHeaderCenterInfo")>();
   const mocked = { ...actual, useHeaderCenterInfo: () => info.current };
   return mocked satisfies typeof import("@/widgets/app-layout-header/model/useHeaderCenterInfo");
+});
+
+const session = vi.hoisted(() => ({
+  current: { kind: "idle", eventsUnavailable: null } as unknown,
+}));
+
+vi.mock("@/entities/game-session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game-session")>();
+  const mocked = {
+    ...actual,
+    useGameSession: (() => ({
+      view: session.current,
+    })) as unknown as typeof actual.useGameSession,
+  };
+  return mocked satisfies typeof import("@/entities/game-session");
 });
 
 const openOfficialSite = vi.hoisted(() => vi.fn());
@@ -265,7 +281,21 @@ describe("ボタンと同じ働きのキー（macOS）", () => {
     expect(new URLSearchParams(location.search).get("modal")).toBe("study-positions");
   });
 
-  test("操作「対局を始める」に割り当てたキーで、同じダイアログを開く（AC-P1）", () => {
+  test("対局中は、割り当てたキーでも開かない", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [{ command: "game.start", key: "mod+g" }],
+    });
+    session.current = { kind: "live" };
+    mountWithKeys();
+
+    fireEvent.keyDown(document.body, { key: "g", code: "KeyG", metaKey: true });
+
+    expect(new URLSearchParams(location.search).get("modal")).toBeNull();
+  });
+
+  test("操作「対局を始める」に割り当てたキーで、同じパネルを開く（AC-P1）", () => {
     adoptKeybindingsFile({
       stage: "read",
       version: 1,
@@ -298,7 +328,7 @@ describe("棋譜の情報の入口", () => {
 });
 
 describe("対局の入口", () => {
-  test("「対局を始める」で、開始のダイアログを開く。棋譜を開いていなくても出す（AC-P1）", () => {
+  test("「対局を始める」で、開始のパネルを開く。棋譜を開いていなくても出す（AC-P1）", () => {
     mount(EMPTY);
 
     const button = screen.getByRole("button", { name: "対局を始める" });
@@ -306,6 +336,20 @@ describe("対局の入口", () => {
 
     expect(new URLSearchParams(location.search).get("modal")).toBe("game-start");
   });
+});
+
+describe("対局中", () => {
+  test.each(["starting", "live"])(
+    "%s の間は「対局を始める」を押せない。理由を説明に出す",
+    (kind) => {
+      session.current = { kind };
+      mount(LOADED);
+
+      const button = screen.getByRole<HTMLButtonElement>("button", { name: "対局を始める" });
+      expect(button.disabled).toBe(true);
+      expect(button.title).toBe("対局中です。終局してから、次の対局を始めてください");
+    },
+  );
 });
 
 describe("開いている棋譜", () => {

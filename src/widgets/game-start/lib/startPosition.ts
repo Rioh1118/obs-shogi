@@ -4,11 +4,10 @@ import { DEFAULT_GAME_RULES, judgeGameOutcome, lineUsiMoves } from "@/entities/g
 import { RULED_ENDING_LABELS } from "@/entities/game-session";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { reachedCursor } from "@/entities/kifu/lib/playerCursor";
-import { readableCurrentMove, readableMove } from "@/entities/kifu/lib/readableMove";
+import { readableMove } from "@/entities/kifu/lib/readableMove";
 import { ROOT_CURSOR, type CursorPath } from "@/entities/kifu/model/cursor";
 import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { turnText } from "@/shared/lib/turn";
 
 /**
  * 対局を開始する局面。Rust に渡す `startSfen` と `initialMoves`、記録を開始する `startsFrom` は、同じ棋譜の同じ位置から
@@ -30,11 +29,11 @@ export type StartResult = { ok: true; start: GameStart } | { ok: false; problem:
 export function startProblemMessage(problem: StartProblem): string {
   switch (problem.kind) {
     case "ended":
-      return `この局面は終局しています（${problem.reason}）。ほかの局面に移るか、開始局面で「手合割」を選択してください`;
+      return `この局面は終局しています（${problem.reason}）。開始局面で手合割を選択するか、このパネルを閉じて、ほかの局面に移動してください`;
     case "maxMoves":
-      return `開始局面が既に${problem.plies}手です。最大手数（${problem.maxMoves}手）に届いているので始められません。ほかの局面に移るか、開始局面で「手合割」を選択してください`;
+      return `開始局面が既に${problem.plies}手です。最大手数（${problem.maxMoves}手）に届いているので始められません。開始局面で手合割を選択するか、このパネルを閉じて、ほかの局面に移動してください`;
     case "unreadable":
-      return "この局面からは始められません（手順を読めません）。ほかの局面に移るか、開始局面で「手合割」を選択してください";
+      return "この局面からは始められません（手順を読めません）。開始局面で手合割を選択するか、このパネルを閉じて、ほかの局面に移動してください";
   }
 }
 
@@ -89,21 +88,4 @@ export function startFromCurrent(jkf: JKFData, cursor: CursorPath): StartResult 
 export function startFromHandicap(preset: HandicapPreset): GameStart {
   const jkf: JKFData = { header: {}, initial: { preset }, moves: [{}] };
   return { startSfen: rootSfen(jkf), initialMoves: [], startsFrom: { jkf, cursor: ROOT_CURSOR } };
-}
-
-/** 「今の局面」の説明の文を返す。`cursor` の局面を作成できない場合は `null` を返す。 */
-export function currentPositionText(
-  jkf: JKFData,
-  cursor: CursorPath,
-  fileName: string,
-): string | null {
-  let player: KifuPlayer;
-  try {
-    player = buildPlayer(jkf, cursor);
-  } catch {
-    return null;
-  }
-  const turn = turnText(player.shogi.turn);
-  if (player.tesuu === 0) return `${fileName} の開始局面。${turn}。`;
-  return `${fileName} の${player.tesuu}手目（${readableCurrentMove(player)}の後）。${turn}。初手からの${player.tesuu}手を新しい棋譜へ写します`;
 }
