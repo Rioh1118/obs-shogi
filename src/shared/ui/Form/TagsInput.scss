@@ -17,39 +17,6 @@
   color: index.$color-text-muted;
 }
 
-.tags-input__count {
-  margin-left: auto;
-  font-size: index.$font-body;
-  font-weight: index.$weight-regular;
-  color: index.$color-text-muted;
-  font-variant-numeric: tabular-nums;
-}
-
-.tags-input-wrapper--side {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: index.$space-3;
-  row-gap: index.$space-1;
-
-  .tags-input__label {
-    grid-row: 1 / span 2;
-    align-self: start;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: index.$space-1;
-    padding-top: index.$space-2;
-  }
-
-  .tags-input__count {
-    margin-left: 0;
-  }
-
-  .tags-input,
-  .tags-input__help {
-    grid-column: 2;
-  }
-}
-
 .tags-input {
   min-height: 3.2rem;
   padding: index.$space-1 index.$space-2;
@@ -62,6 +29,11 @@
   &--focused {
     outline: 2px solid index.$focus-ring;
     outline-offset: 2px;
+  }
+
+  &--disabled {
+    border-color: index.$stroke-weak;
+    cursor: default;
   }
 }
 
@@ -171,9 +143,4 @@
     color: index.$color-text-disabled;
     cursor: default;
   }
-}
-
-.tags-input__help {
-  font-size: index.$font-body;
-  color: index.$color-text-muted;
 }

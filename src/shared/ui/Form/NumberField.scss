@@ -50,7 +50,7 @@
     }
 
     &:disabled {
-      opacity: 0.45;
+      color: index.$color-text-disabled;
       cursor: default;
     }
   }
@@ -72,7 +72,7 @@
     }
 
     &:disabled {
-      opacity: 0.45;
+      color: index.$color-text-disabled;
     }
   }
 

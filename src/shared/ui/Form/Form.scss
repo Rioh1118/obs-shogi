@@ -58,6 +58,11 @@
       color: index.$color-text-muted;
     }
 
+    &:disabled {
+      border-color: index.$stroke-weak;
+      color: index.$color-text-disabled;
+    }
+
     &[aria-invalid="true"] {
       border-color: index.$color-danger;
     }

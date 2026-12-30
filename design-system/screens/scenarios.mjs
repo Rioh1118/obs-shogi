@@ -614,11 +614,17 @@ export const SCENARIOS = [
   { id: 'wide-position-search', screen: '局面検索（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
   { id: 'wide-position-search-long', screen: '局面検索（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), openPositionSearch) },
   { id: 'wide-position-search-moved', screen: '局面検索（盤を広くする）', state: '盤の局面が変わった', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch, (page) => page.keyboard.press('ArrowRight'), (page) => settle(page, 400)) },
-  { id: 'kifu-header', screen: '棋譜の情報を編集', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader) },
-  { id: 'kifu-header-long', screen: '棋譜の情報を編集', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU), openKifuHeader) },
-  { id: 'kifu-header-refused', screen: '棋譜の情報を編集', state: '入力の断り', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
+  { id: 'kifu-header', screen: '棋譜の情報', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader) },
+  { id: 'kifu-header-long', screen: '棋譜の情報', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU), openKifuHeader) },
+  { id: 'kifu-header-refused', screen: '棋譜の情報', state: '入力の断り', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
       await page.getByLabel('開始日時').fill('8月31日');
       await page.getByLabel('終了日時').fill('きのう');
+      await press(page, page.getByRole('button', { name: '保存', exact: true }));
+      await settle(page, 300);
+    }) },
+  { id: 'kifu-header-csa', screen: '棋譜の情報', state: 'CSA の棋譜', fixture: 'csa', url: APP, steps: then(open(['練習対局.csa']), openKifuHeader) },
+  { id: 'kifu-header-failed', screen: '棋譜の情報', state: '保存の失敗', fixture: 'saveBroken', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
+      await page.getByLabel('棋戦').fill('研究会');
       await press(page, page.getByRole('button', { name: '保存', exact: true }));
       await settle(page, 300);
     }) },

@@ -7,72 +7,62 @@
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
+  .modal-head {
+    padding-top: index.$space-4;
+
+    &__titles {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 index.$space-2;
+    }
+
+    &__desc {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .modal-foot {
+    border-top: 0;
+    padding-bottom: index.$space-4;
+  }
+
   &__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: index.$space-2 index.$space-5 index.$space-3;
+    padding: index.$space-1 index.$space-5;
     overflow: hidden auto;
     overscroll-behavior: contain;
+    @include index.scroll-more;
     display: flex;
     flex-direction: column;
     gap: index.$space-3;
   }
 
-  &__fields {
-    display: flex;
-    flex-direction: column;
-    gap: index.$space-2;
+  &__notice {
+    margin: 0;
+    font-size: index.$font-body;
   }
 
-  &__row {
+  &__fields {
     display: grid;
-    grid-template-columns: 11.2rem minmax(0, 1fr);
-    column-gap: index.$space-3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: index.$space-3 index.$space-4;
 
-    .form__field {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: subgrid;
-      align-items: center;
+    .form__label {
+      margin-bottom: index.$space-1;
     }
 
     .tags-input-wrapper {
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
+      gap: index.$space-1;
+      min-width: 0;
     }
-
-    .form__label,
-    .tags-input__label {
-      margin: 0;
-      font-size: index.$font-body;
-      color: index.$color-text-muted;
-    }
-
-    .form__input {
-      &[aria-invalid="true"] {
-        border-color: index.$color-danger;
-      }
-
-      &:disabled {
-        opacity: 0.45;
-      }
-    }
-  }
-
-  &__refusal {
-    grid-column: 2;
-    margin: index.$space-1 0 0;
-    font-size: index.$font-body;
-    color: index.$color-danger;
-  }
-
-  &__others {
-    padding-top: index.$space-2;
-    border-top: 1px solid index.$stroke-weak;
   }
 
   &__others-head {
-    margin: 0 0 index.$space-2;
+    margin: 0 0 index.$space-1;
     font-size: index.$font-body;
     font-weight: index.$weight-regular;
     color: index.$color-text-muted;
@@ -80,8 +70,6 @@
 
   &__others-note {
     margin-left: index.$space-2;
-    font-weight: index.$weight-regular;
-    color: index.$color-text-muted;
   }
 
   &__others-list {
@@ -89,22 +77,21 @@
   }
 
   &__other {
-    display: grid;
-    grid-template-columns: 11.2rem minmax(0, 1fr);
-    column-gap: index.$space-3;
-    padding: index.$space-1 0;
-    border-bottom: 1px solid index.$stroke-weak;
+    display: flex;
+    gap: index.$space-2;
     font-size: index.$font-body;
+    line-height: index.$line-body;
 
     dt {
-      font-family: index.$font-sans;
-      font-size: index.$font-body;
+      flex: 0 0 auto;
+      max-width: 40%;
       color: index.$color-text-muted;
       overflow-wrap: anywhere;
     }
 
     dd {
       margin: 0;
+      min-width: 0;
       overflow-wrap: anywhere;
     }
   }

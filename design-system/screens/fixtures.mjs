@@ -611,6 +611,13 @@ export const FIXTURES = {
     fail: { 'plugin:updater|download_and_install': 'error sending request for url (https://example.com/obs-shogi/latest.json)' },
   },
   conflict: { ...base, fail: { create_kifu_file: NAME_TAKEN, rename_kifu_file: NAME_TAKEN } },
+  csa: {
+    ...base,
+    tree: root(F('練習対局.csa')),
+    kifu: {
+      [`${ROOT}/練習対局.csa`]: ['V2.2', 'N+佐藤', 'N-鈴木', '$EVENT:研究会', 'PI', '+', '+7776FU', '-3334FU', '%TORYO', ''].join('\n'),
+    },
+  },
   createBroken: {
     ...base,
     fail: {

@@ -5,12 +5,12 @@ import { useGame } from "@/entities/game";
 import { useCommandHandlers, useCommandKey, withKey } from "@/entities/keybinding";
 import type { KifuHeaderForm } from "@/entities/kifu/lib/kifuHeaderFields";
 import { getBaseName } from "@/shared/lib/path";
+import { useScrollMore } from "@/shared/lib/useScrollMore";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
 import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import NoticeBand from "@/shared/ui/notification/NoticeBand";
 
 import { headerInputId } from "@/features/edit-kifu-header/lib/headerInputId";
 import { useKifuHeaderForm } from "@/features/edit-kifu-header/model/useKifuHeaderForm";
@@ -19,8 +19,8 @@ import KifuHeaderFields from "@/features/edit-kifu-header/ui/KifuHeaderFields";
 import OtherHeaderFields from "@/features/edit-kifu-header/ui/OtherHeaderFields";
 import "@/features/edit-kifu-header/ui/KifuHeaderModal.scss";
 
-const TITLE = "棋譜の情報を編集";
-const CSA_NOTICE = "CSA の棋譜には、省略名・表題・タグを保存できません";
+const TITLE = "棋譜の情報";
+const CSA_NOTICE = "CSA の棋譜には、省略名、表題、タグを保存できません。";
 
 type Props = {
   /** モーダルを開いた時点の棋譜の情報 */
@@ -30,6 +30,7 @@ type Props = {
 
 export default function KifuHeaderDialog({ opened, closeModal }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useScrollMore<HTMLDivElement>();
   const { loadedAbsPath } = useGame().state;
   const savesAsCsa = useFileTree().kifuFormat === "csa";
   const saveKey = useCommandKey("kifuHeader.save");
@@ -64,9 +65,8 @@ export default function KifuHeaderDialog({ opened, closeModal }: Props) {
       <div className="kifu-header" ref={rootRef}>
         <ModalHead title={TITLE} description={loadedAbsPath && getBaseName(loadedAbsPath)} />
 
-        {savesAsCsa && <NoticeBand tier="info" title={CSA_NOTICE} />}
-
-        <div className="kifu-header__body">
+        <div className="kifu-header__body" ref={bodyRef}>
+          {savesAsCsa && <p className="kifu-header__notice">{CSA_NOTICE}</p>}
           <KifuHeaderFields
             form={form}
             handicap={opened.handicap}
@@ -96,7 +96,7 @@ export default function KifuHeaderDialog({ opened, closeModal }: Props) {
             disabled={isSaving}
             title={saveKey ? withKey("保存", saveKey) : undefined}
           >
-            {isSaving ? "保存中…" : "保存"}
+            {isSaving ? "保存しています" : "保存"}
           </Button>
         </ModalFoot>
       </div>

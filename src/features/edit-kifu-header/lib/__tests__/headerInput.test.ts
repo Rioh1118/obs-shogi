@@ -158,9 +158,9 @@ describe("checkHeaderInput", () => {
   test("断りは画面の上から並べる", () => {
     const current = values({ timeLimit: "各6時間", startTime: "x", endTime: "y" });
     expect(checkHeaderInput(values({}), current, true).refusals.map(([f]) => f)).toEqual([
+      "timeLimit",
       "startTime",
       "endTime",
-      "timeLimit",
     ]);
   });
 });

@@ -29,8 +29,6 @@ type TagsInputProps = {
   placeholder?: string;
   maxTags?: number;
   disabled?: boolean;
-  /** `stacked` は名前だけを入力欄の上に、`side` は名前とタグの数を左の列に、入力の方法を入力欄の下に表示する */
-  layout?: "stacked" | "side";
 };
 
 export function TagsInput({
@@ -43,7 +41,6 @@ export function TagsInput({
   placeholder = "戦法や戦型を入力…",
   maxTags = MAX_TAGS,
   disabled = false,
-  layout = "stacked",
 }: TagsInputProps) {
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -117,21 +114,16 @@ export function TagsInput({
   };
 
   const isFull = tags.length >= maxTags;
-  const emptyHint = tags.length === 0 ? placeholder : "";
+  const emptyHint = tags.length === 0 && !disabled ? placeholder : "";
 
   return (
-    <div className={`tags-input-wrapper tags-input-wrapper--${layout}`}>
+    <div className="tags-input-wrapper">
       <label htmlFor={id} className="tags-input__label">
         {label}
-        {layout === "side" && tags.length > 0 && (
-          <span className="tags-input__count">
-            {tags.length}/{maxTags}
-          </span>
-        )}
       </label>
 
       <div
-        className={`tags-input ${isFocused ? "tags-input--focused" : ""}`}
+        className={`tags-input ${isFocused ? "tags-input--focused" : ""} ${disabled ? "tags-input--disabled" : ""}`}
         onClick={handleContainerClick}
       >
         <div className="tags-input__content">
@@ -187,10 +179,6 @@ export function TagsInput({
           </div>
         </div>
       </div>
-
-      {layout === "side" && (
-        <div className="tags-input__help">Enterやカンマで区切って複数追加可能</div>
-      )}
     </div>
   );
 }

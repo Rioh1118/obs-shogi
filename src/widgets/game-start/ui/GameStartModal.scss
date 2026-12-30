@@ -51,7 +51,7 @@
     @include index.segment-item;
 
     &:disabled {
-      opacity: 0.45;
+      color: index.$color-text-disabled;
       cursor: default;
     }
   }

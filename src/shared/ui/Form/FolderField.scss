@@ -30,7 +30,7 @@
   }
 
   &.is-disabled {
-    opacity: 0.45;
+    border-color: index.$stroke-weak;
     cursor: default;
   }
 }
@@ -51,6 +51,10 @@
 
   &::placeholder {
     color: index.$color-text-muted;
+  }
+
+  &:disabled {
+    color: index.$color-text-disabled;
   }
 }
 

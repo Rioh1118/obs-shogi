@@ -10,7 +10,7 @@ export default function OtherHeaderFields({ fields, savesAsCsa }: Props) {
   return (
     <section className="kifu-header__others" aria-labelledby="kifu-header-others">
       <h3 className="kifu-header__others-head" id="kifu-header-others">
-        そのほかの欄
+        その他の欄（変更できません）
         {savesAsCsa && <span className="kifu-header__others-note">保存すると残りません</span>}
       </h3>
       <dl className="kifu-header__others-list">
