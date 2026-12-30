@@ -1,15 +1,11 @@
 //! アプリの更新の確認の記録（`updater.json`）の形式と読み書き。
 
 use serde::{Deserialize, Serialize};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
-use tauri::{AppHandle, Manager, Runtime};
+use std::path::Path;
 
-use ::fs::write::atomic_write;
+use crate::json_file::{self, JsonFileError};
 
-pub const UPDATER_FILE: &str = "updater.json";
+const UPDATER_FILE: &str = "updater.json";
 
 /// `updater.json` の内容。
 #[derive(Serialize, Deserialize, Default, Clone, ts_rs::TS)]
@@ -22,50 +18,28 @@ pub struct UpdaterState {
     pub last_checked_ms: Option<u64>,
 }
 
-fn updater_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
-    Ok(app
-        .path()
-        .app_config_dir()
-        .map_err(|e| e.to_string())?
-        .join(UPDATER_FILE))
-}
-
-/// 記録を読み込む。ファイルがない場合と、読み取れない場合は、既定値を返す。
-///
-/// # エラー
-///
-/// 設定のフォルダのパスを取得できない場合に返す。
-pub fn read_or_default<R: Runtime>(app: &AppHandle<R>) -> Result<UpdaterState, String> {
-    read_file_or_default(&updater_path(app)?)
-}
-
-fn read_file_or_default(path: &Path) -> Result<UpdaterState, String> {
-    if !path.exists() {
-        return Ok(UpdaterState::default());
+/// `dir` の記録を読み込む。ファイルがない場合と、読み取れない場合は、既定値を返す。
+pub fn load_from(dir: &Path) -> UpdaterState {
+    let path = dir.join(UPDATER_FILE);
+    match json_file::read_text(&path) {
+        Ok(Some(text)) => json_file::parse(&path, &text).unwrap_or_default(),
+        Ok(None) | Err(_) => UpdaterState::default(),
     }
-    let Ok(data) = fs::read_to_string(path) else {
-        return Ok(UpdaterState::default());
-    };
-    Ok(serde_json::from_str(&data).unwrap_or_default())
 }
 
-/// ファイルの全体を `state` に置き換える。
+/// `dir` の記録の全体を `state` に置き換える。
 ///
 /// # エラー
 ///
 /// 書き込みに失敗した場合に返す。元のファイルは変更しない。
-pub fn write<R: Runtime>(app: &AppHandle<R>, state: &UpdaterState) -> Result<(), String> {
-    write_file(&updater_path(app)?, state)
-}
-
-fn write_file(path: &Path, state: &UpdaterState) -> Result<(), String> {
-    let data = serde_json::to_string_pretty(state).map_err(|e| e.to_string())?;
-    atomic_write(path, data.as_bytes()).map_err(|e| e.to_string())
+pub fn save_to(dir: &Path, state: &UpdaterState) -> Result<(), JsonFileError> {
+    json_file::write(&dir.join(UPDATER_FILE), state)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{fs, path::PathBuf};
 
     fn dir(tag: &str) -> PathBuf {
         test_support::dir::temp_dir(tag)
@@ -75,14 +49,14 @@ mod tests {
     fn a_missing_broken_or_unreadable_file_reads_as_default() {
         let dir = dir("updater-read");
         let path = dir.join(UPDATER_FILE);
-        assert_eq!(read_file_or_default(&path).unwrap().skipped_version, None);
+        assert_eq!(load_from(&dir).skipped_version, None);
 
         fs::write(&path, r#"{"skippedVersion": "#).unwrap();
-        assert_eq!(read_file_or_default(&path).unwrap().skipped_version, None);
+        assert_eq!(load_from(&dir).skipped_version, None);
 
         fs::remove_file(&path).unwrap();
         fs::create_dir(&path).unwrap();
-        assert_eq!(read_file_or_default(&path).unwrap().skipped_version, None);
+        assert_eq!(load_from(&dir).skipped_version, None);
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -95,11 +69,11 @@ mod tests {
             last_checked_ms: Some(1_700_000_000_000),
         };
 
-        write_file(&path, &state).unwrap();
+        save_to(&dir, &state).unwrap();
 
         let written: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         assert_eq!(written["skippedVersion"], "0.9.0");
-        let read = read_file_or_default(&path).unwrap();
+        let read = load_from(&dir);
         assert_eq!(read.skipped_version.as_deref(), Some("0.9.0"));
         assert_eq!(read.last_checked_ms, Some(1_700_000_000_000));
         let _ = fs::remove_dir_all(&dir);

@@ -2,7 +2,7 @@
 
 キーボードのキーで操作を実行する機能と、利用者がキーの割り当てを変更する機能の仕様である。目的は利用者が、OS で慣れたキーと、利用者が選択したキーで、操作を実行できるようにすることである。操作のレジストリ、OS ごとの割り当ての初期値、キーを受け付ける条件、macOS のメニュー、設定のモーダルの「キーの割り当て」のタブ、割り当てのファイル（`keybindings.json`）を定義する。
 
-コードは `src/entities/keybinding/`（レジストリ、キーの照合、割り当てのファイルの読み込み、キーの記録）、`src/features/settings/ui/keybindings-tab/`（設定のタブ）、`src-tauri/crates/settings/src/keybindings.rs`（ファイルの読み取りと書き込み）、`src-tauri/src/app_menu.rs`（macOS のメニュー）、`src-tauri/src/browser_keys.rs`（Windows の WebView2 の設定）にある。
+コードは `src/entities/keybinding/`（レジストリ、キーの照合、割り当てのファイルの読み込み、キーの記録）、`src/features/settings/ui/keybindings-tab/`（設定のタブ）、`src-tauri/crates/settings/src/keybindings/`（ファイルの読み取りと書き込み）、`src-tauri/src/app_menu.rs`（macOS のメニュー）、`src-tauri/src/browser_keys.rs`（Windows の WebView2 の設定）にある。
 
 割り当てのファイルの形式を決定した記録は `docs/decisions/0019-keybindings-by-command.md` である。割り当てのファイル、連続して入力するキー、キーを記録する入力欄の状態遷移表は `docs/state-transitions/keybindings-file.md` にある。
 
@@ -301,17 +301,17 @@ ID は AC-K1 から AC-K71 である。条件のキーは macOS の割り当て�
 ### 割り当てのファイルの読み込み
 
 - AC-K25: 設定のフォルダに `keybindings.json` がない場合は、割り当ての初期値で動作する。ファイルは作成しない
-  - テスト: `src-tauri/crates/settings/src/keybindings.rs` の `a_missing_file_is_reported_and_not_created`
+  - テスト: `src-tauri/crates/settings/src/keybindings/tests.rs` の `a_missing_file_is_reported_and_not_created`
 - AC-K26: `keybindings.json` に2つの項目（`fileSearch.open` に `space f f` を追加する項目と、`-fileSearch.open` で `shift shift` を削除する項目）を記載して起動すると、Space F F で棋譜検索を開く。Shift の2回押しでは開かない
 - AC-K27: アプリを開いたまま `keybindings.json` を変更して、ウィンドウに戻ると、変更した割り当てで動作する
 - AC-K28: `keybindings.json` が JSON として読み取れない場合は、割り当ての初期値で動作する。読み取れない位置の行と文字の位置を記載した通知を表示する
-  - テスト: `src-tauri/crates/settings/src/keybindings.rs` の `invalid_json_reports_the_line_and_column_and_leaves_the_file`
+  - テスト: `src-tauri/crates/settings/src/keybindings/tests.rs` の `invalid_json_reports_the_line_and_column_and_leaves_the_file`
 - AC-K29: 1件だけ、定義にないキーの名前を記載すると、その項目だけを使用しない。他の項目は有効である。何件目の、何が読み取れないかを記載した通知を表示する
 - AC-K30: レジストリにない操作の ID の項目があっても、他の項目は有効である。通知のバーは表示しない
 - AC-K31: `version` が2のファイルを読み込むと、読み取れる項目だけが有効である。アプリはそのファイルを変更しない
-  - テスト: `src-tauri/crates/settings/src/keybindings.rs` の `a_newer_version_is_read_with_its_number`
+  - テスト: `src-tauri/crates/settings/src/keybindings/tests.rs` の `a_newer_version_is_read_with_its_number`
 - AC-K53: `keybindings.json` を読み取る権限がない場合は、割り当ての初期値で動作する。ファイルを読み取れなかったことを記載した通知を表示する
-  - テスト: `src-tauri/crates/settings/src/keybindings.rs` の `an_unreadable_file_is_not_treated_as_missing`
+  - テスト: `src-tauri/crates/settings/src/keybindings/tests.rs` の `an_unreadable_file_is_not_treated_as_missing`
 - AC-K54: 同じ割り当ての範囲の2つの操作に、同じキーの項目を記載すると、後の項目の操作だけを、そのキーで実行する。前の項目を使用していないことを記載した通知を表示する
 - 割り当てのファイルは、設定のフォルダ（`app_config_dir`）の `keybindings.json` である。`app.json` と同じフォルダである。この機能は設定のフォルダのファイルのうち、`keybindings.json` だけを読み書きする
 - ファイルには割り当ての初期値から変更した内容だけを記載する。最上位の値は `version` と `keybindings` のオブジェクトである。プロパティの名前は camelCase で記載する。`keybindings` は項目の配列である。1つの項目は `command`（操作の ID）と `key`（キー）である。`command` の先頭に `-` を付けた項目は、その操作からそのキーを削除する。項目の形式は、VS Code の `keybindings.json` の項目の形式に合わせている。割り当ての範囲は記載しない
@@ -412,7 +412,7 @@ ID は AC-K1 から AC-K71 である。条件のキーは macOS の割り当て�
   - テスト: `src/features/settings/ui/keybindings-tab/__tests__/KeybindingsTab.test.tsx`
 - AC-K39: 「変更したものだけ」を選択すると、割り当ての初期値から変更した操作だけを表示する
 - AC-K51: 「ファイルの場所を開く」を押すと、ファイル管理ソフトで設定のフォルダを開く。`keybindings.json` がある場合は、そのファイルを選択した状態で開く。設定のフォルダがない場合は、フォルダを作成してから開く
-  - テスト: `src-tauri/crates/settings/src/keybindings.rs` の `without_the_file_the_location_is_the_folder`、`with_the_file_the_location_is_the_file`、`a_missing_folder_is_made_to_open_it`
+  - テスト: `src-tauri/crates/settings/src/keybindings/tests.rs` の `without_the_file_the_location_is_the_folder`、`with_the_file_the_location_is_the_file`、`a_missing_folder_is_made_to_open_it`
 - AC-K61: 起動の途中で、割り当ての読み込みが完了する前にタブを開くと、「キーの割り当てを読み込み中…」を表示して、検索の入力欄とボタンを無効にする
 - タブの画面の構成、行の内容、状態は `docs/spec/screens/settings.md` の「「キーの割り当て」のタブ」に記載している。この小見出しにはその文書に記載していない動作を記載する
 - 一覧の、割り当ての範囲の見出しの順序は、レジストリの操作を先頭から順に読み取って、その範囲の操作が最初に現れる順序である。「アプリ全体」「作業画面」「コメントの付箋」「棋譜検索」「局面検索」「課題局面の一覧」「局面の保存」「棋譜の情報」の順序である

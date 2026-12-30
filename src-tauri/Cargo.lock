@@ -3384,6 +3384,7 @@ dependencies = [
  "tauri",
  "tauri-plugin-opener",
  "test-support",
+ "thiserror 2.0.21",
  "ts-rs",
 ]
 
