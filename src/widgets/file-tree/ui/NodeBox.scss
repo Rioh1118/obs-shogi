@@ -1,7 +1,7 @@
 @use "@/index.scss" as index;
 
 .node-box {
-  min-height: index.$row-height;
+  min-height: 2.8rem;
   padding-right: index.$space-2;
 
   background: index.$color-primary-dark;
@@ -27,7 +27,6 @@
   &__selected:hover {
     background: index.$surface-selected;
     color: index.$color-text-primary;
-    font-weight: index.$weight-strong;
   }
 
   &__droppable-over,
@@ -42,7 +41,7 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    min-height: index.$row-height;
+    min-height: 2.8rem;
   }
 
   // TODO(#246): 失敗の文で行の高さが広がると、アイコンの位置が行の中央に移動する
@@ -77,15 +76,27 @@
     flex: none;
     color: index.$color-text-muted;
     font-weight: index.$weight-regular;
-
-    .node-box__selected & {
-      color: index.$color-text-muted;
-    }
   }
 }
 
-.file-tree__rootName {
-  text-transform: uppercase;
+.file-tree__head {
+  min-height: 3.6rem;
+  margin-top: index.$space-2;
+  font-weight: index.$weight-strong;
+  color: index.$color-text-muted;
+  cursor: default;
+
+  &:hover {
+    background: index.$color-primary-dark;
+  }
+
+  .node-box__content {
+    min-height: 3.6rem;
+  }
+
+  .node-box__actions {
+    align-self: center;
+  }
 }
 
 .filetree-tooltip {

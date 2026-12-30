@@ -1,6 +1,5 @@
-import { FilePen } from "lucide-react";
 import type { HeaderCenterInfo } from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
-import { HeaderIconButton } from "@/widgets/app-layout-header/ui/HeaderIconButton";
+import { HeaderTextButton } from "@/widgets/app-layout-header/ui/HeaderTextButton";
 
 type Props = {
   info: HeaderCenterInfo;
@@ -18,13 +17,7 @@ export function HeaderDocument({ info, onEdit }: Props) {
         {info.fileLabel}
       </span>
       {info.hasKifu && (
-        <HeaderIconButton
-          className="app-header__edit"
-          command="kifuHeader.open"
-          label="棋譜の情報を編集"
-          icon={FilePen}
-          onClick={onEdit}
-        />
+        <HeaderTextButton command="kifuHeader.open" label="棋譜の情報" onClick={onEdit} />
       )}
     </div>
   );

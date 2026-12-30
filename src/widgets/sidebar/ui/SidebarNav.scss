@@ -1,0 +1,38 @@
+@use "@/index.scss" as index;
+
+.sidebar-nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: index.$space-2;
+
+  &__item {
+    height: 2.8rem;
+    padding: 0 index.$space-2;
+    display: flex;
+    align-items: center;
+    gap: index.$space-2;
+    border: 0;
+    border-radius: index.$radius-control;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+    font-size: index.$font-body;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+
+    svg {
+      flex: none;
+    }
+
+    &:hover {
+      background: index.$surface-hover;
+      color: index.$color-text-primary;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { memo, type MouseEvent } from "react";
-import { GitBranch, MessageSquare } from "lucide-react";
+import { Pencil } from "lucide-react";
 import type { StreamRow } from "@/entities/game";
 import { otherMovesOf } from "@/widgets/kifu-stream/lib/forkOptions";
 import { kifuForkMenuId, kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
@@ -32,16 +32,15 @@ function ForkButton({ row, isOpen, tabIndex, onPress }: RowButtonProps & { row: 
       aria-label={`分岐を選択（${row.forkCount}）`}
       title="分岐を選択"
     >
-      <GitBranch className="kifu-row__icon" size={12} aria-hidden="true" />
+      変化
       <span className="kifu-row__count">
         {row.selectedForkIndex === null
           ? row.forkCount
           : `${row.selectedForkIndex + 1}/${row.forkCount}`}
       </span>
       <span className="kifu-row__others" title={others.join(" ")}>
-        {others.map((move, i) => (
-          <span key={i}>{move} </span>
-        ))}
+        {others[0]}
+        {others.length > 1 && ` ほか${others.length - 1}`}
       </span>
     </button>
   );
@@ -68,8 +67,8 @@ function CommentButton({ count, isOpen, tabIndex, onPress }: RowButtonProps & { 
       aria-label={isWritten ? `${title}（${count}）` : title}
       title={title}
     >
-      <MessageSquare className="kifu-row__icon" size={13} aria-hidden="true" />
-      {isWritten && <span className="kifu-row__count">{count}</span>}
+      <Pencil className="kifu-row__icon" size={16} aria-hidden="true" />
+      <span className="kifu-row__commentLabel">{isWritten ? "編集" : "コメント"}</span>
     </button>
   );
 }
@@ -130,6 +129,12 @@ const KifuMoveCard = memo(function KifuMoveCard({
       </div>
 
       <div className="kifu-row__extra" role="gridcell">
+        {hasComment && !isActive && (
+          <span className="kifu-row__firstLine" title={row.comment}>
+            {row.comment.split("\n")[0]}
+          </span>
+        )}
+
         {row.forkCount > 0 && (
           <ForkButton
             row={row}
@@ -137,12 +142,6 @@ const KifuMoveCard = memo(function KifuMoveCard({
             tabIndex={tabIndex}
             onPress={(button) => onToggleForkMenu(row.te, button)}
           />
-        )}
-
-        {hasComment && !isActive && (
-          <span className="kifu-row__firstLine" title={row.comment}>
-            {row.comment.split("\n")[0]}
-          </span>
         )}
 
         <CommentButton

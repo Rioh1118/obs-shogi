@@ -93,13 +93,17 @@ vi.mock("@/entities/engine-presets/model/useEnginePresets", () => {
   };
   return mocked satisfies typeof import("@/entities/engine-presets/model/useEnginePresets");
 });
-vi.mock("@/entities/app-config", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+vi.mock("@/features/settings/model/useOpenSettings", () => {
+  const mocked = { useOpenSettings: () => () => {} };
+  return mocked satisfies typeof import("@/features/settings/model/useOpenSettings");
+});
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
   const mocked = {
-    ...actual,
-    useAppConfig: (() => ({ config: {} })) as unknown as typeof actual.useAppConfig,
+    useAppConfig: (() => ({
+      config: {},
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
   };
-  return mocked satisfies typeof import("@/entities/app-config");
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
 });
 vi.mock("@/widgets/analysis-pane/model/useEngineStatus", () => {
   const mocked = { useEngineStatus: () => status.value };

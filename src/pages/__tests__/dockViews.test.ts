@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 
 import { BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import AnalysisPane from "@/widgets/analysis-pane/ui/AnalysisPane";
-import AnalysisStats from "@/widgets/analysis-pane/ui/AnalysisStats";
 import BookControls from "@/widgets/book-view/ui/BookControls";
 import BookView from "@/widgets/book-view/ui/BookView";
 import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
@@ -11,7 +10,6 @@ describe("ドックの割り当て", () => {
   test("検討のタブは検討の部品と名乗りを持つ", () => {
     expect(DOCK_VIEWS_BINDINGS.analysis).toMatchObject({
       Body: AnalysisPane,
-      Meta: AnalysisStats,
       boundary: BOUNDARY_LABELS.analysis,
     });
   });
@@ -27,6 +25,5 @@ describe("ドックの割り当て", () => {
       Controls: BookControls,
       boundary: BOUNDARY_LABELS.book,
     });
-    expect(DOCK_VIEWS_BINDINGS.book.Meta).toBeUndefined();
   });
 });

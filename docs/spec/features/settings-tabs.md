@@ -35,7 +35,7 @@ ID は AC-T1 から AC-T23 である。`docs/spec/features/trial-board.md` も `
   - テスト: `src/features/settings/model/__tests__/useSetupNeeds.test.tsx` の「エンジンのフォルダ」
 - AC-T3: 適用中のプリセットにエンジンがない場合は、エンジンのフォルダを選択していても、「エンジン管理」に警告のアイコンを表示する
   - テスト: `src/features/settings/model/__tests__/useSetupNeeds.test.tsx` の「フォルダを選んでいても、適用中のプリセットにエンジンが無ければ出す」
-- AC-T4: ドックの「エンジン管理」と、エンジンの起動の失敗の通知から設定のモーダルを開くと、「エンジン管理」のタブの最初に「エンジンのフォルダ」の節を表示する
+- AC-T4: 検討のビューのエンジンの名前のボタンと、エンジンの起動の失敗の通知から設定のモーダルを開くと、「エンジン管理」のタブの最初に「エンジンのフォルダ」の節を表示する
   - テスト: `src/features/settings/ui/tabs/__tests__/engineTabSections.test.tsx`、`src/app/providers/bridges/__tests__/engineFailureBridge.test.tsx` の「設定へ送る動作を必ず持たせる」
 - 警告のアイコンを表示する条件は4つである（`useSetupNeeds`）。エンジンのフォルダを選択していない。プリセットを適用していない。適用中のプリセットにエンジンがない。プリセットのファイルに書き込めない
 - URL の `tab=` の値がタブの一覧にない場合は、「ワークスペース」のタブを表示する。`tab=aiLibrary` はタブの一覧にない

@@ -37,9 +37,9 @@ describe("盤の向き（盤の側）", () => {
   });
 
   test.each([
-    ["", "⛉", "☗"],
-    ["?pov=gote", "☖", "⛊"],
-  ])("`%s` では、手前の側に駒の印、向こうの側に回した印を出す", (search, gote, sente) => {
+    ["", "☖", "☗"],
+    ["?pov=gote", "☖", "☗"],
+  ])("`%s` では、後手に☖、先手に☗を、回さないで出す", (search, gote, sente) => {
     render(app(search));
 
     expect(screen.getByLabelText("後手").textContent).toBe(gote);

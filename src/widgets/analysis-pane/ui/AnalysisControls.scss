@@ -7,33 +7,8 @@
   &__status {
     display: flex;
     align-items: center;
-    gap: index.$space-2;
-    margin-right: index.$space-2;
-    margin-block-end: 1px;
-  }
-
-  &__dot {
-    width: 0.7rem;
-    height: 0.7rem;
-    border-radius: index.$radius-circle;
-    flex: none;
-
-    &--analyzing {
-      background-color: index.$color-secondary-dark;
-    }
-
-    &--danger {
-      background-color: index.$color-danger;
-    }
-
-    &--warning {
-      background-color: index.$color-danger;
-    }
-
-    &--idle {
-      background-color: transparent;
-      border: 1px solid index.$stroke-strong;
-    }
+    gap: index.$space-1;
+    margin-right: index.$space-1;
   }
 
   &__status-text {
@@ -42,7 +17,8 @@
     white-space: nowrap;
   }
 
-  &__status--danger &__status-text {
+  &__status--danger &__status-text,
+  &__status--warning &__status-text {
     color: index.$color-danger;
   }
 
@@ -69,62 +45,89 @@
     font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
     color: index.$color-text-muted;
-    min-width: 6ch;
     white-space: nowrap;
   }
 
-  &__actions {
-    display: flex;
-    align-items: center;
-    gap: index.$space-2;
-    padding-right: index.$space-2;
-
-    @media (max-width: 1150px) {
-      gap: index.$space-1;
-    }
-  }
-
-  &__icons,
   &__group {
     display: flex;
     align-items: center;
+    gap: index.$space-1;
   }
 
-  &__iconBtn {
-    width: var(--dock-btn-w);
-    height: var(--dock-btn-h);
+  &__divider {
+    flex: none;
+    height: 1.6rem;
+    border-left: 1px solid index.$stroke-weak;
+  }
+}
 
-    display: grid;
-    place-items: center;
+.analysis-button {
+  flex: none;
+  height: 2.8rem;
+  padding: 0 index.$space-2;
+  display: inline-flex;
+  align-items: center;
+  gap: index.$space-1;
 
-    border: none;
-    border-radius: index.$radius-control;
-    background: index.$color-primary-dark;
-    color: index.$color-text-muted;
+  border: 0;
+  border-radius: index.$radius-control;
+  background: index.$color-primary-dark;
+  color: index.$color-text-muted;
+  font-size: index.$font-body;
+  white-space: nowrap;
 
-    cursor: pointer;
-    user-select: none;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 
-    &:hover:not(:disabled) {
-      background: index.$surface-hover;
-      color: index.$color-text-primary;
-    }
-
-    &:disabled {
-      opacity: 0.45;
-      cursor: default;
-    }
-
-    &:focus-visible {
-      outline: 2px solid index.$focus-ring;
-      outline-offset: -2px;
-    }
+  &:hover:not(:disabled) {
+    background: index.$surface-hover;
+    color: index.$color-text-primary;
   }
 
-  &__icon {
-    width: 1.8rem;
-    height: 1.8rem;
+  &:disabled {
+    color: index.$color-text-disabled;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid index.$focus-ring;
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse) {
+    min-width: index.$control-hit-coarse;
+    height: index.$control-hit-coarse;
+  }
+}
+
+// 名前を表示する幅がない場合は、アイコンだけを表示する
+@container board-bar (max-width: 52rem) {
+  .analysis-button__label {
+    @include index.visually-hidden;
+  }
+}
+
+@container dock (max-width: 84rem) {
+  .analysis-controls__divider + .analysis-controls__group .analysis-button__label {
+    @include index.visually-hidden;
+  }
+}
+
+// 定跡の名前と、エンジンに送れない理由は、同じ行の幅を使用する
+@container dock (max-width: 100rem) {
+  .dock:has(.book-controls, .analysis-controls__status--refusal)
+    .analysis-controls__divider
+    + .analysis-controls__group
+    .analysis-button__label {
+    @include index.visually-hidden;
+  }
+}
+
+@container dock (max-width: 46rem) {
+  .analysis-controls__status--idle,
+  .analysis-controls__status--analyzing {
+    display: none;
   }
 }

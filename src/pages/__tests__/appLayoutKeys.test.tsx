@@ -22,6 +22,14 @@ const game = vi.hoisted(() => ({
   goToEnd: vi.fn(),
 }));
 
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
+  const mocked = {
+    useAppConfig: (() => ({
+      config: null,
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
+});
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const mocked = {

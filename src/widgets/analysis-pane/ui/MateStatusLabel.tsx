@@ -19,10 +19,8 @@ function TimerText({ seconds }: { seconds: number }) {
 export function MateStatusLabel({ state }: { state: MateSearchState }) {
   if (state.phase === "closed" || state.phase === "preparing") return null;
 
-  const mark = state.phase === "searching" ? "analyzing" : "idle";
   return (
     <div className="analysis-controls__status">
-      <span className={`analysis-controls__dot analysis-controls__dot--${mark}`}></span>
       <span className="analysis-controls__status-text">{WORD[state.phase]}</span>
       {state.phase === "searching" && <SearchingTimer startedAt={state.startedAt} />}
       {state.phase === "finished" && state.elapsedMs !== null && (

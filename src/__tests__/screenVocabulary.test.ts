@@ -311,7 +311,8 @@ describe("画面の文字列に使わない語を書かない", () => {
     const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
     const found = files.flatMap((f) =>
       tsButtonLabels(f)
-        .filter((text) => text.endsWith("する"))
+        // 「広くする」のような和語の動詞は対象にしない
+        .filter((text) => text.endsWith("する") && !/[くにとを]する$/.test(text))
         .map((text) => `${relative(REPO_ROOT, f)}: ${text}`),
     );
     expect(

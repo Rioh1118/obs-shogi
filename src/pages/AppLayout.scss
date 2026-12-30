@@ -1,24 +1,21 @@
 @use "@/index.scss" as index;
 
-$board-pane-min-w: 63.6rem; // scale-exempt: ウィンドウが 1024×640 の場合の、盤のペインの幅
-$board-pane-min-h: 40.8rem; // scale-exempt: ウィンドウが 1024×640 の場合の、盤のペインの高さ
+$board-pane-min-w: 62.4rem; // scale-exempt: ウィンドウが 1024×640 の場合の、盤のペインの幅
+$board-pane-min-h: 40.6rem; // scale-exempt: ウィンドウが 1024×640 の場合の、盤のペインの高さ
 
 .app-layout {
-  --kifu-w: clamp(22.8rem, 20.5vw, 33.6rem);
+  --kifu-w: clamp(23.2rem, 20.5vw, 32.8rem);
 
   --sidebar-w: clamp(
     16rem,
-    var(--sidebar-w-set, min(14.5vw, 22.4rem)),
+    var(--sidebar-w-set, max(16.8rem, min(14.5vw, 22.4rem))),
     calc(100vw - var(--kifu-w) - #{$board-pane-min-w})
   );
 
   --dock-h: max(
     12.6rem,
     min(
-      var(
-        --dock-h-set,
-        calc(var(--dock-h-auto, clamp(22.1rem, 24.6vh, 27.3rem)) - var(--top-bands-h, 0px))
-      ),
+      var(--dock-h-set, calc(var(--dock-h-auto, 21.8rem) - var(--top-bands-h, 0px))),
       calc(100vh - #{index.$titlebar-height} - var(--top-bands-h, 0px) - #{$board-pane-min-h})
     )
   );
@@ -35,7 +32,7 @@ $board-pane-min-h: 40.8rem; // scale-exempt: ウィンドウが 1024×640 の場
   color: index.$color-text-primary;
 
   @media (max-height: 800px) {
-    --dock-h-auto: 19.4rem;
+    --dock-h-auto: 19.6rem;
   }
 
   &__body {

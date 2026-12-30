@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import "@/pages/Workspace.scss";
+import { useWorkspaceLayout } from "@/entities/app-config";
 import { useGame } from "@/entities/game";
 import DockActions from "@/pages/DockActions";
 import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
@@ -11,6 +12,7 @@ import {
 } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
+import { BoardTools } from "@/widgets/analysis-pane/ui/BoardTools";
 import Dock from "@/widgets/dock/ui/Dock";
 import Board from "@/widgets/game-board/ui/Board";
 import GameBoard from "@/widgets/game-board/ui/GameBoard";
@@ -41,43 +43,51 @@ function MoveList({ kifu, trial }: { kifu: ReactNode; trial: ReactNode }) {
   return view.trial ? trial : kifu;
 }
 
-/** 棋譜を開いている間の作業画面。盤、棋譜の一覧、ドックを配置する。 */
+/**
+ * 棋譜を開いている間の作業画面。盤、棋譜の一覧、ドックを配置する。
+ *
+ * 配置を切り替えてもコンポーネントの状態を維持するために、2つの配置で同じ構造の要素を使用する。
+ */
 export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
   const dockRef = useRef<HTMLElement>(null);
+  const isWideBoard = useWorkspaceLayout() === "wide-board";
+  const handForm = isWideBoard ? "strip" : "stand";
 
   return (
-    <div className="workspace">
-      <section className="workspace__main">
-        <div className="workspace__boardPane">
-          <KifuPaneBoundary label={BOUNDARY_LABELS.board}>
-            <GameBoard
-              topLeft={<Hand isSente={false} />}
-              center={<Board />}
-              bottomRight={<Hand isSente={true} />}
-              goteAside={<StandClock side="white" />}
-              senteAside={<StandClock side="black" />}
-            />
-          </KifuPaneBoundary>
-        </div>
-        <aside className="workspace__kifuPane">
-          <KifuPaneBoundary label={BOUNDARY_LABELS.kifuStream}>
-            <MoveList kifu={<KifuStreamList />} trial={<TrialList />} />
-          </KifuPaneBoundary>
-          <GameControls />
-        </aside>
+    <div className={`workspace workspace--${isWideBoard ? "wide-board" : "standard"}`}>
+      <section className="workspace__boardPane">
+        <KifuPaneBoundary label={BOUNDARY_LABELS.board}>
+          <GameBoard
+            hands={isWideBoard ? "stacked" : "beside"}
+            topLeft={<Hand isSente={false} form={handForm} />}
+            center={<Board />}
+            bottomRight={<Hand isSente={true} form={handForm} />}
+            goteAside={<StandClock side="white" inline={isWideBoard} />}
+            senteAside={<StandClock side="black" inline={isWideBoard} />}
+          />
+        </KifuPaneBoundary>
+        {isWideBoard && <GameControls tools={<BoardTools />} />}
       </section>
+      <aside className="workspace__kifuPane">
+        <KifuPaneBoundary label={BOUNDARY_LABELS.kifuStream}>
+          <MoveList kifu={<KifuStreamList />} trial={<TrialList />} />
+        </KifuPaneBoundary>
+        {!isWideBoard && <GameControls />}
+      </aside>
 
       <section className="workspace__dock" ref={dockRef}>
         <Dock views={DOCK_VIEWS_BINDINGS} actions={DockActions} />
       </section>
-      <PaneSplitter
-        edge="top"
-        label="ドックの高さ"
-        paneRef={dockRef}
-        onResize={dockHeight.set}
-        onReset={dockHeight.reset}
-        className="workspace__dock-splitter"
-      />
+      {!isWideBoard && (
+        <PaneSplitter
+          edge="top"
+          label="ドックの高さ"
+          paneRef={dockRef}
+          onResize={dockHeight.set}
+          onReset={dockHeight.reset}
+          className="workspace__dock-splitter"
+        />
+      )}
     </div>
   );
 }

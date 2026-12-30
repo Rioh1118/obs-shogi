@@ -83,7 +83,11 @@ vi.mock("@/entities/file-tree", () => ({ useFileTree: () => fileTree }));
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({
   useEnginePresets: () => presets,
 }));
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/features/settings/model/useOpenSettings", () => {
+  const mocked = { useOpenSettings: () => () => {} };
+  return mocked satisfies typeof import("@/features/settings/model/useOpenSettings");
+});
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({
     config: { analysis_display_mode: "rows" },
     setDisplayConfig: vi.fn(),

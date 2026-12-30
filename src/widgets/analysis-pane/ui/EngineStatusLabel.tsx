@@ -48,7 +48,6 @@ export function EngineStatusLabel({
 
   return (
     <div className={`analysis-controls__status analysis-controls__status--${mark}`}>
-      <span className={`analysis-controls__dot analysis-controls__dot--${mark}`}></span>
       {notice ? (
         <EngineNoticeButton
           word={word}

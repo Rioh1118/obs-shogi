@@ -3,7 +3,7 @@ import type { EngineStatus } from "@/entities/analysis";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import { canToggleAnalysis, engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
-import { AnalysisIconButton } from "@/widgets/analysis-pane/ui/AnalysisIconButton";
+import { AnalysisButton } from "@/widgets/analysis-pane/ui/AnalysisButton";
 
 type Props = {
   status: EngineStatus;
@@ -55,7 +55,7 @@ export function EngineAction({
     case "toggle": {
       const label = isAnalyzing ? "検討を中断" : "検討を開始";
       return (
-        <AnalysisIconButton
+        <AnalysisButton
           icon={isAnalyzing ? Square : Play}
           label={label}
           title={withKey(label, toggleKey)}

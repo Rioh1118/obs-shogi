@@ -3,7 +3,6 @@
 .titlebar {
   height: index.$titlebar-height;
   background: index.$color-primary-dark;
-  border-bottom: 1px solid index.$stroke-weak;
   display: flex;
   align-items: center;
   user-select: none;
@@ -51,7 +50,7 @@
       display: flex;
       align-items: center;
       border: none;
-      background: #555;
+      background: index.$stroke-strong;
       cursor: pointer;
       padding: index.$window-button-padding;
 
@@ -62,19 +61,32 @@
         height: index.$window-button-size;
       }
 
-      &.close {
-        background-color: index.$color-window-close;
-      }
-      &.minimize {
-        background-color: index.$color-window-minimize;
-      }
-      &.maximize {
-        background-color: index.$color-window-maximize;
+      svg {
+        opacity: 0;
       }
 
       &:hover {
         filter: brightness(1.2);
       }
+    }
+  }
+
+  &--dots &__buttons:hover,
+  &--dots &__buttons:focus-within {
+    svg {
+      opacity: 1;
+    }
+
+    .close {
+      background: index.$color-window-close;
+    }
+
+    .minimize {
+      background: index.$color-window-minimize;
+    }
+
+    .maximize {
+      background: index.$color-window-maximize;
     }
   }
 

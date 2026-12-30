@@ -1,4 +1,4 @@
-import { BookOpen, Library, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucide-react";
+import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucide-react";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import Title from "@/shared/ui/Title";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
@@ -17,7 +17,7 @@ type Props = {
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const info = useHeaderCenterInfo();
   const openOfficialSite = useOpenOfficialSite();
-  const { openSettings, openStudyPositions, openKifuHeader, openGameStart } = useHeaderCommands({
+  const { openSettings, openKifuHeader, openGameStart } = useHeaderCommands({
     hasKifu: info.hasKifu,
     isSidebarOpen,
     toggleSidebar,
@@ -45,18 +45,11 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         <HeaderDocument info={info} onEdit={openKifuHeader} />
 
         <div className="app-header__actions">
-          <HeaderIconButton
-            className="app-header__action"
+          <HeaderTextButton
             command="game.start"
             label="対局を始める"
             icon={Swords}
             onClick={openGameStart}
-          />
-          <HeaderTextButton
-            command="studyPositions.open"
-            label="課題局面"
-            icon={Library}
-            onClick={openStudyPositions}
           />
           <HeaderTextButton
             command="settings.open"

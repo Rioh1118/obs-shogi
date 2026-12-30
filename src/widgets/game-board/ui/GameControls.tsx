@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
@@ -28,18 +29,31 @@ function MoveButton({ command, label, Icon, back }: (typeof MOVES)[number]) {
       disabled={back ? !view.canGoBackward : !view.canGoForward}
       title={withKey(label, key)}
     >
-      <Icon size={20} aria-hidden="true" />
+      <Icon size={16} aria-hidden="true" />
     </ControlButton>
   );
 }
 
-function GameControls() {
+type Props = {
+  /** 盤の下に表示する場合に、検討盤のボタンの右に配置する操作。省略した場合は、指し手の一覧の下に表示する。 */
+  tools?: ReactNode;
+};
+
+function GameControls({ tools }: Props) {
   return (
-    <div className="game-controls">
-      {MOVES.map((move) => (
-        <MoveButton key={move.command} {...move} />
-      ))}
+    <div className={`game-controls${tools ? " game-controls--bar" : ""}`}>
+      <div className="game-controls__moves">
+        {MOVES.map((move) => (
+          <MoveButton key={move.command} {...move} />
+        ))}
+      </div>
       <TrialToggleButton />
+      {tools && (
+        <>
+          <span className="game-controls__divider" aria-hidden="true" />
+          {tools}
+        </>
+      )}
     </div>
   );
 }

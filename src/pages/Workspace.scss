@@ -1,30 +1,56 @@
 @use "@/index.scss" as index;
+@use "@/entities/position/ui/shogiBoardGeometry" as geo;
+
+$wide-side-min: 36rem; // scale-exempt: 候補手の表の3列を表示できる、右の列の最小の幅
+$wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の高さの合計
 
 .workspace {
   position: relative;
   height: 100%;
   min-height: 0;
   min-width: 0;
-
   display: grid;
-  grid-template-rows: minmax(0, 1fr) var(--dock-h);
 
-  &__main {
-    min-height: 0;
-    min-width: 0;
+  &--standard {
+    grid-template:
+      "board kifu" minmax(0, 1fr)
+      "dock dock" var(--dock-h) / minmax(0, 1fr) var(--kifu-w);
+  }
 
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--kifu-w);
+  &--wide-board {
+    --strip: #{index.$hand-strip-height};
+    --board-w: min(
+      (
+          100vh - #{index.$titlebar-height} - var(--top-bands-h, 0px) - 2 * var(--strip) -
+            #{index.$dock-bar-height} - #{index.$space-4}
+        ) /
+        #{geo.board-inv-aspect()},
+      100vw - var(--sidebar-w) - #{$wide-side-min} - #{index.$board-pane-pad-x}
+    );
+
+    grid-template:
+      "board dock" #{$wide-dock-h}
+      "board kifu" minmax(0, 1fr)
+      / calc(var(--board-w) + #{index.$board-pane-pad-x}) minmax(0, 1fr);
   }
 
   &__boardPane {
+    grid-area: board;
     min-height: 0;
     min-width: 0;
     display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
     background: index.$color-primary-dark;
   }
 
+  &--wide-board &__boardPane {
+    .game-controls {
+      margin: 0 index.$space-4;
+    }
+  }
+
   &__kifuPane {
+    grid-area: kifu;
     min-height: 0;
     min-width: 0;
 
@@ -39,9 +65,16 @@
   }
 
   &__dock {
+    grid-area: dock;
     min-height: 0;
     min-width: 0;
     overflow: hidden;
     border-top: 1px solid index.$stroke-weak;
+  }
+
+  &--wide-board &__dock {
+    border-top: 0;
+    border-left: 1px solid index.$stroke-weak;
+    border-bottom: 1px solid index.$stroke-weak;
   }
 }

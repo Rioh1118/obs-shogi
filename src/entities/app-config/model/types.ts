@@ -24,6 +24,8 @@ export type AppConfig = {
   show_evaluation_bar?: boolean | null;
   /** 候補手の表示モード。`resolveAnalysisDisplayMode` で変換してから使用する */
   analysis_display_mode?: string | null;
+  /** 作業画面の配置。`resolveWorkspaceLayout` で変換してから使用する */
+  workspace_layout?: string | null;
   mate_preset_id?: string | null;
   /** 詰み探索の時間の上限。`resolveMateSearchLimit` で変換してから使用する */
   mate_search_limit?: string | null;
@@ -53,6 +55,7 @@ export type DisplayConfigPatch = Pick<
   | "dock_last_tab"
   | "show_evaluation_bar"
   | "analysis_display_mode"
+  | "workspace_layout"
   | "book_recent_paths"
 >;
 

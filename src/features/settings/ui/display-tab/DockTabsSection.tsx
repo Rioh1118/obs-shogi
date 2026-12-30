@@ -45,7 +45,7 @@ export function DockTabsSection({ tabs, savedStartupTab, save }: Props) {
   };
 
   return (
-    <SSection title="ドックのタブ" description="盤の下のドックに出す面と、その並び順">
+    <SSection title="ドックのタブ" description="ドックに出す面と、その並び順">
       <ul className="displayTab__tabs" ref={rowFocus.listRef}>
         {tabs.map((key, at) => {
           const removable = DOCK_VIEWS.find((view) => view.key === key)?.removable !== false;

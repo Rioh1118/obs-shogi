@@ -74,17 +74,20 @@ vi.mock("@/entities/engine-presets/model/useEnginePresets", () => {
   };
   return mocked satisfies typeof import("@/entities/engine-presets/model/useEnginePresets");
 });
-vi.mock("@/entities/app-config", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+vi.mock("@/features/settings/model/useOpenSettings", () => {
+  const mocked = { useOpenSettings: () => () => {} };
+  return mocked satisfies typeof import("@/features/settings/model/useOpenSettings");
+});
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
   const mocked = {
-    ...actual,
-    useAppConfig: (() => ({ config })) as unknown as typeof actual.useAppConfig,
+    useAppConfig: (() => ({
+      config,
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
   };
-  return mocked satisfies typeof import("@/entities/app-config");
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
 });
 
 const { default: AnalysisPane } = await import("@/widgets/analysis-pane/ui/AnalysisPane");
-const { default: AnalysisStats } = await import("@/widgets/analysis-pane/ui/AnalysisStats");
 
 const tableRows = () => screen.getAllByRole("row").slice(1);
 const cellsOf = (row: HTMLElement) => [...row.querySelectorAll("td")].map((td) => td.textContent);
@@ -171,7 +174,7 @@ describe("候補手の表", () => {
     analysis.state.candidates = [{ rank: 1, first_move: "8c8d", pv_line: ["8c8d", "2g2f"] }];
     render(<AnalysisPane />);
 
-    const moves = [...tableRows()[0].querySelectorAll(".candidate-table__pv > span")];
+    const moves = [...tableRows()[0].querySelectorAll(".candidate-table__line > span")];
     expect(moves.map((move) => move.textContent?.trim())).toEqual(["☖８四歩", "☗２六歩"]);
   });
 
@@ -278,9 +281,9 @@ describe("読みの量", () => {
         time_ms: 2500,
       },
     ];
-    const { container } = render(<AnalysisStats />);
+    const { container } = render(<AnalysisPane />);
 
-    expect(values(container)).toEqual(["深さ20", "ノード数1.2M", "NPS493.8K", "時間2.5s"]);
+    expect(values(container)).toEqual(["深さ20", "ノード数1.2M", "NPS493.8K"]);
   });
 
   test("最善手が先頭に無くても、最善手の数を出す", () => {
@@ -288,7 +291,7 @@ describe("読みの量", () => {
       { rank: 1, first_move: "8c8d", pv_line: ["8c8d"], depth: 20, nodes: 1000, time_ms: 1000 },
       { rank: 2, first_move: "3c3d", pv_line: ["3c3d"], depth: 1, nodes: 1, time_ms: 1 },
     ];
-    const { container } = render(<AnalysisStats />);
+    const { container } = render(<AnalysisPane />);
 
     expect(values(container)[0]).toBe("深さ20");
   });
@@ -298,17 +301,17 @@ describe("読みの量", () => {
     analysis.state.candidates = [
       { rank: 1, first_move: "8c8d", pv_line: ["8c8d"], depth: 20, nodes: 1000, time_ms: 1000 },
     ];
-    const { container } = render(<AnalysisStats />);
+    const { container } = render(<AnalysisPane />);
 
     expect(values(container)[0]).toBe("深さ—");
   });
 
   test.each([
-    [{ depth: 0, nodes: 0, time_ms: 0 }, ["深さ0", "ノード数0", "NPS—", "時間0.0s"]],
-    [{ depth: 3, nodes: 999, time_ms: 75_000 }, ["深さ3", "ノード数999", "NPS13", "時間1:15"]],
-    [{ depth: null, nodes: 1500, time_ms: null }, ["深さ—", "ノード数1.5K", "NPS—", "時間—"]],
-    [null, ["深さ—", "ノード数—", "NPS—", "時間—"]],
-  ])("%j の欄は4つとも出す", (searchStats, expected) => {
+    [{ depth: 0, nodes: 0, time_ms: 0 }, ["深さ0", "ノード数0", "NPS—"]],
+    [{ depth: 3, nodes: 999, time_ms: 75_000 }, ["深さ3", "ノード数999", "NPS13"]],
+    [{ depth: null, nodes: 1500, time_ms: null }, ["深さ—", "ノード数1.5K", "NPS—"]],
+    [null, ["深さ—", "ノード数—", "NPS—"]],
+  ])("%j の欄は3つとも出す", (searchStats, expected) => {
     const { container } = render(<StatsSection searchStats={searchStats} />);
 
     expect(values(container)).toEqual(expected);
@@ -360,11 +363,11 @@ describe("定跡から出た候補手", () => {
 
   test("最善手が定跡の手なら、深さ・ノード数・時間を出さない", () => {
     analysis.state.candidates = bookAndSearched;
-    const { container } = render(<AnalysisStats />);
+    const { container } = render(<AnalysisPane />);
 
     const values = [...container.querySelectorAll(".stats-section__item")].map(
       (i) => i.textContent,
     );
-    expect(values).toEqual(["深さ—", "ノード数—", "NPS—", "時間—"]);
+    expect(values).toEqual(["深さ—", "ノード数—", "NPS—"]);
   });
 });

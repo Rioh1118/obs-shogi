@@ -29,5 +29,5 @@ export function useHeaderCommands({ hasKifu, isSidebarOpen, toggleSidebar }: Hea
     },
   });
 
-  return { openSettings, openStudyPositions, openKifuHeader, openGameStart };
+  return { openSettings, openKifuHeader, openGameStart };
 }

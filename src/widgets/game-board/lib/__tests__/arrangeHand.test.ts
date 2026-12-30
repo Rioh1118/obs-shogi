@@ -1,7 +1,7 @@
 import type { Kind } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 
-import { arrangeHand } from "@/widgets/game-board/lib/arrangeHand";
+import { arrangeHand, stackHand } from "@/widgets/game-board/lib/arrangeHand";
 
 const piecesOf = (...kinds: string[]) => kinds as Kind[];
 const many = (kind: string, n: number) => Array<string>(n).fill(kind);
@@ -85,4 +85,18 @@ test("どの枚数でも、持っている枚数を落とさない", () => {
 
     expect(total).toBe(n + 2);
   }
+});
+
+describe("stackHand", () => {
+  test("種類ごとに1つにして、強い駒の順に返す", () => {
+    expect(stackHand(["FU", "KE", "FU", "HI", "FU"])).toEqual([
+      { kind: "HI", count: 1 },
+      { kind: "KE", count: 1 },
+      { kind: "FU", count: 3 },
+    ]);
+  });
+
+  test("持ち駒が無ければ空", () => {
+    expect(stackHand([])).toEqual([]);
+  });
 });

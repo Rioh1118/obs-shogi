@@ -10,21 +10,14 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  container: dock / inline-size;
 
   display: grid;
   grid-template:
     "tabs view . actions" var(--dock-bar-h)
-    "body body body body" minmax(0, 1fr)
-    "meta meta meta meta" auto / auto minmax(0, max-content) minmax(0, 1fr) auto;
+    "body body body body" minmax(0, 1fr) / auto minmax(0, max-content) minmax(0, 1fr) auto;
 
   background: index.$color-primary-dark;
-
-  &::before {
-    content: "";
-    grid-area: 1 / 1 / 2 / -1;
-    background: index.$color-primary-dark;
-    border-bottom: 1px solid index.$stroke-weak;
-  }
 
   &__tabs {
     grid-area: tabs;
@@ -36,8 +29,6 @@
   .dock__tab {
     @include index.tab;
     padding: 0 index.$space-3;
-    background: index.$color-primary-dark;
-    color: index.$color-text-muted;
     font-size: index.$font-body;
 
     &--active {
@@ -54,52 +45,12 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
-  &__meta {
-    grid-area: meta;
-    min-width: 0;
-    border-top: 1px solid index.$stroke-weak;
-    container: dock-meta / inline-size;
-  }
-
   &__actions {
     grid-area: actions;
     display: flex;
     align-items: center;
-  }
-
-  &__divider {
-    flex: none;
-    align-self: stretch;
-    width: index.$space-3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    &::before {
-      content: "";
-      height: 1.8rem;
-      border-left: 1px solid index.$stroke-weak;
-    }
-  }
-
-  @media (max-width: 1150px) {
-    --dock-btn-w: #{index.$dock-button-width-narrow};
-  }
-
-  @media (max-height: 800px) {
-    --dock-bar-h: #{index.$dock-bar-height-low};
-    --dock-btn-h: #{index.$dock-button-height-low};
-
-    grid-template:
-      "tabs view meta actions" var(--dock-bar-h)
-      "body body body body" minmax(0, 1fr) / auto minmax(0, max-content) minmax(0, 1fr) auto;
-    padding-bottom: index.$space-1;
-
-    &__meta {
-      align-self: center;
-      border-top: 0;
-      overflow: hidden;
-    }
+    gap: index.$space-2;
+    padding-right: index.$space-2;
   }
 
   @media (pointer: coarse) {

@@ -252,7 +252,7 @@ async function nextFrame() {
 describe("一覧", () => {
   test("手数と総手数を出す", async () => {
     const { container } = await mount();
-    expect(container.querySelector(".kifu__statusText")?.textContent).toBe("手数 0/3");
+    expect(container.querySelector(".kifu__status")?.textContent).toBe("開始局面/ 3手");
   });
 
   test("棋譜が無ければ選ぶよう案内する", async () => {
@@ -764,12 +764,12 @@ describe("行", () => {
     expect(game.goToIndex).not.toHaveBeenCalled();
   });
 
-  test("コメントのある行は数を出し、ボタンの題を「開く」にする", async () => {
+  test("コメントのある行は、ボタンの題を「開く」、文字を「編集」にする", async () => {
     load(COMMENTED);
     await mount();
 
     const withComment = within(rowOf(1)).getByTitle("コメントを開く");
-    expect(withComment.textContent).toBe("1");
+    expect(withComment.textContent).toBe("編集");
     expect(withComment.getAttribute("aria-label")).toBe("コメントを開く（1）");
     expect(within(rowOf(2)).queryByTitle("コメントを追加")).not.toBeNull();
   });
@@ -818,20 +818,19 @@ describe("行", () => {
   });
 
   describe("選べるほかの手", () => {
-    const others = (te: number) =>
-      [...rowOf(te).querySelectorAll(".kifu-row__others span")].map((el) => el.textContent?.trim());
+    const others = (te: number) => rowOf(te).querySelector(".kifu-row__others")?.textContent;
 
     test("本譜を降りていれば、変化の手を出す", async () => {
       await mount();
 
-      expect(others(2)).toEqual(["☖８四歩"]);
+      expect(others(2)).toBe("☖８四歩");
     });
 
     test("変化を降りていれば、本譜の手を出す", async () => {
       load(NESTED, SECOND_MOVE_FORK);
       await mount();
 
-      expect(others(2)).toEqual(["☖３四歩"]);
+      expect(others(2)).toBe("☖３四歩");
     });
   });
 });

@@ -3,25 +3,26 @@
 .play-actions {
   display: flex;
   align-items: center;
-  gap: index.$space-2;
-  margin-right: index.$space-3;
+  gap: index.$space-1;
   background: index.$color-primary-dark;
 
-  @media (max-width: 1150px) {
-    gap: index.$space-1;
-  }
-
-  &__iconBtn {
-    width: var(--dock-btn-w);
+  &__button {
+    flex: none;
+    min-width: var(--dock-btn-w);
     height: var(--dock-btn-h);
+    padding: 0 index.$space-2;
 
-    display: grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: index.$space-1;
 
     border: none;
     border-radius: index.$radius-control;
     background: index.$color-primary-dark;
     color: index.$color-text-muted;
+    font-size: index.$font-body;
+    white-space: nowrap;
 
     cursor: pointer;
     user-select: none;
@@ -34,7 +35,7 @@
     }
 
     &:disabled {
-      opacity: 0.45;
+      color: index.$color-text-disabled;
       cursor: default;
     }
 
@@ -43,9 +44,10 @@
       outline-offset: -2px;
     }
   }
+}
 
-  &__icon {
-    width: 1.8rem;
-    height: 1.8rem;
+@container dock (max-width: 110rem) {
+  .play-actions__label {
+    @include index.visually-hidden;
   }
 }

@@ -9,7 +9,7 @@ const setDisplayConfig = vi.fn<
   ) => Promise<{ success: true; data: undefined } | { success: false; error: string }>
 >(async () => ({ success: true, data: undefined }));
 
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: saved.config, setDisplayConfig }),
 }));
 
@@ -25,6 +25,29 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+describe("作業画面の配置", () => {
+  const checked = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLInputElement>('input[name="workspace-layout"]')]
+      .filter((input) => input.checked)
+      .map((input) => input.value);
+
+  test("設定が無い場合と、知らない値の場合は、標準を選択している", () => {
+    expect(checked(render(<DisplayTab />).container)).toEqual(["standard"]);
+    cleanup();
+
+    saved.config = { workspace_layout: "unknown" };
+    expect(checked(render(<DisplayTab />).container)).toEqual(["standard"]);
+  });
+
+  test("盤を広くするを選ぶと、設定へ書く", () => {
+    render(<DisplayTab />);
+
+    fireEvent.click(screen.getByRole("radio", { name: /盤を広くする/ }));
+
+    expect(setDisplayConfig).toHaveBeenCalledWith({ workspace_layout: "wide-board" });
+  });
+});
 
 describe("設定「表示」タブ", () => {
   test("検討と対局のタブは外せない。理由を隣に出す", () => {

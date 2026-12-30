@@ -11,10 +11,10 @@ const BASELINE: Record<Bucket, number> = {
   spacing: 10,
   elevation: 0,
   motion: 3,
-  family: 4,
+  family: 3,
   "font-weight": 0,
-  indirect: 18,
-  exempt: 12,
+  indirect: 19,
+  exempt: 14,
 };
 
 const TOKEN_SOURCE = join(SRC, "index.scss");

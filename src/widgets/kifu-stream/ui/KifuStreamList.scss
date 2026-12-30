@@ -12,39 +12,55 @@
 
   user-select: none;
   -webkit-user-select: none;
+
+  @media (max-height: 800px) {
+    --kifu-row-h: #{index.$row-height-low};
+  }
+
+  @media (max-height: 760px) {
+    --kifu-row-h: #{index.$row-height-min};
+  }
 }
 
 .kifu__status {
   height: 3.2rem;
-  padding: 0 index.$space-3;
+  padding: 0 index.$space-4;
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
-
+  align-items: baseline;
+  gap: index.$space-2;
   background: index.$color-primary-dark;
-  border-bottom: 1px solid index.$stroke-weak;
+  white-space: nowrap;
 }
 
-.kifu__statusText {
+.kifu__current {
+  margin: 0;
+  font-family: index.$font-heading;
+  font-size: index.$font-section;
+  font-weight: index.$weight-strong;
+  line-height: 3.2rem;
+  color: index.$color-text-primary;
+}
+
+.kifu__total {
   font-size: index.$font-body;
   color: index.$color-text-muted;
-
-  strong {
-    font-family: index.$font-sans;
-    font-weight: index.$weight-strong;
-    color: index.$color-text-primary;
-  }
 }
 
 .kifu__list {
   position: relative;
-  align-self: start;
-  height: round(down, 100%, var(--kifu-row-h));
   min-height: 0;
   overflow: hidden auto;
   container: kifu-list / inline-size;
+  mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
 
   outline: none;
+
+  // 最後の行を、下端の薄い範囲より上までスクロールできるようにする
+  &::after {
+    content: "";
+    display: block;
+    height: 2rem;
+  }
 }
 
 .kifu__empty {

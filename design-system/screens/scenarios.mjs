@@ -38,7 +38,7 @@ async function openEngineFolder(page) {
 }
 
 async function openKifuHeader(page) {
-  await press(page, '[aria-label="棋譜の情報を編集"]');
+  await press(page, '.app-header button:has-text("棋譜の情報")');
   await settle(page, 400);
 }
 
@@ -74,7 +74,7 @@ async function startAnalysis(page) {
 }
 
 async function startGame(page) {
-  await press(page, '[aria-label="対局を始める"]');
+  await press(page, '.app-header button:has-text("対局を始める")');
   await settle(page, 400);
   await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
   await settle(page, 600);
@@ -98,7 +98,7 @@ async function gameTurn(page) {
 }
 
 const clockScene = ({ blackName = '自分', black, white, run, flip = false }) => async (page) => {
-  await press(page, '[aria-label="対局を始める"]');
+  await press(page, '.app-header button:has-text("対局を始める")');
   await settle(page, 400);
   await page.getByLabel('☗先手の名前', { exact: true }).fill(blackName);
   await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
@@ -277,6 +277,23 @@ export const SCENARIOS = [
     }),
   },
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
+  { id: 'wide-analyzing', screen: 'メイン（盤を広くする）', state: '検討中', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
+  { id: 'wide-idle', screen: 'メイン（盤を広くする）', state: '検討していない', fixture: 'normalWideBoard', url: APP, steps: open(MAIN_KIFU, 24) },
+  { id: 'wide-hands', screen: 'メイン（盤を広くする）', state: '持ち駒が多い', fixture: 'handsWideBoard', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
+  {
+    id: 'wide-hands-gote',
+    screen: 'メイン（盤を広くする）',
+    state: '持ち駒が多い・後手視点',
+    fixture: 'handsWideBoard',
+    url: APP,
+    steps: then(open(['持ち駒が多い局面.kif'], 5), async (page) => {
+      await page.locator('[title^="後手視点にする"]').click();
+      await settle(page);
+    }),
+  },
+  { id: 'wide-long', screen: 'メイン（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
+  { id: 'wide-rows', screen: 'メイン（盤を広くする）', state: '行と評価値バー', fixture: 'rowsWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
+  { id: 'wide-clock', screen: 'メイン（盤を広くする）', state: '対局中', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO } }) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'main-windows', screen: 'メイン', state: 'Windows', os: 'windows', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
@@ -574,7 +591,7 @@ export const SCENARIOS = [
       await settle(page, 300);
     }) },
   { id: 'game-start', screen: '対局を始める', state: '今の局面', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), async (page) => {
-      await press(page, '[aria-label="対局を始める"]');
+      await press(page, '.app-header button:has-text("対局を始める")');
       await settle(page, 400);
     }) },
   { id: 'game-start-empty', screen: '対局を始める', state: '棋譜を開いていない', fixture: 'normal', url: modal('game-start') },

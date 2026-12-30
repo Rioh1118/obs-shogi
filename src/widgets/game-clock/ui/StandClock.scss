@@ -87,6 +87,27 @@
     }
   }
 
+  &--inline {
+    container-type: normal;
+    padding: 0 index.$space-2;
+    margin: 0;
+  }
+
+  &--inline &__face {
+    flex-direction: row;
+    align-items: baseline;
+    gap: index.$space-2;
+  }
+
+  &--inline &__main {
+    font-size: index.$font-title;
+    line-height: 1;
+  }
+
+  &--inline &__caption {
+    display: none;
+  }
+
   // WCAG の達成基準 1.4.3 で、太字の24pxは大きい文字に該当して 3:1、18pxは 4.5:1 が必要になる。赤い数字は 4.5:1 を
   // 満たさないので、小さくするのは、時間の桁がある表示だけにする。
   @container (max-width: 12rem) {

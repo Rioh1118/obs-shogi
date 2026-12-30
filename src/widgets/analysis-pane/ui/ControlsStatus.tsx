@@ -40,7 +40,7 @@ export function ControlsStatus({ onOpenSettings }: Props) {
   if (mate.ownsTable) return <MateStatusLabel state={mate.state} />;
   if (refusal) {
     return (
-      <div className="analysis-controls__status">
+      <div className="analysis-controls__status analysis-controls__status--refusal">
         <span className="analysis-controls__status-text" title={refusal}>
           {refusal}
         </span>

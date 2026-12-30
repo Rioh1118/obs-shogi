@@ -22,6 +22,16 @@ function rankRow(kinds: readonly Kind[]): number {
   return 3;
 }
 
+/** 持ち駒を種類ごとに1つにして、強い駒の順に返す。 */
+export function stackHand(pieces: readonly Kind[]): HandItem[] {
+  const counts = new Map<Kind, number>();
+  for (const kind of pieces) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  return ORDER.flatMap((kind) => {
+    const count = counts.get(kind);
+    return count === undefined ? [] : [{ kind, count }];
+  });
+}
+
 /**
  * 持ち駒を、駒台の上から順に、強い駒から4つの行に配置する。
  *
@@ -30,17 +40,14 @@ function rankRow(kinds: readonly Kind[]): number {
  * 行の順序は先手の駒台の順序である。後手の駒台では、呼び出し側が反対の順序にする。
  */
 export function arrangeHand(pieces: readonly Kind[]): { rows: HandRows; isGrouped: boolean } {
-  const counts = new Map<Kind, number>();
-  for (const kind of pieces) counts.set(kind, (counts.get(kind) ?? 0) + 1);
-
-  const kinds = ORDER.filter((kind) => counts.has(kind));
+  const stacks = stackHand(pieces);
+  const kinds = stacks.map(({ kind }) => kind);
   const isGrouped = pieces.length > MAX_SINGLES;
-  const items: HandItem[] = kinds.flatMap((kind) => {
-    const count = counts.get(kind) ?? 0;
-    return isGrouped
-      ? [{ kind, count }]
-      : Array.from({ length: count }, () => ({ kind, count: 1 }));
-  });
+  const items = isGrouped
+    ? stacks
+    : stacks.flatMap(({ kind, count }) =>
+        Array.from({ length: count }, () => ({ kind, count: 1 })),
+      );
 
   const rows: HandRows = [[], [], [], []];
   if (!isGrouped && items.length <= ONE_ROW) {

@@ -172,9 +172,8 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
   return (
     <div className="kifu">
       <div className="kifu__status">
-        <span className="kifu__statusText">
-          手数 <strong>{currentTesuu}</strong>/{totalMoves}
-        </span>
+        <h2 className="kifu__current">{currentTesuu === 0 ? "開始局面" : `${currentTesuu}手目`}</h2>
+        <span className="kifu__total">/ {totalMoves}手</span>
       </div>
 
       <div

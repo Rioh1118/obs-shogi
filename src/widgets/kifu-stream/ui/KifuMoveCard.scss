@@ -6,7 +6,7 @@
   padding-right: index.$space-2;
 
   display: grid;
-  grid-template-columns: 4.4rem minmax(8.8rem, max-content) minmax(0, 1fr);
+  grid-template-columns: 4rem minmax(8rem, max-content) minmax(0, 1fr);
   align-items: center;
 
   color: index.$color-text-primary;
@@ -38,19 +38,14 @@
       border-left: 2px solid index.$color-secondary-dark;
     }
 
-    .kifu-row__num {
-      color: index.$color-text-primary;
-      font-weight: index.$weight-strong;
-    }
-
     .kifu-row__move {
       font-weight: index.$weight-strong;
     }
   }
 
   &--active:has(&__memo) {
-    height: calc(var(--kifu-row-h) * 3);
-    grid-template-rows: var(--kifu-row-h) minmax(0, 1fr);
+    height: auto;
+    grid-template-rows: var(--kifu-row-h) auto;
   }
 
   &__num {
@@ -85,18 +80,18 @@
 
   &__memo {
     grid-column: 2 / -1;
-    align-self: start;
+    margin-bottom: index.$space-1;
     padding-right: index.$space-2;
     font-size: index.$font-body;
-    line-height: 1.7rem;
+    line-height: index.$line-body;
     color: index.$color-text-primary;
     white-space: pre-line;
     overflow-wrap: anywhere;
 
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
     overflow: hidden;
   }
 }
@@ -124,8 +119,9 @@
 }
 
 .kifu-row__fork {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
+  margin-left: auto;
 
   .kifu-row__count {
     display: none;
@@ -136,24 +132,27 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-
-  span + span {
-    margin-left: index.$space-1;
-  }
 }
 
 .kifu-row__comment {
   flex: none;
   margin-left: auto;
 
-  opacity: 0;
-
-  .kifu-row[data-pointed] &,
-  .kifu-row--active &,
-  &:focus-visible,
-  &--open {
-    opacity: 1;
+  .kifu-row__fork + & {
+    margin-left: 0;
   }
+
+  // ポインタを重ねていない行では、変化の表示を行の右端に配置するために、領域を配置しない
+  .kifu-row:not([data-pointed], .kifu-row--active) &:not(&--open, :focus-visible) {
+    position: absolute;
+    right: index.$space-2;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.kifu-row:not(.kifu-row--active) .kifu-row__commentLabel {
+  display: none;
 }
 
 .kifu-row__firstLine {
@@ -166,26 +165,19 @@
   text-overflow: ellipsis;
 }
 
-@container kifu-list (max-width: 25rem) {
-  .kifu-row__others,
-  .kifu-row__firstLine {
+// 1行に両方の文字が入らない幅では、変化を優先して、コメントのボタンをアイコンだけにする
+@container kifu-list (max-width: 36rem) {
+  .kifu-row__fork + .kifu-row__comment .kifu-row__commentLabel {
+    display: none;
+  }
+}
+
+@container kifu-list (max-width: 28rem) {
+  .kifu-row__others {
     display: none;
   }
 
-  .kifu-row__fork {
-    flex: none;
-    margin-left: auto;
-
-    .kifu-row__count {
-      display: inline;
-    }
-  }
-
-  .kifu-row__fork + .kifu-row__comment {
-    margin-left: 0;
-  }
-
-  .kifu-row__comment--written {
-    opacity: 1;
+  .kifu-row__fork .kifu-row__count {
+    display: inline;
   }
 }

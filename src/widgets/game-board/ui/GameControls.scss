@@ -2,8 +2,30 @@
 
 .game-controls {
   flex: none;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
-  border-top: 1px solid index.$stroke-weak;
+  display: flex;
+  align-items: center;
   background: index.$color-primary-dark;
+
+  &__moves {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  &--bar {
+    container: board-bar / inline-size;
+  }
+
+  &--bar &__moves {
+    grid-template-columns: repeat(4, 3.4rem);
+    margin-left: calc(-1 * #{index.$space-2});
+  }
+
+  &__divider {
+    flex: none;
+    height: 1.6rem;
+    margin: 0 index.$space-1;
+    border-left: 1px solid index.$stroke-weak;
+  }
 }

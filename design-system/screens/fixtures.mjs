@@ -617,3 +617,11 @@ export const FIXTURES = {
 const REVEAL_DENIED = { 'plugin:opener|reveal_item_in_dir': 'denied' };
 FIXTURES.revealBroken = { ...FIXTURES.normal, fail: REVEAL_DENIED };
 FIXTURES.revealBrokenLong = { ...FIXTURES.long, fail: { ...FIXTURES.long.fail, ...REVEAL_DENIED } };
+
+for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard']) {
+  const fixture = FIXTURES[name];
+  FIXTURES[`${name}WideBoard`] = {
+    ...fixture,
+    config: { ...fixture.config, workspace_layout: 'wide-board' },
+  };
+}

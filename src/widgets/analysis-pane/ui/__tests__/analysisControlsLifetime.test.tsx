@@ -59,7 +59,7 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => ({
 vi.mock("@/features/board-orientation", () => ({
   useBoardOrientation: () => ({ isGotePov: false, toggle: vi.fn() }),
 }));
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: null, setDisplayConfig: vi.fn() }),
 }));
 

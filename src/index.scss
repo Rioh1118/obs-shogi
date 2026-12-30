@@ -72,14 +72,25 @@ $opacity-wait-floor: ds.$lm-opacity-wait-floor;
 $titlebar-height: 3.8rem;
 
 $row-height: 2.6rem;
+// ウィンドウの高さが800px以下の場合と、760px以下の場合の、行の高さ
+$row-height-low: 2.4rem;
+$row-height-min: 2.2rem;
 $table-head-height: 2.5rem;
 
-$dock-bar-height: 3.8rem;
-$dock-bar-height-low: 3.4rem;
-$dock-button-height: 3rem;
-$dock-button-height-low: 2.8rem;
-$dock-button-width: 3.4rem;
-$dock-button-width-narrow: 3.2rem;
+$candidate-row-height: 2.8rem;
+$candidate-best-height: 3.6rem;
+$candidate-best-height-low: 3.4rem;
+// 読み筋を3行で表示する、最善の候補手の行の高さ
+$candidate-best-height-tall: 6.8rem;
+
+// 盤の上下に配置する、1列の駒台の高さ
+$hand-strip-height: clamp(4.4rem, 6vh, 6rem);
+// 盤のペインの、盤の左右の余白の合計
+$board-pane-pad-x: 3.2rem;
+
+$dock-bar-height: 4rem;
+$dock-button-height: 2.8rem;
+$dock-button-width: 3.2rem;
 $control-hit-coarse: 4.4rem;
 $window-button-size: 1.2rem;
 $window-button-padding: 0.14rem;

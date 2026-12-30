@@ -6,7 +6,7 @@ import {
 } from "@/entities/mate-search";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { canToggleMateSearch } from "@/widgets/analysis-pane/lib/mateSearchToggle";
-import { AnalysisIconButton } from "@/widgets/analysis-pane/ui/AnalysisIconButton";
+import { AnalysisButton } from "@/widgets/analysis-pane/ui/AnalysisButton";
 
 const START_TITLE: Record<MateSearchAvailability, string> = {
   ready: "詰み探索",
@@ -22,7 +22,7 @@ export function MateSearchButton({ currentSfen }: { currentSfen: string | null }
   const label = running ? "詰み探索を中止" : START_TITLE.ready;
 
   return (
-    <AnalysisIconButton
+    <AnalysisButton
       icon={running ? Square : Crown}
       label={label}
       title={

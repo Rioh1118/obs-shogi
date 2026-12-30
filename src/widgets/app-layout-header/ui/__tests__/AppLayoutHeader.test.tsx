@@ -96,14 +96,6 @@ describe("ヘッダの押下", () => {
     expect(screen.getByTitle("サイドバーを開く")).toBeTruthy();
   });
 
-  test("課題局面のボタンは課題局面のモーダルを開く", () => {
-    mount(LOADED);
-
-    fireEvent.click(screen.getByRole("button", { name: "課題局面" }));
-
-    expect(new URLSearchParams(location.search).get("modal")).toBe("study-positions");
-  });
-
   test("設定のボタンは設定のワークスペースのタブを開く", () => {
     mount(LOADED);
 
@@ -114,11 +106,11 @@ describe("ヘッダの押下", () => {
     expect(params.get("tab")).toBe("workspace");
   });
 
-  test("設定の説明に設定のキーを出し、キーの無い課題局面には説明を出さない（AC-K35）", () => {
+  test("設定の説明に設定のキーを出し、キーの無い対局には説明を出さない（AC-K35）", () => {
     mount(LOADED);
 
     expect(screen.getByRole("button", { name: "設定" }).title).toBe("設定（Ctrl+,）");
-    expect(screen.getByRole("button", { name: "課題局面" }).title).toBe("");
+    expect(screen.getByRole("button", { name: "対局を始める" }).title).toBe("");
   });
 
   test("キーを割り当てた操作は、説明にキーを出す", () => {
@@ -127,7 +119,7 @@ describe("ヘッダの押下", () => {
       version: 1,
       entries: [
         { command: "sidebar.toggle", key: "alt+1" },
-        { command: "studyPositions.open", key: "alt+2" },
+        { command: "game.start", key: "alt+2" },
         { command: "guide.open", key: "alt+3" },
       ],
     });
@@ -135,7 +127,7 @@ describe("ヘッダの押下", () => {
 
     const titleOf = (name: string) => screen.getByRole("button", { name }).title;
     expect(titleOf("サイドバーを閉じる")).toBe("サイドバーを閉じる（Alt+1）");
-    expect(titleOf("課題局面")).toBe("課題局面（Alt+2）");
+    expect(titleOf("対局を始める")).toBe("対局を始める（Alt+2）");
     expect(titleOf("ガイド")).toBe("公式サイトの使い方ガイドをブラウザで開く（Alt+3）");
   });
 
@@ -232,9 +224,7 @@ describe("ボタンと同じ働きのキー（macOS）", () => {
     });
     mountWithKeys();
 
-    expect(screen.getByRole("button", { name: "棋譜の情報を編集" }).title).toBe(
-      "棋譜の情報を編集（⌘I）",
-    );
+    expect(screen.getByRole("button", { name: "棋譜の情報" }).title).toBe("棋譜の情報（⌘I）");
     fireEvent.keyDown(document.body, { key: "i", code: "KeyI", metaKey: true });
 
     expect(new URLSearchParams(location.search).get("modal")).toBe("kifu-header");
@@ -294,8 +284,7 @@ describe("棋譜の情報の入口", () => {
   test("ファイル名の右のボタンで、棋譜の情報のダイアログを開く（AC-M1）", () => {
     mount(LOADED);
 
-    const button = screen.getByRole("button", { name: "棋譜の情報を編集" });
-    expect(button.title).toBe("棋譜の情報を編集");
+    const button = screen.getByRole("button", { name: "棋譜の情報" });
     fireEvent.click(button);
 
     expect(new URLSearchParams(location.search).get("modal")).toBe("kifu-header");
@@ -304,16 +293,15 @@ describe("棋譜の情報の入口", () => {
   test("棋譜を開いていなければ、ボタンを出さない（AC-M2）", () => {
     mount(EMPTY);
 
-    expect(screen.queryByRole("button", { name: "棋譜の情報を編集" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "棋譜の情報" })).toBeNull();
   });
 });
 
 describe("対局の入口", () => {
-  test("記号のボタンで、開始のダイアログを開く。棋譜を開いていなくても出す（AC-P1）", () => {
+  test("「対局を始める」で、開始のダイアログを開く。棋譜を開いていなくても出す（AC-P1）", () => {
     mount(EMPTY);
 
     const button = screen.getByRole("button", { name: "対局を始める" });
-    expect(button.title).toBe("対局を始める");
     fireEvent.click(button);
 
     expect(new URLSearchParams(location.search).get("modal")).toBe("game-start");

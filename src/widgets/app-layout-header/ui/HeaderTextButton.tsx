@@ -7,11 +7,11 @@ type Props = {
   label: string;
   /** ツールチップの文。省略した場合は、キーの割り当てがある間だけ、`label` とキーを表示する */
   description?: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   onClick: () => void;
 };
 
-/** アイコンと名前を表示するボタン。 */
+/** 名前を表示するボタン。 */
 export function HeaderTextButton({ command, label, description, icon: Icon, onClick }: Props) {
   const key = useCommandKey(command);
   const hasTooltip = description !== undefined || key !== null;
@@ -23,7 +23,7 @@ export function HeaderTextButton({ command, label, description, icon: Icon, onCl
       title={hasTooltip ? withKey(description ?? label, key) : undefined}
       onClick={onClick}
     >
-      <Icon size={15} aria-hidden="true" />
+      {Icon && <Icon size={16} aria-hidden="true" />}
       {label}
     </button>
   );

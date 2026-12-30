@@ -44,11 +44,7 @@ vi.mock("@/widgets/app-layout-header/ui/AppLayoutHeader", () => empty);
 vi.mock("@/widgets/game-board/ui/Hand", () => empty);
 vi.mock("@/widgets/game-board/ui/GameControls", () => controls);
 vi.mock("@/widgets/analysis-pane/ui/AnalysisControls", () => empty);
-vi.mock("@/widgets/analysis-pane/ui/AnalysisStats", () => {
-  const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/widgets/analysis-pane/ui/AnalysisStats");
-});
-vi.mock("@/entities/app-config", () => ({
+vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({ config: null, setDisplayConfig: vi.fn() }),
 }));
 vi.mock("@/widgets/kifu-stream/ui/KifuStreamList", () => mockThrowing("kifu", "kifu"));

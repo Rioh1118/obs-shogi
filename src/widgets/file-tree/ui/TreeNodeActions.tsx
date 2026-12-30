@@ -26,14 +26,14 @@ export default function TreeNodeActions({ dirPath }: { dirPath: string }) {
         title="新しいファイルを作成"
         ariaLabel="新しいファイルを作成"
       >
-        <FilePlus2 size={14} />
+        <FilePlus2 size={16} />
       </IconButton>
       <IconButton
         onClick={handleCreateDirectory}
         title="新しいフォルダを作成"
         ariaLabel="新しいフォルダを作成"
       >
-        <FolderPlus size={14} />
+        <FolderPlus size={16} />
       </IconButton>
     </>
   );

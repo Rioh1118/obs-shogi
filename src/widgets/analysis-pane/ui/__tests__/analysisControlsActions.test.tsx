@@ -26,6 +26,15 @@ const status = { value: "standing-by" as EngineStatus };
 const bookmarked = { value: false };
 const mate = { availability: "unset" as "unset" | "ready" };
 
+const config = { current: null as Record<string, unknown> | null };
+vi.mock("@/entities/app-config/model/useAppConfig", () => {
+  const mocked = {
+    useAppConfig: (() => ({
+      config: config.current,
+    })) as unknown as typeof import("@/entities/app-config/model/useAppConfig").useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config/model/useAppConfig");
+});
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
   const mocked = {
     useMateSearch: () => ({
@@ -104,6 +113,7 @@ async function press(element: HTMLElement) {
 }
 
 beforeEach(() => {
+  config.current = null;
   analysis.state = { isAnalyzing: false, starting: false, stopping: false };
   analysis.startAnalysis.mockClear();
   analysis.stopAnalysis.mockClear();
@@ -214,14 +224,14 @@ describe("▶ と ■", () => {
 
 describe("次の一手の置き場所", () => {
   const order = (container: HTMLElement) =>
-    [...container.querySelectorAll(".analysis-controls__actions button")].map(
+    [...container.querySelectorAll(".analysis-controls__group button")].map(
       (button) => button.getAttribute("title")?.replace(/（.+）$/, "") ?? button.textContent,
     );
 
-  test("▶ は、向きと詰み探索の間に出る", () => {
+  test("検討を開始するボタンは、詰み探索の前に出る", () => {
     const { container } = mount();
 
-    expect(order(container)[1]).toBe("検討を開始");
+    expect(order(container)[0]).toBe("検討を開始");
   });
 
   test("語のボタンは、操作の左端に1つだけ出る", () => {
@@ -230,7 +240,7 @@ describe("次の一手の置き場所", () => {
 
     expect(order(container)[0]).toBe("再起動");
     expect(order(container).filter((name) => name === "再起動")).toHaveLength(1);
-    expect(order(container)).toContain("後手視点にする");
+    expect(screen.getByTitle(keyed("後手視点にする"))).toBeTruthy();
   });
 });
 
@@ -255,6 +265,18 @@ describe("起動の失敗のボタン", () => {
     mount();
 
     expect(screen.getByRole("button", { name: "起動失敗" })).toBeTruthy();
+  });
+});
+
+describe("盤を広くする配置", () => {
+  test("検討の操作だけを出し、詰み探索と局面の道具は出さない", () => {
+    config.current = { workspace_layout: "wide-board" };
+    mount();
+
+    expect(screen.getByTitle(keyed("検討を開始"))).toBeTruthy();
+    expect(screen.queryByTitle(/詰み探索/)).toBeNull();
+    expect(screen.queryByTitle(keyed("局面検索"))).toBeNull();
+    expect(screen.queryByTitle(keyed("後手視点にする"))).toBeNull();
   });
 });
 
@@ -285,15 +307,6 @@ describe("局面の道具と設定", () => {
     mount();
 
     expect(screen.getByTitle(keyed("課題局面を編集")).getAttribute("aria-pressed")).toBe("true");
-  });
-
-  test("エンジン管理を押すと、エンジンのタブで設定を開く", async () => {
-    const { params } = mount();
-
-    await press(screen.getByTitle(keyed("エンジン管理")));
-
-    expect(params().get("modal")).toBe("settings");
-    expect(params().get("tab")).toBe("engine");
   });
 
   test("向きのボタンは盤を後手視点にし、もう一度押すと戻す", async () => {

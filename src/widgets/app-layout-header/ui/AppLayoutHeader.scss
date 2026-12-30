@@ -38,8 +38,8 @@
 
   &__mark {
     display: block;
-    width: 1.6rem;
-    height: auto;
+    width: auto;
+    height: 2rem;
   }
 
   &__doc {
@@ -50,6 +50,7 @@
     padding-left: index.$space-4;
     display: flex;
     align-items: center;
+    gap: index.$space-1;
     border-left: 1px solid index.$stroke-weak;
   }
 
@@ -67,25 +68,6 @@
     }
   }
 
-  &__edit {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 2.4rem;
-    height: 2.4rem;
-    margin-left: index.$space-2;
-    border: 0;
-    border-radius: index.$radius-control;
-    background: index.$color-primary-dark;
-    color: index.$color-text-muted;
-    cursor: pointer;
-
-    &:hover {
-      background: index.$surface-hover;
-      color: index.$color-text-primary;
-    }
-  }
-
   &__actions {
     flex: none;
     display: flex;
@@ -94,6 +76,7 @@
   }
 
   &__action {
+    flex: none;
     display: inline-flex;
     align-items: center;
     gap: index.$space-2;

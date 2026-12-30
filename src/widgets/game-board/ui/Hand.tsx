@@ -4,7 +4,7 @@ import { standMark } from "@/entities/position/lib/boardMarks";
 import { handAreaMarker } from "@/features/clear-board-selection";
 import { useTrialRearrange } from "@/features/trial-board";
 import { Color, type Kind } from "@/shared/lib/shogi/values";
-import { arrangeHand, numberPieces } from "@/widgets/game-board/lib/arrangeHand";
+import { arrangeHand, numberPieces, stackHand } from "@/widgets/game-board/lib/arrangeHand";
 import HandPiece from "@/widgets/game-board/ui/HandPiece";
 import "@/widgets/game-board/ui/Hand.scss";
 
@@ -12,7 +12,13 @@ function isOnPiece(target: EventTarget): boolean {
   return target instanceof Element && target.closest('[data-hand-piece="true"]') !== null;
 }
 
-function Hand({ isSente }: { isSente: boolean }) {
+type Props = {
+  isSente: boolean;
+  /** `stand` は盤の横の駒台、`strip` は盤の上下の、1列の駒台である。 */
+  form?: "stand" | "strip";
+};
+
+function Hand({ isSente, form = "stand" }: Props) {
   const { state, view, selectHand, clearSelection } = useGame();
   const rearrange = useTrialRearrange();
   const [pressed, setPressed] = useState<{ kind: Kind; nth: number } | null>(null);
@@ -20,10 +26,13 @@ function Hand({ isSente }: { isSente: boolean }) {
   const color = isSente ? Color.Black : Color.White;
   const handPieces = view.pieces?.hands[color];
   const { rows, isGrouped } = useMemo(() => {
+    if (form === "strip") {
+      return { rows: numberPieces([stackHand(handPieces ?? [])]), isGrouped: true };
+    }
     const arranged = arrangeHand(handPieces ?? []);
     const topToBottom = isSente ? arranged.rows : [...arranged.rows].reverse();
     return { rows: numberPieces(topToBottom), isGrouped: arranged.isGrouped };
-  }, [handPieces, isSente]);
+  }, [handPieces, isSente, form]);
 
   const { selectedPosition } = state;
   const selectedKind =
@@ -63,6 +72,7 @@ function Hand({ isSente }: { isSente: boolean }) {
       className={[
         "hand-container",
         isSente ? "player-hand" : "opponent-hand",
+        form === "strip" && "hand-container--strip",
         isGrouped && "hand-container--grouped",
         mark?.drop && "hand-container--drop",
         mark?.dest && "hand-container--dest",

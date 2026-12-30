@@ -4,7 +4,8 @@
 .game-board {
   --hand-ratio: 0.295;
   --board-gap: 1.4rem;
-  --board-pad: 1.6rem;
+  --board-pad: #{index.$space-2};
+  --strip: #{index.$hand-strip-height};
 
   width: 100%;
   height: 100%;
@@ -16,7 +17,7 @@
 
   &__cluster {
     --bw: min(
-      (100cqw - 2 * var(--board-pad) - 2 * var(--board-gap)) / (1 + 2 * var(--hand-ratio)),
+      (100cqw - #{index.$board-pane-pad-x} - 2 * var(--board-gap)) / (1 + 2 * var(--hand-ratio)),
       (100cqh - 2 * var(--board-pad)) / #{geo.board-inv-aspect()}
     );
     --cell: calc(var(--bw) * 0.102);
@@ -76,5 +77,66 @@
     &:empty {
       display: none;
     }
+  }
+
+  &--stacked &__cluster {
+    --bw: min(
+      100cqw - #{index.$board-pane-pad-x},
+      (100cqh - 2 * var(--strip) - 3 * #{index.$space-1}) / #{geo.board-inv-aspect()}
+    );
+    --free: 0px;
+
+    grid-template-columns: var(--bw);
+    row-gap: index.$space-1;
+  }
+
+  &--stacked &__hand {
+    height: var(--strip);
+    display: grid;
+    grid-template:
+      "name hand" max-content
+      "aside hand" max-content / minmax(0, 1fr) 65.34%;
+    align-content: center;
+    align-items: center;
+    gap: 0 index.$space-3;
+
+    .hand-header {
+      grid-area: name;
+      width: auto;
+      min-width: 0;
+      max-height: var(--strip);
+      flex-direction: row;
+      column-gap: index.$space-2;
+      overflow: hidden;
+    }
+
+    .hand-header__name {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+
+    .hand-container {
+      grid-area: hand;
+    }
+  }
+
+  // 時計を表示している間は、名前と時計を1行ずつにする
+  &--stacked &__hand:has(.stand-clock) .hand-header__name {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+
+  &--stacked &__aside {
+    grid-area: aside;
+    margin: 0;
+  }
+
+  &--stacked#{&}--rotated &__hand {
+    grid-template:
+      "hand aside" max-content
+      "hand name" max-content / 65.34% minmax(0, 1fr);
   }
 }
