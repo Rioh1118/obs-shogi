@@ -6,7 +6,7 @@ import { codeOf } from "@/__tests__/sourceText";
 
 const MOVERS = ["updateParams", "openModal", "closeModal"] as const;
 
-const MIN_SCANNED = 8;
+const MIN_SCANNED = 6;
 
 const SELF = "src/__tests__/urlTransitionOnce.test.ts";
 

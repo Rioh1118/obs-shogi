@@ -2,33 +2,20 @@
 
 .kifu-import__summary {
   margin: 0;
-  padding: index.$space-2 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(28rem, 1fr));
-  gap: index.$space-2 index.$space-5;
-
-  border-top: 1px solid index.$stroke-weak;
-  border-bottom: 1px solid index.$stroke-weak;
-  background: index.$color-primary-dark;
-  color: index.$color-text-primary;
 }
 
 .kifu-import__fact {
-  min-width: 0;
   display: grid;
-  grid-template-columns: 9.6rem minmax(0, 1fr);
-  gap: index.$space-2;
-  align-items: baseline;
+  grid-template-columns: 7.2rem minmax(0, 1fr);
+  gap: index.$space-3;
   background: index.$color-primary-dark;
 
   dt {
-    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   dd {
     margin: 0;
-    font-size: index.$font-body;
     color: index.$color-text-primary;
     overflow-wrap: anywhere;
   }

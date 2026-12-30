@@ -24,14 +24,8 @@
 
     &--horizontal {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-      gap: index.$space-3;
-
-      .form__field {
-        flex: 1;
-        display: inline-flex;
-        flex-direction: column;
-      }
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: index.$space-4;
     }
   }
 
@@ -63,6 +57,20 @@
     &::placeholder {
       color: index.$color-text-muted;
     }
+
+    &[aria-invalid="true"] {
+      border-color: index.$color-danger;
+    }
+  }
+
+  &__problem {
+    margin: index.$space-1 0 0;
+    font-size: index.$font-body;
+    line-height: index.$line-body;
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
   }
 
   &__textarea {

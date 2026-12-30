@@ -1,10 +1,8 @@
 import type { Color } from "@/shared/lib/shogi/values";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import {
-  HAND_KINDS,
   canDropOn,
   canSendToHand,
-  handCount,
   pieceAt,
   type Square,
 } from "@/entities/position/lib/positionDraft";
@@ -69,8 +67,7 @@ export function squareMark(
  * 開始局面の作成で、`color` の駒台に付ける表示を返す。
  *
  * - `drop`: 選択している駒の移動先になる
- * - `blocked`: 押しても何も変わらない。`drop` の否定ではなく、駒を選択していない場合は、持ち
- *   駒があると両方が `false` になる
+ * - `blocked`: 選択している駒を移動できない。駒を選択していない場合は `false` である
  * - `dest`: `hovered` の升を押すと、その升の駒がこの駒台に移動する
  */
 export function standMark(
@@ -82,10 +79,7 @@ export function standMark(
   const preview = overlapPreview(state, held, hovered);
   const dest = preview !== null && !preview.swaps && preview.moving === color;
 
-  if (held === null) {
-    const empty = HAND_KINDS.every((kind) => handCount(state, color, kind) === 0);
-    return { drop: false, blocked: empty, dest };
-  }
+  if (held === null) return { drop: false, blocked: false, dest };
 
   if (held.from === "square") {
     const piece = pieceAt(state, held.sq);

@@ -9,7 +9,10 @@ export default function CreateFileModal() {
       <CreateFileDialog
         initialDir={params.dir}
         initialTab={params.tab === "import" ? "import" : "board"}
-        closeModal={closeModal}
+        initialSfen={params.sfen}
+        backTo={params.returnTo === "study-positions" ? "課題局面" : undefined}
+        onBack={() => closeModal()}
+        onDone={() => closeModal({ skipReturn: true })}
       />
     )
   );

@@ -2,17 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { FileConflictRequest } from "@/entities/file-tree";
 import { conflictKey, describeConflict } from "@/features/file-conflict/lib/describeConflict";
 
-const CREATE_FILE: FileConflictRequest = {
-  kind: "create_file",
-  parentPath: "/w",
-  options: {
-    fileName: "a.kif",
-    format: "kif",
-    gameInfo: {},
-    initialPosition: { preset: "HIRATE" },
-  },
-};
-
 const row = (request: FileConflictRequest) => {
   const { title, submitLabel, action, noun, requestedName, source, destination } =
     describeConflict(request);
@@ -21,22 +10,6 @@ const row = (request: FileConflictRequest) => {
 
 describe("describeConflict", () => {
   test.each<[FileConflictRequest, (string | null)[]]>([
-    [
-      CREATE_FILE,
-      ["同名のファイルが既に存在します", "名前を変更", "作成", "ファイル", "a.kif", null, "/w"],
-    ],
-    [
-      { kind: "import_file", parentPath: "/w", fileName: "b.kif", rawContent: "" },
-      [
-        "同名のファイルが既に存在します",
-        "名前を変更",
-        "インポート",
-        "ファイル",
-        "b.kif",
-        null,
-        "/w",
-      ],
-    ],
     [
       { kind: "create_directory", parentPath: "/w", dirName: "研究" },
       [

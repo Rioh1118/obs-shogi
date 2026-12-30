@@ -88,9 +88,9 @@ describe("沈める", () => {
     expect(stand(Color.White).classList.contains("pos-editor__stand--blocked")).toBe(true);
   });
 
-  test("空の駒台は、掴んでいなくても沈む", () => {
+  test("駒を選択していない場合は、空の駒台を薄くしない", () => {
     render(<EditorInModal />);
-    expect(stand(Color.Black).classList.contains("pos-editor__stand--blocked")).toBe(true);
+    expect(stand(Color.Black).classList.contains("pos-editor__stand--blocked")).toBe(false);
   });
 });
 

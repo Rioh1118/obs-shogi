@@ -1,0 +1,15 @@
+@use "@/index.scss" as index;
+
+.form__segment {
+  @include index.segment;
+  align-self: flex-start;
+}
+
+.form__segment-item {
+  font-family: inherit;
+  @include index.segment-item;
+
+  &.is-on {
+    @include index.segment-item-on;
+  }
+}

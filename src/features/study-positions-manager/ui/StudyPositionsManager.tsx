@@ -147,7 +147,7 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
                   onExpand: () => setExpandedId(shown.id),
                 })}
                 onCreateKifu={() =>
-                  openModal("sfen-kifu-create", { sfen: shown.sfen, returnTo: "study-positions" })
+                  openModal("create-file", { sfen: shown.sfen, returnTo: "study-positions" })
                 }
                 onEdit={() => setEditingId(shown.id)}
                 onEditClose={closeEdit}

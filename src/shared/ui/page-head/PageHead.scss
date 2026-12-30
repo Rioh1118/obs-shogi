@@ -37,4 +37,8 @@
     font-weight: index.$weight-strong;
     line-height: index.$line-title;
   }
+
+  &__aside {
+    margin-left: auto;
+  }
 }

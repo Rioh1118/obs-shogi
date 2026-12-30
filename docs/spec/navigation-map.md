@@ -17,19 +17,18 @@
 
 ## モーダル
 
-`AppModalLayer` は、10個のモーダルとダイアログのコンポーネントを、開いているかどうかに関係なく、常にマウントする。それぞれのコンポーネントが、開く条件を判定して、閉じている間は何も描画しない。そのため、コンポーネントの中の状態は、閉じても残る。残さない状態を破棄する方法は、コンポーネントごとに異なる。
+`AppModalLayer` は、9個のモーダルとダイアログのコンポーネントを、開いているかどうかに関係なく、常にマウントする。それぞれのコンポーネントが、開く条件を判定して、閉じている間は何も描画しない。そのため、コンポーネントの中の状態は、閉じても残る。残さない状態を破棄する方法は、コンポーネントごとに異なる。
 
-- 内容のコンポーネントを、開いている間だけマウントする: 設定、棋譜の作成、課題局面からの棋譜の作成、棋譜検索、対局の開始
+- 内容のコンポーネントを、開いている間だけマウントする: 設定、棋譜の作成、棋譜検索、対局の開始
 - 開いた時点で、入力欄の値を設定し直す: 棋譜の情報
 - 内容のコンポーネントを、開いている間と、`returnTo` がそのモーダルを指す間だけマウントする: 課題局面の一覧。他のモーダルを開いて戻るまで、絞り込みの条件と選択を残すためである
 
-10個の内訳は次のとおりである。
+9個の内訳は次のとおりである。
 
-- URL の `modal=` で開くモーダル: 7個。値は `ModalType` が定義する
+- URL の `modal=` で開くモーダル: 6個。値は `ModalType` が定義する
   - `settings`: 設定（`docs/spec/screens/settings.md`）
   - `create-file`: 棋譜の作成（`docs/spec/screens/create-file.md`）
   - `study-positions`: 課題局面の一覧（`docs/spec/screens/study-positions.md`）
-  - `sfen-kifu-create`: 課題局面からの棋譜の作成（`docs/spec/screens/create-file.md`）
   - `file-search`: 棋譜検索（`docs/spec/screens/file-search.md`）
   - `kifu-header`: 棋譜の情報（`docs/spec/features/kifu-metadata.md`）
   - `game-start`: 対局の開始（`docs/spec/features/game-play.md`）
@@ -61,7 +60,7 @@ URL で開くモーダルを追加する場合は、`ModalType` に値を追加�
 - `modal`: 開いているモーダルまたはパネル。値は `ModalType` である
 - `tab`: 設定のモーダルのタブ（`engine`、`display`、`keybindings`、`workspace`、`update`）と、棋譜の作成のモーダルのタブ（`create`、`import`）。値は `TabType` である
 - `dir`: 棋譜の作成のモーダルの、保存先のフォルダ
-- `sfen`: 局面検索と、課題局面からの棋譜の作成が使用する局面
+- `sfen`: 局面検索、課題局面の登録、棋譜の作成が使用する局面
 - `returnTo`: モーダルを閉じたときに開くモーダル。値は `ModalType` である
 - `pov`: 盤の向き。値は `gote` だけである。値がない場合は、先手を手前に表示する
 - `dock`: ドックで表示しているビュー。値は `analysis`、`book`、`play`、`trend` である（`DockViewType`）
@@ -75,7 +74,7 @@ URL で開くモーダルを追加する場合は、`ModalType` に値を追加�
 
 ### `returnTo`
 
-課題局面の一覧から、課題局面からの棋譜の作成を開く場合は、`returnTo=study-positions` を付ける。
+課題局面の一覧から、棋譜の作成を開く場合は、`returnTo=study-positions` を付ける。
 
 - `closeModal` は、`returnTo` がある場合に、`returnTo` のモーダルを開く
 - 結果を確定して閉じる場合（例: 局面検索でヒットを開く）は、`closeModal({ skipReturn: true })` を呼び出して、`returnTo` のモーダルを開かないで閉じる

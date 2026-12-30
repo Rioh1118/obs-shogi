@@ -12,9 +12,9 @@ vi.mock("@/shared/ui/Modal", () => ({
 function conflictFor(fileName: string): FileConflictState {
   return {
     request: {
-      kind: "create_file",
-      parentPath: "/root",
-      options: { fileName, format: "kif", gameInfo: {}, initialPosition: { preset: "HIRATE" } },
+      kind: "rename_file",
+      path: "/root/old.kif",
+      newName: fileName,
     },
     error: {
       code: "already_exists",
@@ -43,12 +43,13 @@ describe("FileConflictDialog", () => {
     );
 
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
-      "同名のファイルが既に存在します",
+      "変更先のファイル名が既に使われています",
     );
     expect(meta()).toEqual([
-      ["操作", "作成"],
+      ["操作", "名前変更"],
       ["種別", "ファイル"],
       ["入力した名前", "a.kif"],
+      ["元の項目", "/root/old.kif"],
       ["保存先 / 移動先", "/root"],
       ["既に存在する項目", "/root/a.kif"],
     ]);
@@ -103,14 +104,9 @@ describe("FileConflictDialog", () => {
     const other: FileConflictState = {
       ...conflictFor("c.kif"),
       request: {
-        kind: "create_file",
-        parentPath: "/root/研究",
-        options: {
-          fileName: "c.kif",
-          format: "kif",
-          gameInfo: {},
-          initialPosition: { preset: "HIRATE" },
-        },
+        kind: "rename_file",
+        path: "/root/研究/old.kif",
+        newName: "c.kif",
       },
     };
     rerender(<FileConflictDialog conflict={other} onCancel={vi.fn()} onSubmitRename={vi.fn()} />);

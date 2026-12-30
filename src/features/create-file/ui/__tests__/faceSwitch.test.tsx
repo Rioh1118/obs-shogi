@@ -4,14 +4,19 @@ import { render, screen, cleanup, fireEvent, act, within } from "@testing-librar
 import { pendingWork } from "@/shared/lib/pendingWork";
 
 const closeModal = vi.fn();
-const params: { modal?: string; dir?: string; tab?: string } = { modal: "create-file" };
+const params: { modal?: string; dir?: string; tab?: string; sfen?: string; returnTo?: string } = {
+  modal: "create-file",
+};
 
 vi.mock("@/shared/lib/router/useURLParams", () => ({
   useURLParams: () => ({ params, closeModal }),
 }));
 
+const STUDY_SFEN = "4k4/9/9/9/9/9/9/9/4K4 w G 1";
+const studyPositions = [{ id: "s1", sfen: STUDY_SFEN, label: "入玉", tags: [] }];
+
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => ({
-  useStudyPositions: () => ({ state: { positions: [] } }),
+  useStudyPositions: () => ({ state: { positions: studyPositions } }),
 }));
 
 const createNewFile = vi.fn();
@@ -64,6 +69,8 @@ beforeEach(() => {
   params.modal = "create-file";
   params.tab = undefined;
   params.dir = undefined;
+  params.sfen = undefined;
+  params.returnTo = undefined;
   closeModal.mockReset();
   createNewFile.mockReset();
   createNewFile.mockResolvedValue({ success: true });
@@ -100,7 +107,7 @@ function makeDirty() {
   expect(hasPiece(7, 7)).toBe(false);
 }
 
-test("どちらのタブでも、下の行は「キャンセル」「作成」の順", () => {
+test("どちらのタブでも、下の行は「キャンセル」「作成して開く」の順", () => {
   render(<CreateFileModal />);
 
   expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("棋譜を作成");
@@ -108,8 +115,8 @@ test("どちらのタブでも、下の行は「キャンセル」「作成」�
     [...foot.querySelectorAll("button")].map((b) => b.textContent),
   );
   expect(feet).toEqual([
-    ["キャンセル", "作成"],
-    ["キャンセル", "作成"],
+    ["キャンセル", "作成して開く"],
+    ["キャンセル", "作成して開く"],
   ]);
 });
 
@@ -118,8 +125,8 @@ describe("タブの切り替え（X9）", () => {
     render(<CreateFileModal />);
     makeDirty();
 
-    fireEvent.click(tab("インポート"));
-    fireEvent.click(tab("作成"));
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.click(tab("新しく作成"));
 
     expect(hasPiece(7, 6)).toBe(true);
     expect(hasPiece(7, 7)).toBe(false);
@@ -130,8 +137,8 @@ describe("タブの切り替え（X9）", () => {
     fireEvent.click(square(7, 7));
     expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
 
-    fireEvent.click(tab("インポート"));
-    fireEvent.click(tab("作成"));
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.click(tab("新しく作成"));
 
     expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(false);
   });
@@ -139,11 +146,11 @@ describe("タブの切り替え（X9）", () => {
   test("課題局面のパネルを出したままタブを往復しても、戻り先は盤", () => {
     render(<CreateFileModal />);
     fireEvent.change(boardFace().getByLabelText("ファイル名"), { target: { value: "45角戦法" } });
-    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
     expect(screen.getByRole("button", { name: "戻る" })).toBeTruthy();
 
-    fireEvent.click(tab("インポート"));
-    fireEvent.click(tab("作成"));
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.click(tab("新しく作成"));
 
     expect(screen.queryByRole("button", { name: "戻る" })).toBeNull();
     expect(hasPiece(7, 7)).toBe(true);
@@ -152,22 +159,22 @@ describe("タブの切り替え（X9）", () => {
 
   test("閉じて開き直すと、パネルは盤から始まる", () => {
     const { rerender } = render(<CreateFileModal />);
-    fireEvent.click(tab("インポート"));
+    fireEvent.click(tab("テキストから取り込む"));
 
     params.modal = undefined;
     rerender(<CreateFileModal />);
     params.modal = "create-file";
     rerender(<CreateFileModal />);
 
-    expect(tab("作成").getAttribute("aria-selected")).toBe("true");
+    expect(tab("新しく作成").getAttribute("aria-selected")).toBe("true");
   });
 });
 
 const KIF_TEXT = "手数----指手---------消費時間--\n   1 ７六歩(77)   ( 0:00/00:00:00)\n";
 
 function fillImport() {
-  fireEvent.click(tab("インポート"));
-  fireEvent.change(importFace().getByLabelText("棋譜テキスト"), { target: { value: KIF_TEXT } });
+  fireEvent.click(tab("テキストから取り込む"));
+  fireEvent.change(importFace().getByLabelText("棋譜のテキスト"), { target: { value: KIF_TEXT } });
   fireEvent.change(importFace().getByLabelText("ファイル名"), { target: { value: "研究" } });
 }
 
@@ -181,17 +188,17 @@ describe("インポートのタブから閉じる", () => {
   test("組みかけを持ったまま「キャンセル」を押すと確認が出る", () => {
     render(<CreateFileModal />);
     makeDirty();
-    fireEvent.click(tab("インポート"));
+    fireEvent.click(tab("テキストから取り込む"));
 
     fireEvent.click(importFace().getByRole("button", { name: "キャンセル" }));
 
-    expect(screen.getByText("組んだ局面は保存されません。")).toBeTruthy();
+    expect(screen.getByText("組んだ局面と、入力した内容がなくなります。")).toBeTruthy();
     expect(closeModal).not.toHaveBeenCalled();
   });
 
   test("捨てるものが無ければ、そのまま閉じる", () => {
     render(<CreateFileModal />);
-    fireEvent.click(tab("インポート"));
+    fireEvent.click(tab("テキストから取り込む"));
 
     fireEvent.click(importFace().getByRole("button", { name: "キャンセル" }));
 
@@ -200,48 +207,58 @@ describe("インポートのタブから閉じる", () => {
 
   test("棋譜を貼ったまま閉じようとすると確認が出る", () => {
     render(<CreateFileModal />);
-    fireEvent.click(tab("インポート"));
-    fireEvent.change(importFace().getByLabelText("棋譜テキスト"), { target: { value: KIF_TEXT } });
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.change(importFace().getByLabelText("棋譜のテキスト"), {
+      target: { value: KIF_TEXT },
+    });
 
     fireEvent.click(importFace().getByRole("button", { name: "キャンセル" }));
 
-    expect(screen.getByText("貼った棋譜は保存されません。")).toBeTruthy();
+    expect(screen.getByText("貼り付けたテキストと、入力した内容がなくなります。")).toBeTruthy();
     expect(closeModal).not.toHaveBeenCalled();
   });
 
   test("貼った棋譜は、盤のパネルから Esc で閉じようとしても数える", () => {
     render(<CreateFileModal />);
-    fireEvent.click(tab("インポート"));
-    fireEvent.change(importFace().getByLabelText("棋譜テキスト"), { target: { value: KIF_TEXT } });
-    fireEvent.click(tab("作成"));
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.change(importFace().getByLabelText("棋譜のテキスト"), {
+      target: { value: KIF_TEXT },
+    });
+    fireEvent.click(tab("新しく作成"));
 
     fireEvent.keyDown(document, { key: "Escape" });
 
-    expect(screen.getByText("貼った棋譜は保存されません。")).toBeTruthy();
+    expect(screen.getByText("貼り付けたテキストと、入力した内容がなくなります。")).toBeTruthy();
     expect(closeModal).not.toHaveBeenCalled();
   });
 
   test("両方あるときは両方を名指す", () => {
     render(<CreateFileModal />);
     makeDirty();
-    fireEvent.click(tab("インポート"));
-    fireEvent.change(importFace().getByLabelText("棋譜テキスト"), { target: { value: KIF_TEXT } });
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.change(importFace().getByLabelText("棋譜のテキスト"), {
+      target: { value: KIF_TEXT },
+    });
 
     fireEvent.click(importFace().getByRole("button", { name: "キャンセル" }));
 
-    expect(screen.getByText("組んだ局面と貼った棋譜は保存されません。")).toBeTruthy();
+    expect(
+      screen.getByText("組んだ局面と貼り付けたテキストと、入力した内容がなくなります。"),
+    ).toBeTruthy();
   });
 
-  test("「閉じない」なら、貼ったものは残る", () => {
+  test("「作成を続ける」なら、貼ったものは残る", () => {
     render(<CreateFileModal />);
-    fireEvent.click(tab("インポート"));
-    fireEvent.change(importFace().getByLabelText("棋譜テキスト"), { target: { value: KIF_TEXT } });
+    fireEvent.click(tab("テキストから取り込む"));
+    fireEvent.change(importFace().getByLabelText("棋譜のテキスト"), {
+      target: { value: KIF_TEXT },
+    });
     fireEvent.click(importFace().getByRole("button", { name: "キャンセル" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "閉じない" }));
+    fireEvent.click(screen.getByRole("button", { name: "作成を続ける" }));
 
     expect(closeModal).not.toHaveBeenCalled();
-    expect(importFace().getByLabelText<HTMLTextAreaElement>("棋譜テキスト").value).toBe(KIF_TEXT);
+    expect(importFace().getByLabelText<HTMLTextAreaElement>("棋譜のテキスト").value).toBe(KIF_TEXT);
   });
 
   test("インポートのタブへ移ると、貼り付け欄に焦点が入る", async () => {
@@ -252,7 +269,7 @@ describe("インポートのタブから閉じる", () => {
     await frame();
     expect(document.activeElement?.id).not.toBe("kifu-import-raw");
 
-    fireEvent.click(tab("インポート"));
+    fireEvent.click(tab("テキストから取り込む"));
     await frame();
     expect(document.activeElement?.id).toBe("kifu-import-raw");
   });
@@ -275,14 +292,14 @@ describe("作成中（W）", () => {
       fireEvent.submit(form);
     });
 
-    expect((tab("インポート") as HTMLButtonElement).disabled).toBe(true);
-    expect(tab("インポート").title).toBe("作成中は切り替えられません");
+    expect((tab("テキストから取り込む") as HTMLButtonElement).disabled).toBe(true);
+    expect(tab("テキストから取り込む").title).toBe("作成中は切り替えられません");
     expect(document.querySelector(".pos-editor__main")?.hasAttribute("inert")).toBe(true);
 
     await act(async () => {
       finish({ success: true });
     });
-    expect((tab("インポート") as HTMLButtonElement).disabled).toBe(false);
+    expect((tab("テキストから取り込む") as HTMLButtonElement).disabled).toBe(false);
   });
 
   test("インポートの側で送信中も、タブが沈み Esc で閉じない", async () => {
@@ -299,10 +316,10 @@ describe("作成中（W）", () => {
       fireEvent.submit(importForm());
     });
 
-    expect((tab("作成") as HTMLButtonElement).disabled).toBe(true);
+    expect((tab("新しく作成") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(closeModal).not.toHaveBeenCalled();
-    expect(screen.queryByText(/保存されません/)).toBeNull();
+    expect(screen.queryByText(/なくなります/)).toBeNull();
 
     await act(async () => {
       finish({ success: true });
@@ -323,8 +340,8 @@ describe("作成中（W）", () => {
 
 describe("ラベルと欄", () => {
   test.each([
-    [".kifu-import", ["棋譜テキスト", "ファイル名", "形式", "保存先"]],
-    [".pos-editor", ["ファイル名", "形式", "保存先", "先手名", "後手名"]],
+    [".kifu-import", ["棋譜のテキスト", "ファイル名", "保存先"]],
+    [".pos-editor", ["ファイル名", "保存先", "先手（任意）", "後手（任意）"]],
   ])("%s のラベルは、同じタブの中の欄を指す", (selector, labels) => {
     render(<CreateFileModal />);
     const face = document.querySelector<HTMLElement>(selector);
@@ -348,7 +365,7 @@ test("捨てるものを、ウィンドウを閉じる前の確認に届ける",
   expect(pendingWork().unsavedInputs).toEqual(["組んだ局面"]);
 
   fillImport();
-  expect(pendingWork().unsavedInputs).toEqual(["組んだ局面と貼った棋譜"]);
+  expect(pendingWork().unsavedInputs).toEqual(["組んだ局面と貼り付けたテキスト"]);
 });
 
 describe("タブの並びのキー", () => {
@@ -358,45 +375,45 @@ describe("タブの並びのキー", () => {
   test("→ で「インポート」へ移り、次のフレームでもフォーカスはタブに残る。→ でもう一度押すと「作成」へ回る", async () => {
     render(<CreateFileModal />);
     await frame();
-    tab("作成").focus();
+    tab("新しく作成").focus();
 
-    const notPrevented = fireEvent.keyDown(tab("作成"), { key: "ArrowRight" });
+    const notPrevented = fireEvent.keyDown(tab("新しく作成"), { key: "ArrowRight" });
     await frame();
 
     expect(notPrevented).toBe(false);
-    expect(tab("インポート").getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(tab("インポート"));
+    expect(tab("テキストから取り込む").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab("テキストから取り込む"));
 
-    fireEvent.keyDown(tab("インポート"), { key: "ArrowRight" });
-    expect(tab("作成").getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(tab("テキストから取り込む"), { key: "ArrowRight" });
+    expect(tab("新しく作成").getAttribute("aria-selected")).toBe("true");
   });
 
   test("矢印で出したインポートのタブを押し直しても、フォーカスはタブに残る", async () => {
     render(<CreateFileModal />);
     await frame();
-    tab("作成").focus();
-    fireEvent.keyDown(tab("作成"), { key: "ArrowRight" });
+    tab("新しく作成").focus();
+    fireEvent.keyDown(tab("新しく作成"), { key: "ArrowRight" });
     await frame();
 
-    fireEvent.click(tab("インポート"));
+    fireEvent.click(tab("テキストから取り込む"));
     await frame();
 
-    expect(document.activeElement).toBe(tab("インポート"));
+    expect(document.activeElement).toBe(tab("テキストから取り込む"));
   });
 
   test("選んでいないタブは Tab の順から外れる", () => {
     render(<CreateFileModal />);
 
-    expect(tab("作成").getAttribute("tabindex")).toBe("0");
-    expect(tab("インポート").getAttribute("tabindex")).toBe("-1");
+    expect(tab("新しく作成").getAttribute("tabindex")).toBe("0");
+    expect(tab("テキストから取り込む").getAttribute("tabindex")).toBe("-1");
   });
 
   test("修飾キーを足した矢印ではタブを移さない", () => {
     render(<CreateFileModal />);
 
     for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
-      fireEvent.keyDown(tab("作成"), { key: "ArrowRight", [modifier]: true });
-      expect(tab("作成").getAttribute("aria-selected")).toBe("true");
+      fireEvent.keyDown(tab("新しく作成"), { key: "ArrowRight", [modifier]: true });
+      expect(tab("新しく作成").getAttribute("aria-selected")).toBe("true");
     }
   });
 });
@@ -458,7 +475,7 @@ describe("URL の指定", () => {
     params.tab = "import";
     render(<CreateFileModal />);
 
-    expect(tab("インポート").getAttribute("aria-selected")).toBe("true");
+    expect(tab("テキストから取り込む").getAttribute("aria-selected")).toBe("true");
     expect(document.querySelector<HTMLElement>(".kifu-import")?.hidden).toBe(false);
     expect(document.querySelector<HTMLElement>(".pos-editor")?.hidden).toBe(true);
   });
@@ -482,10 +499,69 @@ describe("URL の指定", () => {
 
 test("課題局面の一覧を表示している間に「作成」のタブを押すと、盤に戻る", () => {
   render(<CreateFileModal />);
-  fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+  fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
 
-  fireEvent.click(tab("作成"));
+  fireEvent.click(tab("新しく作成"));
 
   expect(screen.queryByRole("button", { name: "戻る" })).toBeNull();
   expect(document.querySelector<HTMLElement>(".pos-editor__main")?.hidden).toBe(false);
+});
+
+describe("課題局面から開く", () => {
+  const openFromStudy = () => {
+    params.sfen = STUDY_SFEN;
+    params.returnTo = "study-positions";
+    render(<CreateFileModal />);
+  };
+  const submitBoard = async () => {
+    fireEvent.change(boardFace().getByLabelText("ファイル名"), { target: { value: "研究" } });
+    await act(async () => {
+      fireEvent.submit(document.querySelector(".pos-editor form")!);
+    });
+  };
+
+  test("課題局面を盤に配置して、名前と手番を示す", () => {
+    openFromStudy();
+
+    expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(2);
+    expect(document.querySelector("#pos-editor-handicap")?.textContent).toBe("課題局面: 入玉");
+    expect(screen.getByRole("radio", { name: "後手番" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  test("編集していない場合は、確認しないで課題局面に戻る", () => {
+    openFromStudy();
+    fireEvent.click(screen.getByRole("button", { name: "課題局面に戻る" }));
+
+    expect(closeModal).toHaveBeenCalledWith();
+  });
+
+  test("作成した場合は、課題局面に戻らないで、作業画面で棋譜を開く", async () => {
+    createNewFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+    openFromStudy();
+    await submitBoard();
+
+    expect(createNewFile.mock.calls[0]?.[1].initialPosition.preset).toBe("OTHER");
+    expect(selectNodeByAbsPath).toHaveBeenCalledWith("/root/研究.kif", { forceReopen: true });
+    expect(closeModal).toHaveBeenCalledWith({ skipReturn: true });
+  });
+
+  test("作成した場所を、課題局面から作成する場合の保存先として保存する", async () => {
+    appConfig.config = { root_dir: "/root", engine_root: null };
+    createNewFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+    openFromStudy();
+    await submitBoard();
+    appConfig.config = null;
+
+    expect(appConfig.setSaveDirConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ save_dir_study_position: expect.any(String) }),
+    );
+  });
+
+  test("局面を読み取れない場合は、平手を配置する", () => {
+    params.sfen = "これは SFEN ではない";
+    render(<CreateFileModal />);
+
+    expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(40);
+    expect(document.querySelector("#pos-editor-handicap")?.textContent).toBe("平手");
+  });
 });

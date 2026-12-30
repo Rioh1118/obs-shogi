@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { DEFAULT_HANDICAP } from "@/entities/kifu/model/handicap";
+import { HANDICAP_PRESETS } from "@/entities/kifu/model/handicap";
 import { inspectPosition } from "@/entities/position/lib/inspectPosition";
-import { stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import { usePositionDraft } from "@/features/position-editor/model/usePositionDraft";
-import { useSeedChoice } from "@/features/position-editor/model/useSeedChoice";
+import { openingSeed, useSeedChoice } from "@/features/position-editor/model/useSeedChoice";
 import EditorCreateForm from "@/features/position-editor/ui/EditorCreateForm";
 import EditorNotice from "@/features/position-editor/ui/EditorNotice";
 import EditorSeed from "@/features/position-editor/ui/EditorSeed";
@@ -16,6 +15,16 @@ import "@/features/position-editor/ui/PositionEditor.scss";
 
 export type EditorFace = "board" | "study";
 
+type Seed = ReturnType<typeof openingSeed>;
+
+function seedName({ handicap, studySfen }: Seed, studyPositions: StudyPosition[]): string {
+  if (studySfen === null) {
+    return HANDICAP_PRESETS.find((preset) => preset.value === handicap)?.label ?? "";
+  }
+  const label = studyPositions.find((position) => position.sfen === studySfen)?.label;
+  return label ? `課題局面: ${label}` : "課題局面";
+}
+
 type PositionEditorProps = {
   face: EditorFace;
   onFaceChange: (face: EditorFace) => void;
@@ -24,6 +33,8 @@ type PositionEditorProps = {
   /** 棋譜の作成を開始した時点と完了した時点で呼び出す。`true` の間は、呼び出し側でも閉じないようにする */
   onSubmittingChange?: (submitting: boolean) => void;
   initialDir?: string;
+  /** 最初に盤に表示する課題局面の SFEN。ない場合と、読み取れない場合は、平手を表示する */
+  initialSfen?: string;
   onCreated?: (absPath: string) => void;
   /** 編集した局面があるかどうかが変わった時点で呼び出す */
   onDirtyChange?: (dirty: boolean) => void;
@@ -37,16 +48,18 @@ function PositionEditor({
   hidden = false,
   studyPositions = [],
   initialDir,
+  initialSfen,
   onCreated = () => undefined,
   onDirtyChange,
   onClose = () => undefined,
   onSubmittingChange,
 }: PositionEditorProps) {
-  const draft = usePositionDraft(() => stateFromPreset(DEFAULT_HANDICAP));
+  const [opened] = useState(() => openingSeed(initialSfen));
+  const draft = usePositionDraft(() => opened.state);
   const { state, held, release, isDirty } = draft;
   const showBoard = () => onFaceChange("board");
-  const seed = useSeedChoice(draft, showBoard);
-  const handicapToWrite = isDirty ? null : seed.handicap;
+  const seed = useSeedChoice(opened, draft, showBoard);
+  const handicapToWrite = isDirty ? null : seed.chosen.handicap;
   const inspection = useMemo(() => inspectPosition(state), [state]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -84,23 +97,28 @@ function PositionEditor({
   }, [isDirty, onDirtyChange]);
 
   return (
-    <div className="pos-editor" tabIndex={-1} hidden={hidden} onKeyDown={handleKeyDown}>
+    <div
+      className="pos-editor"
+      tabIndex={-1}
+      hidden={hidden}
+      onKeyDown={handleKeyDown}
+      data-initial-focus={hidden ? undefined : ""}
+    >
       {isStudyFace && (
         <EditorStudyPicker
           positions={studyPositions}
-          onPick={seed.chooseStudyPosition}
+          onPick={(position) => seed.chooseStudyPosition(position.sfen)}
           onBack={showBoard}
         />
       )}
-      <div
-        className={`pos-editor__main${isSubmitting ? " is-busy" : ""}`}
-        inert={isSubmitting}
-        hidden={isStudyFace}
-      >
+      <div className="pos-editor__main" inert={isSubmitting} hidden={isStudyFace}>
         <EditorSeed
-          handicap={seed.handicap}
+          handicap={handicapToWrite}
+          positionName={isDirty ? "編集した局面" : seedName(seed.chosen, studyPositions)}
+          turn={state.color}
           onPickHandicap={seed.chooseHandicap}
           onOpenStudyPositions={openStudyPositions}
+          onChangeTurn={draft.changeTurn}
         />
         <EditorTable draft={draft} illegalSquares={inspection.illegalSquares} />
       </div>
@@ -111,6 +129,7 @@ function PositionEditor({
           state={state}
           handicap={handicapToWrite}
           initialDir={initialDir}
+          saveDirMemory={initialSfen ? "study_position" : "create_file"}
           onCreated={onCreated}
           onCancel={onClose}
           onSubmittingChange={reportSubmitting}
@@ -119,10 +138,9 @@ function PositionEditor({
 
       {seed.pending && (
         <ConfirmDialog
-          title="組んだ局面は保存されません。"
-          subtitle={`${seed.pending.name}を載せると、いま組んでいる局面は削除されます。`}
-          confirmLabel="捨てる"
-          cancelLabel="組み続ける"
+          title="組んだ局面を置き換えますか？"
+          subtitle={`動かした駒の配置がなくなり、「${seedName(seed.pending, studyPositions)}」の局面になります。`}
+          confirmLabel="置き換える"
           onConfirm={seed.confirm}
           onCancel={seed.cancel}
         />

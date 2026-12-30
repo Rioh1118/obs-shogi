@@ -91,10 +91,10 @@
 - F-40: ワークスペースの監視を作成できない、監視がエラーを返した、監視のスレッドが停止した。`info`。通知のバー（`WorkspaceWatchBridge`）。設定の画面の「状態」と、局面検索のパネルにも表示する（`docs/spec/screens/file-tree.md` の「監視が動作していない場合」）
   - テスト: `workspaceWatchBridge.test.tsx` の「`lost` なら、外の変更がいつ出るかと、直し方を info のトーストで伝える」
 - F-51: 棋譜検索で選択した棋譜を開けない。`danger`。棋譜検索の入力欄の下の文（`docs/spec/screens/file-search.md` の「エラーの表示」）
-- F-52: 「インポート」のタブに貼り付けたテキストを、棋譜として読み取れない。`danger`。フォームの中の `InlineNotice`（`docs/spec/screens/create-file.md` の「エラーの表示」）
+- F-52: 「テキストから取り込む」のタブに貼り付けたテキストを、棋譜として読み取れない。フォームの「読み取った内容」に表示する（`docs/spec/screens/create-file.md` の「「テキストから取り込む」のタブ」）
 - F-53: 開始局面の作成で、規則に違反する配置がある。`danger`。盤の右の `InlineNotice`（`EditorNotice`）。同じ操作を繰り返しても解決しないので、`danger` にする。押して解決する操作がないので、ボタンは配置しない。「作成」は押せる（`docs/state-transitions/position-editor.md`）
 - G-1: 棋譜を開けない。通知の仕組みを使用しない。モーダル（`KifuReadErrorDialog`）で表示する（`docs/spec/screens/file-tree.md` の「開けない棋譜」）
-- G-2: 同じ名前のファイルがある。通知の仕組みを使用しない。ダイアログ（`FileConflictDialog`）で表示して、名前を変更して続行できる
+- G-2: 同じ名前のファイルがある。通知の仕組みを使用しない。ファイルツリーの操作はダイアログ（`FileConflictDialog`）で、棋譜の作成は名前の入力欄の下に表示して、名前を変更して続行できる
 
 ### 盤と指し手の一覧
 
@@ -174,7 +174,7 @@
 - `useWindowActions` と `CloseGuard`: F-45、F-46
 - `useCopyText`: F-47
 - `useOpenOfficialSite`: F-48
-- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`KifuImportForm`（F-52）、`EditorNotice`（F-53）、`PositionSearchModal`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
+- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchModal`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
 
 失敗ではない結果を通知するコードは、2つある。`KeybindingsTab` は、「初期値に戻す」で他の操作から削除した割り当てを、`info` の自動で閉じる通知で表示する。`PresetsFileBridge` は、プリセットのファイルを移動したことを、`info` の自動で閉じる通知で表示する。
 
@@ -186,7 +186,7 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - ファイルの操作の失敗のモーダルと、ファイルツリーを読み込めない場合の、ファイルツリーの位置の表示（`FileTreeErrorNotice`）: F-3
 - 棋譜を開けなかった場合のモーダル（`KifuReadErrorDialog`）: G-1
 - 同じ名前のファイルのダイアログ（`FileConflictDialog`）: G-2
-- 棋譜を作成する3つのフォームの中の表示（`KifuImportForm`、`SfenKifuCreateDialog`、`EditorCreateForm`）。3つとも `NewKifuForm` が表示する
+- 棋譜を作成する2つのフォームの中の表示（`KifuImportForm`、`EditorCreateForm`）。2つとも `NewKifuForm` が表示する
 - 名前の入力欄の下の表示（`InlineNameEditor`）: F-14
 - コメントの付箋の中の表示、変化の削除の確認のダイアログの中の表示、棋譜の情報のモーダルの中の表示（`KifuHeaderDialog`）: F-12a
 - 検討のビューのエンジンの状態の表示: F-7 のうち、利用者が検討を中断した場合
@@ -204,7 +204,7 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 
 ID がない失敗を表示する場所が、他に2つある。「エンジン」のタブ（`EngineTab`）は、プリセットの `state.error` を表示する。フォルダを選択する入力欄（`FolderField`）は、選択したフォルダを使用できない理由を、入力欄の下に表示する。
 
-ファイルの失敗を表示する3つのコンポーネント（`KifuReadErrorDialog`、`FileTreeErrorNotice`、棋譜を作成する3つのフォームが使用する `NewKifuForm`）は、`src/entities/file-tree/ui/FsErrorView.tsx` を共有する。
+ファイルの失敗を表示する3つのコンポーネント（`KifuReadErrorDialog`、`FileTreeErrorNotice`、棋譜を作成する2つのフォームが使用する `NewKifuForm`）は、`src/entities/file-tree/ui/FsErrorView.tsx` を共有する。
 
 ## 利用者に表示していない失敗
 

@@ -21,17 +21,6 @@ type MenuState = { node: FileTreeNode; x: number; y: number } | null;
 
 export type FileConflictRequest =
   | {
-      kind: "create_file";
-      parentPath: string;
-      options: KifuCreationOptions;
-    }
-  | {
-      kind: "import_file";
-      parentPath: string;
-      fileName: string;
-      rawContent: string;
-    }
-  | {
       kind: "create_directory";
       parentPath: string;
       dirName: string;
@@ -185,7 +174,7 @@ export type FileTreeActions = {
 
   /**
    * 棋譜を作成して、絶対パスを返す。ファイルツリーの取得が完了した後に返す。作成した棋譜は
-   * 選択しない
+   * 選択しない。同じ名前の棋譜がある場合は、ダイアログを表示しないで `already_exists` を返す
    */
   createNewFile: (parentPath: string, options: KifuCreationOptions) => AsyncResult<string, FsError>;
 
@@ -210,7 +199,7 @@ export type FileTreeActions = {
 
   /**
    * 棋譜のテキストから棋譜を作成して、絶対パスを返す。ファイルツリーの取得が完了した後に返す。
-   * 作成した棋譜は選択しない
+   * 作成した棋譜は選択しない。同じ名前の棋譜がある場合は、`createNewFile` と同じ失敗を返す
    */
   importKifuFile: (
     parentPath: string,
@@ -245,11 +234,8 @@ export type FileTreeActions = {
   clearError: () => void;
   clearKifuError: () => void;
   closeConflict: () => void;
-  /**
-   * `conflict` の操作を、別の名前で実行し直す。棋譜を作成した場合は絶対パスを返して、その他の場合は
-   * `null` を返す
-   */
-  resolveConflictByRename: (nextName: string) => AsyncResult<string | null, FsError>;
+  /** `conflict` の操作を、別の名前で実行し直す */
+  resolveConflictByRename: (nextName: string) => AsyncResult<void, FsError>;
 
   /**
    * 項目を選択して、棋譜の場合は開く。項目がファイルツリーにない場合は偽を返す。真は、棋譜を

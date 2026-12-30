@@ -477,6 +477,13 @@ const base = {
 };
 
 /** 状態の名前ごとの、フィクスチャのデータ。ブラウザのページに渡すので、JSON に変換できる値だけにする。 */
+const NAME_TAKEN = {
+  code: 'already_exists',
+  message: '同じ名前のものがあります',
+  path: `${ROOT}/角換わり.kif`,
+  existingPath: `${ROOT}/角換わり.kif`,
+};
+
 export const FIXTURES = {
   normal: base,
 
@@ -603,15 +610,11 @@ export const FIXTURES = {
     update: { version: '0.2.0' },
     fail: { 'plugin:updater|download_and_install': 'error sending request for url (https://example.com/obs-shogi/latest.json)' },
   },
-  conflict: {
+  conflict: { ...base, fail: { create_kifu_file: NAME_TAKEN, rename_kifu_file: NAME_TAKEN } },
+  createBroken: {
     ...base,
     fail: {
-      create_kifu_file: {
-        code: 'already_exists',
-        message: '同じ名前のものがあります',
-        path: `${ROOT}/角換わり.kif`,
-        existingPath: `${ROOT}/角換わり.kif`,
-      },
+      create_kifu_file: { code: 'permission_denied', message: 'Permission denied (os error 13)', path: ROOT },
     },
   },
   rows: { ...base, config: config({ analysis_display_mode: 'rows', show_evaluation_bar: true }) },

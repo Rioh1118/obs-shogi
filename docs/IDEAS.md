@@ -92,7 +92,7 @@
 
 - メディアクエリのブレークポイントが、固定値で分散している（幅は 1150px、920px、760px、640px、高さは 800px、720px）。共有の定義が `src/index.scss` になく、スケールの検査（`src/__tests__/scssScale.ts`）も `@media` の条件を対象外にしている
 - `.tsx` のインラインの `style` の固定値を、どの検査も数えていない。スケールの検査とコントラストの検査の対象は、`.scss` だけである
-- `features` と `widgets` のレイヤーの SCSS が、`shared/ui` のコンポーネントの内部のクラスを、セレクターで指定している。Form のクラスを指定しているのは `KifuImportForm.scss`、`SfenKifuCreateModal.scss`、`PositionEditor.scss`、`KifuHeaderModal.scss`、`GameStartModal.scss` で、通知のクラスを指定しているのは `FileSearchModal.scss` である。コンポーネントの DOM の構造を変更すると、これらの画面のレイアウトが、検査で検出されないで変化する
+- `features` と `widgets` のレイヤーの SCSS が、`shared/ui` のコンポーネントの内部のクラスを、セレクターで指定している。Form のクラスを指定しているのは `CreateFileDialog.scss`、`KifuImportForm.scss`、`PositionEditor.scss`、`KifuHeaderModal.scss`、`GameStartModal.scss` で、通知のクラスを指定しているのは `FileSearchModal.scss` である。コンポーネントの DOM の構造を変更すると、これらの画面のレイアウトが、検査で検出されないで変化する
 - ホバーの表示（背景の色、下線、カーソル）が、それぞれ何を意味するかを、デザインシステムの `design-system/design_system/patterns/` に記載する
 - `:disabled` の不透明度は 0.45 に統一済みであるが、トークンがなく、件数の上限の検査もない
 - `z-index` の宣言のうち、20件が数値を直接指定している。トークンに変更する（Issue 229番）

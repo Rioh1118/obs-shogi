@@ -153,16 +153,6 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     [pushConflict, pushError],
   );
 
-  const failToCaller = useCallback(
-    (error: FsError, request: FileConflictRequest) => {
-      if (isResolvedByConflictDialog(error.code)) {
-        pushConflict(request, error);
-      }
-      return Err(error);
-    },
-    [pushConflict],
-  );
-
   const failToNameInput = useCallback(
     (error: FsError, request: FileConflictRequest) => {
       if (isResolvedByConflictDialog(error.code)) {
@@ -354,20 +344,14 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const res = await api.createKifu(parentPath, options);
 
-        if (!res.success) {
-          return failToCaller(res.error, {
-            kind: "create_file",
-            parentPath,
-            options,
-          });
-        }
+        if (!res.success) return res;
 
         pendingRevealPathRef.current = res.data;
 
         await loadFileTree(); // async-result-ignored: 取得の失敗は loadFileTree が state に設定する
         return Ok(res.data);
       }),
-    [failToCaller, loadFileTree],
+    [loadFileTree],
   );
 
   const refreshQuietly = useCallback(async (): Promise<void> => {
@@ -451,21 +435,14 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         const trimmed = rawContent.trim();
         const res = await api.importKifu(parentPath, fileName, trimmed);
 
-        if (!res.success) {
-          return failToCaller(res.error, {
-            kind: "import_file",
-            parentPath,
-            fileName,
-            rawContent: trimmed,
-          });
-        }
+        if (!res.success) return res;
 
         pendingRevealPathRef.current = res.data;
 
         await loadFileTree(); // async-result-ignored: 取得の失敗は loadFileTree が state に設定する
         return Ok(res.data);
       }),
-    [loadFileTree, failToCaller],
+    [loadFileTree],
   );
 
   const createNewDirectory = useCallback(
@@ -620,36 +597,22 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   }, []);
 
   const resolveConflictByRename = useCallback(
-    async (nextName: string): AsyncResult<string | null, FsError> => {
+    async (nextName: string): AsyncResult<void, FsError> => {
       const conflict = state.conflict;
-      if (!conflict) return Ok(null);
+      if (!conflict) return Ok(undefined);
 
       const trimmed = nextName.trim();
       if (!trimmed) {
         return Err(makeFsError("invalid_name_empty", "name is empty"));
       }
 
-      const closeWhenDone = (result: Result<unknown, FsError>): Result<null, FsError> => {
-        if (!result.success) return result;
-        dispatch({ type: "conflict_closed" });
-        return Ok(null);
-      };
-      const closeWithCreated = (result: Result<string, FsError>): Result<string, FsError> => {
+      const closeWhenDone = (result: Result<void, FsError>): Result<void, FsError> => {
         if (result.success) dispatch({ type: "conflict_closed" });
         return result;
       };
-
       const req = conflict.request;
 
       switch (req.kind) {
-        case "create_file": {
-          const options = { ...req.options, fileName: trimmed };
-          return closeWithCreated(await createNewFile(req.parentPath, options));
-        }
-
-        case "import_file":
-          return closeWithCreated(await importKifuFile(req.parentPath, trimmed, req.rawContent));
-
         case "create_directory":
           return closeWhenDone(await createNewDirectory(req.parentPath, trimmed));
 
@@ -674,16 +637,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         }
       }
     },
-    [
-      state.conflict,
-      failOutOfConflict,
-      createNewFile,
-      importKifuFile,
-      createNewDirectory,
-      renameNode,
-      moveNode,
-      findNodeByPath,
-    ],
+    [state.conflict, failOutOfConflict, createNewDirectory, renameNode, moveNode, findNodeByPath],
   );
 
   const selectNodeByAbsPath = useCallback(

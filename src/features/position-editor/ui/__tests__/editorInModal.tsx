@@ -29,7 +29,7 @@ export function EditorInModal({
   }, [isDirty, isSubmitting, onClose]);
 
   return (
-    <Modal onClose={requestClose} label="棋譜を作成" variant="workspace" size="xl">
+    <Modal onClose={requestClose} label="棋譜を作成" variant="page">
       <PositionEditor
         face={face}
         onFaceChange={setFace}
@@ -40,10 +40,10 @@ export function EditorInModal({
       />
       {confirmingClose && (
         <ConfirmDialog
-          title="組んだ局面は保存されません。"
-          subtitle="閉じると削除されます。"
-          confirmLabel="捨てる"
-          cancelLabel="閉じない"
+          title="作成を中止しますか？"
+          subtitle="組んだ局面と、入力した内容がなくなります。"
+          confirmLabel="中止"
+          cancelLabel="作成を続ける"
           onConfirm={() => {
             setConfirmingClose(false);
             onClose();
@@ -70,7 +70,7 @@ function studyPosition(sfen: string): StudyPosition {
 
 export function renderSeeded(state: JKFState) {
   render(<EditorInModal studyPositions={[studyPosition(stateToSfen(state))]} />);
-  fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+  fireEvent.click(screen.getByRole("button", { name: "課題局面から選択" }));
 
   const row = document.querySelector<HTMLElement>(".pos-editor__picker-row");
   if (!row) throw new Error("題材の行が無い（SFEN が読めていない可能性がある）");

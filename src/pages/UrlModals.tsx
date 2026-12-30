@@ -1,6 +1,5 @@
 import { memo } from "react";
 import CreateFileModal from "@/features/create-file/ui/CreateFileModal";
-import SfenKifuCreateModal from "@/features/create-file/ui/SfenKifuCreateModal";
 import KifuHeaderModal from "@/features/edit-kifu-header/ui/KifuHeaderModal";
 import { FileSearchModal } from "@/features/file-search";
 import SettingsModal from "@/features/settings/ui/SettingsModal";
@@ -13,7 +12,6 @@ export const UrlModals = memo(function UrlModals() {
   return (
     <>
       <CreateFileModal />
-      <SfenKifuCreateModal />
       <SettingsModal />
       <StudyPositionsPage />
       <FileSearchModal />

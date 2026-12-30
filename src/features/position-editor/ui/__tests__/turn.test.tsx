@@ -31,46 +31,45 @@ const square = (x: number, y: number): HTMLElement => {
   return el;
 };
 
-const turnValue = (): string => document.querySelector(".pos-editor__turn-value")!.textContent!;
+const turnValue = () =>
+  screen.getByRole("radiogroup", { name: "手番" }).querySelector("[aria-checked=true]")!
+    .textContent;
+const markedStand = () =>
+  document.querySelector(".pos-editor__turn")!.closest(".pos-editor__stand-row")!.textContent;
 
 describe("手番", () => {
   test("種の手番を出す", () => {
     render(<EditorInModal />);
-    expect(turnValue()).toBe("☗先手");
+    expect(turnValue()).toBe("先手番");
   });
 
   test("駒落ちは上手から", () => {
     renderSeeded(stateFromPreset("2"));
-    expect(turnValue()).toBe("☖後手");
+    expect(turnValue()).toBe("後手番");
   });
 
-  test("「変更」で入れ替わる", () => {
+  test("選択した手番になり、駒台の「手番」の表示も移動する", () => {
     render(<EditorInModal />);
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
-    expect(turnValue()).toBe("☖後手");
+    fireEvent.click(screen.getByRole("radio", { name: "後手番" }));
+    expect(turnValue()).toBe("後手番");
+    expect(markedStand()).toContain("後手");
 
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
-    expect(turnValue()).toBe("☗先手");
+    fireEvent.click(screen.getByRole("radio", { name: "先手番" }));
+    expect(turnValue()).toBe("先手番");
+    expect(markedStand()).toContain("先手");
   });
 
   test("盤の駒は動かない", () => {
     render(<EditorInModal />);
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    fireEvent.click(screen.getByRole("radio", { name: "後手番" }));
     expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(40);
   });
 
   test("掴んでいる駒を離さない", () => {
     render(<EditorInModal />);
     fireEvent.click(square(7, 7));
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    fireEvent.click(screen.getByRole("radio", { name: "後手番" }));
 
     expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
-  });
-
-  test("盤の中にも駒台の中にも置かない", () => {
-    render(<EditorInModal />);
-    const row = document.querySelector<HTMLElement>(".pos-editor__turn")!;
-    expect(row.closest(".pos-editor__board")).toBeNull();
-    expect(row.closest(".pos-editor__stand")).toBeNull();
   });
 });

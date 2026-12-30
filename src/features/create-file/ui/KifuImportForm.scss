@@ -1,20 +1,70 @@
 @use "@/index.scss" as index;
 
-$paste-h: 14rem; // scale-exempt
-
 .kifu-import {
   height: 100%;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) index.$create-file-side-width;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
 
   &[hidden] {
     display: none;
   }
 
-  .form {
-    height: 100%;
+  > .form {
+    border-left: 1px solid index.$stroke-weak;
   }
 
-  .form__textarea {
-    height: $paste-h;
+  &__source {
+    min-width: 0;
+    min-height: 0;
+    padding: index.$space-3 index.$space-4 index.$space-4;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: index.$space-3;
+  }
+
+  &__source-head {
+    display: flex;
+    align-items: baseline;
+    gap: index.$space-2;
+  }
+
+  &__formats {
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+  }
+
+  &__text {
+    height: 100%;
+    resize: none;
+    font-family: index.$font-mono;
+    line-height: index.$line-body;
+  }
+
+  &__result-title {
+    margin: 0 0 index.$space-2;
+    font-size: index.$font-section;
+    font-weight: index.$weight-strong;
+    line-height: index.$line-section;
+  }
+
+  &__empty,
+  &__cause {
+    margin: 0;
+    line-height: index.$line-body;
+    word-break: auto-phrase;
+  }
+
+  &__empty {
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+  }
+
+  &__unreadable {
+    margin: 0 0 index.$space-2;
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
   }
 }

@@ -22,41 +22,17 @@ describe("kifuOverview", () => {
     expect(valueOf(kifuOverview(jkf({ 棋戦: "   " })), "棋戦")).toBe("—");
   });
 
-  test("棋譜が持っている欄は、決め打ちの後ろに続ける", () => {
-    const facts = kifuOverview(jkf({ 先手: "渡辺明", 持ち時間: "各9時間", 戦型: "角換わり" }));
-
-    expect(valueOf(facts, "持ち時間")).toBe("各9時間");
-    expect(valueOf(facts, "戦型")).toBe("角換わり");
-    expect(facts.filter((f) => f.label === "先手")).toHaveLength(1);
-  });
-
-  test("必ず出す欄は、ヘッダに書いてあっても後ろに重ねない", () => {
-    const facts = kifuOverview({
-      header: { 先手: "甲", 後手: "乙", 棋戦: "竜王戦", 開始日時: "2026/01/01", 手合割: "平手" },
-      moves: [{}],
-    });
+  test("5つの欄だけを返す。`header` にあるほかの欄は返さない", () => {
+    const facts = kifuOverview(
+      jkf({ 先手: "甲", 持ち時間: "各9時間", 手合割: "平手", note: "メモ" }),
+    );
     expect(facts.map((f) => f.label)).toEqual(["先手", "後手", "棋戦", "開始日時", "手合割"]);
   });
 
-  test("駒落ちの対局者は「先手」「後手」の行に出し、`下手` `上手` の行を重ねない", () => {
+  test("駒落ちの対局者は「先手」「後手」の行に出す", () => {
     const facts = kifuOverview(jkf({ 下手: "下手の人", 上手: "上手の人" }));
     expect(valueOf(facts, "先手")).toBe("下手の人");
     expect(valueOf(facts, "後手")).toBe("上手の人");
-    expect(facts.map((f) => f.label)).not.toContain("下手");
-    expect(facts.map((f) => f.label)).not.toContain("上手");
-  });
-
-  test("`先手` と `下手` の両方があれば、`下手` は後ろの行に出す", () => {
-    const facts = kifuOverview(jkf({ 先手: "先手の人", 下手: "下手の人" }));
-    expect(valueOf(facts, "先手")).toBe("先手の人");
-    expect(valueOf(facts, "下手")).toBe("下手の人");
-  });
-
-  test("古い作成フォームが書いた `note` は出さず、`tags` はファイルの値のまま出す", () => {
-    const facts = kifuOverview(jkf({ note: "自分用メモ", tags: "角換わり,研究" }));
-
-    expect(facts.map((f) => f.label)).not.toContain("note");
-    expect(valueOf(facts, "tags")).toBe("角換わり,研究");
   });
 
   test("初期局面は `initial` から名乗る。ヘッダの文字列を信じない", () => {

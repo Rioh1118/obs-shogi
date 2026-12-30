@@ -88,36 +88,34 @@ async function submitForm() {
 
 describe("KifuImportForm", () => {
   function fillImport() {
-    typeInto("棋譜テキスト", KIF_TEXT);
+    typeInto("棋譜のテキスト", KIF_TEXT);
     typeInto("ファイル名", "研究");
   }
 
   describe("貼った棋譜を読んだ結果", () => {
-    test("未入力なら何も出さない", () => {
+    test("未入力なら、貼り付けると表示する内容を案内する", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
-      expect(screen.queryByText(/読めました/)).toBeNull();
-      expect(screen.queryByText("棋譜として読めませんでした")).toBeNull();
+      expect(screen.getByText("貼り付けると、対局者と手数を表示します。")).toBeTruthy();
+      expect(screen.queryByText("棋譜として読み取れませんでした")).toBeNull();
     });
 
     test("読めたら、読み取った棋譜の素性を出す", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
-      typeInto("棋譜テキスト", KIF_TEXT);
+      typeInto("棋譜のテキスト", KIF_TEXT);
 
       const summary = document.querySelector(".kifu-import__summary");
-      expect(summary?.textContent).toContain("kif");
-      expect(summary?.textContent).toContain("1手");
+      expect(summary?.textContent).toContain("1手（KIF）");
       expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     });
 
-    test("読めなかったら、tier を付けて利用者向けの一文を見える位置に出す", () => {
+    test("読めなかったら、利用者向けの一文を見える位置に出す", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
-      typeInto("棋譜テキスト", BROKEN_JKF);
+      typeInto("棋譜のテキスト", BROKEN_JKF);
 
-      const notice = screen.getByText("棋譜として読めませんでした").closest(".notice");
-      expect(notice?.className).toContain("notice--danger");
+      const notice = screen.getByText("棋譜として読み取れませんでした").closest("[role=status]");
       expect(notice?.textContent).toContain("読み込めませんでした");
       expect(document.querySelector("details")).toBeNull();
     });
@@ -125,17 +123,17 @@ describe("KifuImportForm", () => {
     test("棋譜でない文章は、読めなかったことにする", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
-      typeInto("棋譜テキスト", "これは棋譜ではないただの文章です");
+      typeInto("棋譜のテキスト", "これは棋譜ではないただの文章です");
 
-      expect(screen.getByText("棋譜として読めませんでした")).toBeTruthy();
-      expect(screen.queryByText(/読めました/)).toBeNull();
+      expect(screen.getByText("棋譜として読み取れませんでした")).toBeTruthy();
+      expect(document.querySelector(".kifu-import__summary")).toBeNull();
     });
 
     test("指し手を1つも読み取れないものでは、作成を押せない", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
       typeInto("ファイル名", "研究");
-      typeInto("棋譜テキスト", "これは棋譜ではないただの文章です");
+      typeInto("棋譜のテキスト", "これは棋譜ではないただの文章です");
 
       expect(screen.getByRole<HTMLButtonElement>("button", { name: /作成/ }).disabled).toBe(true);
     });
@@ -148,9 +146,9 @@ describe("KifuImportForm", () => {
       });
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
-      typeInto("棋譜テキスト", KIF_TEXT);
+      typeInto("棋譜のテキスト", KIF_TEXT);
 
-      const notice = screen.getByText("棋譜として読めませんでした").closest(".notice");
+      const notice = screen.getByText("棋譜として読み取れませんでした").closest("[role=status]");
       expect(notice?.textContent).toContain("棋譜形式の判定に失敗しました。");
       expect(notice?.textContent).not.toContain("Maximum call stack");
       expect(notice?.textContent).toContain("貼り付けてください");
@@ -160,7 +158,7 @@ describe("KifuImportForm", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
       typeInto("ファイル名", "研究");
-      typeInto("棋譜テキスト", BROKEN_JKF);
+      typeInto("棋譜のテキスト", BROKEN_JKF);
 
       expect(screen.getByRole<HTMLButtonElement>("button", { name: /作成/ }).disabled).toBe(true);
     });
@@ -214,7 +212,7 @@ describe("KifuImportForm", () => {
     importKifuFile.mockResolvedValue({ success: true, data: "/root/45角戦法.kif" });
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
-    typeInto("棋譜テキスト", KIF_TEXT);
+    typeInto("棋譜のテキスト", KIF_TEXT);
     typeInto("ファイル名", "45角戦法.kif");
     await submitForm();
 
@@ -238,7 +236,9 @@ describe("KifuImportForm", () => {
       "このフォルダはありません。ほかのフォルダを選択してください",
     );
     fillImport();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成して開く" }).disabled).toBe(
+      true,
+    );
   });
 
   test("ツリーから開いたら、そのフォルダが保存先になる", () => {
@@ -285,15 +285,28 @@ describe("KifuImportForm", () => {
     await act(async () => resolve({ success: true, data: "/root/研究.kif" }));
   });
 
-  test("衝突は別名を選ぶ対話が引き取るので、フォーム側では出さない", async () => {
+  test("同じ名前の棋譜がある場合は、名前の入力欄の下に示して、名前か形式を変更すると削除する", async () => {
+    const message = "同じ名前の棋譜があります。別の名前を入力してください。";
     importKifuFile.mockResolvedValue({ success: false, error: CONFLICT });
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 
     fillImport();
     await submitForm();
 
-    expect(importKifuFile).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText("同じ名前のものが既にあります")).toBeNull();
+    const input = screen.getByLabelText("ファイル名");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(document.getElementById(input.getAttribute("aria-describedby")!)?.textContent).toBe(
+      message,
+    );
+    expect(document.querySelector(".fsError")).toBeNull();
+
+    typeInto("ファイル名", "研究2");
+    expect(screen.queryByText(message)).toBeNull();
+
+    await submitForm();
+    expect(screen.getByText(message)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "csa" }));
+    expect(screen.queryByText(message)).toBeNull();
   });
 });
 
@@ -303,11 +316,11 @@ describe("棋譜を取り込むフォームの送信", () => {
 
   test("ファイル名が空の場合と、棋譜を読み取れない場合は、フォームを送信しても取り込まない", async () => {
     renderForm();
-    typeInto("棋譜テキスト", KIF_TEXT);
+    typeInto("棋譜のテキスト", KIF_TEXT);
     await submitForm();
 
     typeInto("ファイル名", "研究");
-    typeInto("棋譜テキスト", BROKEN_JKF);
+    typeInto("棋譜のテキスト", BROKEN_JKF);
     await submitForm();
 
     expect(importKifuFile).not.toHaveBeenCalled();
@@ -327,7 +340,7 @@ describe("棋譜を取り込むフォームの送信", () => {
   test("テキストの前後の空白を除いて取り込む", async () => {
     importKifuFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
     renderForm();
-    typeInto("棋譜テキスト", `\n\n${KIF_TEXT}\n`);
+    typeInto("棋譜のテキスト", `\n\n${KIF_TEXT}\n`);
     typeInto("ファイル名", "研究");
     await submitForm();
 
@@ -337,7 +350,7 @@ describe("棋譜を取り込むフォームの送信", () => {
   test("もう一度送信すると、結果を待つ間に前の失敗の理由を消し、保存先を変更できなくする", async () => {
     importKifuFile.mockResolvedValueOnce({ success: false, error: BAD_NAME });
     renderForm();
-    typeInto("棋譜テキスト", KIF_TEXT);
+    typeInto("棋譜のテキスト", KIF_TEXT);
     typeInto("ファイル名", "研究");
     await submitForm();
     expect(screen.getByText("名前に / や \\ は使えません")).toBeTruthy();
@@ -356,9 +369,9 @@ describe("棋譜を取り込むフォームの送信", () => {
 describe("棋譜のテキスト", () => {
   test("空白だけの場合は、未入力として扱う", () => {
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
-    typeInto("棋譜テキスト", " \n ");
+    typeInto("棋譜のテキスト", " \n ");
 
-    expect(screen.queryByText("棋譜として読めませんでした")).toBeNull();
+    expect(screen.queryByText("棋譜として読み取れませんでした")).toBeNull();
   });
 
   test("読み取れなかった原因を、コンソールに出力する", () => {
@@ -369,7 +382,7 @@ describe("棋譜のテキスト", () => {
       cause: "RangeError",
     });
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
-    typeInto("棋譜テキスト", KIF_TEXT);
+    typeInto("棋譜のテキスト", KIF_TEXT);
 
     expect(logged).toHaveBeenCalledWith(expect.any(String), "RangeError");
   });

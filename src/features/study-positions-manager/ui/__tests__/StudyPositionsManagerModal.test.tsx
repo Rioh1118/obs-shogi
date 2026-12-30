@@ -434,7 +434,7 @@ describe("StudyPositionsManagerModal", () => {
     fireEvent.click(within(list()).getByText("矢倉"));
 
     fireEvent.click(screen.getByRole("button", { name: "棋譜を作成" }));
-    expect(openModal).toHaveBeenLastCalledWith("sfen-kifu-create", {
+    expect(openModal).toHaveBeenLastCalledWith("create-file", {
       sfen: AFTER_76,
       returnTo: "study-positions",
     });

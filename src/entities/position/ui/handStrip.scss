@@ -1,0 +1,60 @@
+@use "@/index.scss" as index;
+
+// 盤の上下に配置する、1列の駒台。盤の幅の CSS 変数 `--board-w` がある要素に `sizes` を指定する
+@mixin sizes {
+  --strip: #{index.$hand-strip-height};
+  --cell: min(calc(var(--strip) - #{index.$space-2}), calc(var(--board-w) * 0.102));
+}
+
+@mixin row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 65%;
+  align-items: center;
+}
+
+@mixin turn {
+  margin-left: index.$space-1;
+  background: index.$color-primary-dark;
+  color: index.$color-text-muted;
+}
+
+@mixin stand {
+  position: relative;
+  height: var(--strip);
+  padding: 0 index.$space-1;
+  display: flex;
+  align-items: center;
+  border-radius: index.$radius-control;
+  background: url("/src/assets/hand.png") center / 100% 19.7rem;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgba(index.$color-primary-dark, 0.42);
+  }
+}
+
+@mixin piece {
+  position: relative;
+  flex: 0 0 calc(100% / 7);
+  height: var(--cell);
+
+  .piece {
+    width: calc(var(--cell) * 0.86);
+  }
+}
+
+@mixin count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 index.$space-1;
+  border-radius: index.$radius-control;
+  background: rgba(index.$color-primary-dark, 0.8);
+  color: index.$color-text-primary;
+  font-weight: index.$weight-strong;
+  line-height: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}

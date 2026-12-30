@@ -24,6 +24,22 @@
     }
   }
 
+  &--titled {
+    padding: 0;
+    background: index.$color-primary-dark;
+
+    .fsError__lead {
+      color: index.$color-text-primary;
+      font-weight: index.$weight-regular;
+    }
+  }
+
+  &__title {
+    margin: 0;
+    background: index.$color-primary-dark;
+    color: index.$color-danger;
+  }
+
   &__message {
     display: flex;
     flex-direction: column;

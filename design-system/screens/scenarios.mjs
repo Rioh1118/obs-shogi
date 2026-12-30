@@ -198,7 +198,13 @@ const openSelect = (id) => async (page) => {
 };
 
 const openStudyPicker = async (page) => {
-  await press(page, page.getByRole('button', { name: '課題局面から…' }));
+  await press(page, page.getByRole('button', { name: '課題局面から選択' }));
+  await settle(page, 500);
+};
+
+const fillCreate = async (page) => {
+  await page.locator('#pos-editor-file-name').fill('角換わり');
+  await page.locator('.pos-editor button[type="submit"]').click();
   await settle(page, 500);
 };
 
@@ -224,13 +230,9 @@ const SELECT_SCENARIOS = [
   ['game-start-folder', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-format', '対局を始める', modal('game-start'), 'normal'],
   ['pos-editor-handicap', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
-  ['pos-editor-format', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
   ['pos-editor-dir', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
   ['pos-editor-study-state', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'long', openStudyPicker],
-  ['kifu-import-format', '棋譜を作成', modal('create-file', { tab: 'import', dir: ROOT }), 'normal'],
   ['kifu-import-dir', '棋譜を作成', modal('create-file', { tab: 'import', dir: ROOT }), 'normal'],
-  ['sfen-kifu-create-dir', '課題局面から棋譜を作成', modal('sfen-kifu-create', { sfen: STUDY_SFEN }), 'normal'],
-  ['sfen-kifu-create-format', '課題局面から棋譜を作成', modal('sfen-kifu-create', { sfen: STUDY_SFEN }), 'normal'],
 ].map(([id, screen, url, fixture, before]) => ({
   id: `select-${id}`,
   screen,
@@ -695,11 +697,11 @@ export const SCENARIOS = [
       await settle(page, 300);
     } },
   { id: 'create-picker', screen: '棋譜を作成', state: '課題局面から', fixture: 'long', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      await press(page, page.getByRole('button', { name: '課題局面から…' }));
+      await press(page, page.getByRole('button', { name: '課題局面から選択' }));
       await settle(page, 500);
     } },
   { id: 'create-picker-down', screen: '棋譜を作成', state: '課題局面から・↓ で一覧の下へ', fixture: 'many', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      await press(page, page.getByRole('button', { name: '課題局面から…' }));
+      await press(page, page.getByRole('button', { name: '課題局面から選択' }));
       await settle(page, 500);
       for (let i = 0; i < 20; i += 1) await page.keyboard.press('ArrowDown');
       await settle(page, 300);
@@ -719,7 +721,20 @@ export const SCENARIOS = [
       await page.locator('#kifu-import-raw').fill('{ これは JSON ではない');
       await settle(page, 400);
     } },
-  { id: 'sfen-create', screen: '課題局面から棋譜を作成', state: '通常', fixture: 'normal', url: modal('sfen-kifu-create', { sfen: STUDY_SFEN }) },
+  { id: 'create-study', screen: '棋譜を作成', state: '課題局面の一覧から', fixture: 'normal', url: modal('create-file', { sfen: STUDY_SFEN, returnTo: 'study-positions' }) },
+  { id: 'create-edited', screen: '棋譜を作成', state: '持ち駒がある、駒を選択している', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
+      for (const [x, y] of [[8, 8], [2, 2], [8, 7], [8, 3], [2, 8]]) {
+        await page.locator(`.pos-editor__square[data-x="${x}"][data-y="${y}"]`).click();
+      }
+      await settle(page, 300);
+    } },
+  { id: 'create-leave', screen: '棋譜を作成', state: '作成をやめる確認', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
+      await page.getByRole('radio', { name: '後手番' }).click();
+      await page.locator('.pos-editor').getByRole('button', { name: 'キャンセル' }).click();
+      await settle(page, 300);
+    } },
+  { id: 'create-name-taken', screen: '棋譜を作成', state: '同じ名前の棋譜がある', fixture: 'conflict', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: fillCreate },
+  { id: 'create-failed', screen: '棋譜を作成', state: '作成の失敗', fixture: 'createBroken', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: fillCreate },
   { id: 'study-save-error', screen: '局面を保存', state: '保存の失敗', fixture: 'studySaveBroken', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
       await page.locator('[title^="局面を保存"]').click();
       await settle(page, 700);
@@ -775,9 +790,13 @@ export const SCENARIOS = [
       await page.getByRole('button', { name: '削除する' }).click();
       await settle(page, 300);
     } },
-  { id: 'file-conflict', screen: '名前の衝突', state: '通常', fixture: 'conflict', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      await page.locator('#pos-editor-file-name').fill('角換わり');
-      await page.locator('.pos-editor button[type="submit"]').click();
+  { id: 'file-conflict', screen: '名前の衝突', state: '通常', fixture: 'conflict', url: APP, steps: async (page) => {
+      await page.locator('.node-box').filter({ hasText: '角換わり.kif' }).first().click({ button: 'right' });
+      await page.locator('.context-menu__item', { hasText: '名前' }).click();
+      await settle(page, 300);
+      await page.keyboard.press('ControlOrMeta+a');
+      await page.keyboard.insertText('相掛かり.kif');
+      await page.keyboard.press('Enter');
       await settle(page, 500);
     } },
   { id: 'updater', screen: '更新のカード', state: '通常', fixture: 'update', url: APP, steps: open(MAIN_KIFU) },
