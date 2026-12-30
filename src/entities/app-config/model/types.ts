@@ -1,3 +1,4 @@
+import type { ConfigState } from "@/entities/app-config/model/configState";
 import type { AsyncResult } from "@/shared/lib/result";
 
 /**
@@ -58,9 +59,9 @@ export type DisplayConfigPatch = Pick<
 
 export type MateSearchConfigPatch = Pick<AppConfig, "mate_preset_id" | "mate_search_limit">;
 
-export type GameStartConfigPatch = Pick<AppConfig, "game_start" | "save_dir_recent">;
+type GameStartConfigPatch = Pick<AppConfig, "game_start" | "save_dir_recent">;
 
-export type SaveDirConfigPatch = Pick<
+type SaveDirConfigPatch = Pick<
   AppConfig,
   "save_dir_create_file" | "save_dir_study_position" | "save_dir_recent"
 >;
@@ -68,25 +69,9 @@ export type SaveDirConfigPatch = Pick<
 /** `force` が真の場合は、設定にフォルダがあっても、フォルダを選択するダイアログを表示する */
 export type ChooseOpts = { force?: boolean };
 
-export type ConfigState = {
-  config: AppConfig | null;
-  isLoading: boolean;
-  error: string | null;
-};
-
-export type ConfigAction =
-  | { type: "loading" }
-  | { type: "loaded"; payload: AppConfig }
-  | { type: "settled" }
-  // TODO(#249): `chooseRootDir` と `setLastPresetId` の失敗を、`error` に設定しないで呼び出し側に
-  // 返す
-  | { type: "error"; payload: string };
-
 /**
- * 設定と、設定を変更する関数。
- *
- * `error` は、`app.json` を読み込めなかった場合、`chooseRootDir` が失敗した場合、
- * `setLastPresetId` が失敗した場合だけ設定する。他の関数の失敗は `Err` で返す。
+ * 設定と、設定を変更する関数。`chooseRootDir` と `setLastPresetId` の失敗は `error` に設定して、
+ * 他の関数の失敗は `Err` で返す。
  */
 export type AppConfigContextType = ConfigState & {
   /**
@@ -115,3 +100,5 @@ export type AppConfigContextType = ConfigState & {
   /** `patch` のプロパティだけを変更して保存する。`Err` は失敗の理由だけを含む */
   setSaveDirConfig: (patch: SaveDirConfigPatch) => AsyncResult<void, string>;
 };
+
+export type ConfigActions = Omit<AppConfigContextType, keyof ConfigState>;
