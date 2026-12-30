@@ -1,7 +1,8 @@
 import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import { useEscapeLayer } from "@/shared/ui/popover/useEscapeLayer";
-import { sidePanelMarker } from "@/shared/ui/side-panel/focusInPanel";
+import { useHoldTitleBar } from "@/shared/lib/openModals";
+import { holdsWorkspaceMarker, sidePanelMarker } from "@/shared/ui/side-panel/focusInPanel";
 import "@/shared/ui/side-panel/SidePanel.scss";
 
 type Props = {
@@ -15,12 +16,21 @@ type Props = {
   footStart?: ReactNode;
   /** 下端の右に表示するボタン */
   actions: ReactNode;
+  /**
+   * 入力した内容を失わないように、開いている間、作業画面のキーとタイトルバーの操作を無効にする。
+   * 作業画面の要素を `inert` にするのは、作業画面の側である
+   */
+  holdsWorkspace?: boolean;
   onClose: () => void;
   onKeyDown?: (e: KeyboardEvent) => void;
   panelRef: RefObject<HTMLElement | null>;
 };
 
-/** 開いた時点で、パネルにフォーカスを移動する。閉じた時点で、フォーカスがパネルの中にある場合だけ、元の要素に戻す。 */
+/**
+ * 開いた時点で、パネルにフォーカスを移動する。閉じた時点で、フォーカスがパネルの中にある場合だけ、元の要素に戻す。
+ *
+ * パネルから開いたダイアログと同時に閉じた場合は、フォーカスがある要素がなくなるので、その場合も戻す。
+ */
 function usePanelFocus(panelRef: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const opener = document.activeElement;
@@ -28,17 +38,27 @@ function usePanelFocus(panelRef: RefObject<HTMLElement | null>) {
     if (!panel) return;
     if (!panel.contains(opener)) panel.focus({ preventScroll: true });
 
-    return () => {
-      if (!panel.contains(document.activeElement)) return;
+    const focusOpener = () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
+    return () => {
+      if (panel.contains(document.activeElement)) focusOpener();
+      queueMicrotask(() => {
+        if (document.activeElement === document.body) focusOpener();
+      });
+    };
   }, [panelRef]);
+}
+
+function TitleBarHold() {
+  useHoldTitleBar();
+  return null;
 }
 
 /**
  * 作業画面の右の列に表示するパネル。`app-layout__main` の子として、作業画面の隣に配置する。
  *
- * モーダルではないので、開いている間も盤を操作できる。Escape では、フォーカスの位置に関係なく閉じる。
+ * モーダルではないので、`holdsWorkspace` を指定しない場合は、開いている間も盤を操作できる。Escape では、フォーカスの位置に関係なく閉じる。
  */
 export function SidePanel({
   title,
@@ -47,6 +67,7 @@ export function SidePanel({
   children,
   footStart,
   actions,
+  holdsWorkspace = false,
   onClose,
   onKeyDown,
   panelRef,
@@ -62,7 +83,9 @@ export function SidePanel({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       {...sidePanelMarker}
+      {...(holdsWorkspace && holdsWorkspaceMarker)}
     >
+      {holdsWorkspace && <TitleBarHold />}
       <header className="side-panel__head">
         <h2 className="side-panel__title">{title}</h2>
         {subtitle && <span className="side-panel__subtitle">{subtitle}</span>}

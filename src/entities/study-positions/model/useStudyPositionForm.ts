@@ -8,6 +8,8 @@ import {
   type StudyPositionForm,
 } from "@/entities/study-positions/lib/studyPositionForm";
 
+export type StudyPositionChange = "saved" | "deleted";
+
 /**
  * `sfen` の局面の入力欄の値と、保存と削除の操作を返す。
  *
@@ -16,13 +18,17 @@ import {
  * `onDone` は、保存または削除に成功した時点で呼び出す。呼び出した後も、`isBusy` は真のままである。完了する前に
  * アンマウントした場合は、呼び出さない。
  */
-export function useStudyPositionForm(sfen: string | null, onDone: () => void) {
+export function useStudyPositionForm(
+  sfen: string | null,
+  onDone: (change: StudyPositionChange) => void,
+) {
   const { findBySfen, addPosition, updatePosition, deletePosition } = useStudyPositions();
   const listed = findBySfen(sfen);
 
   const [record, setRecord] = useState(listed);
   const [form, setForm] = useState(() => formOf(listed));
-  const [isBusy, setIsBusy] = useState(false);
+  const [running, setRunning] = useState<StudyPositionChange | null>(null);
+  const isBusy = running !== null;
   const [error, setError] = useState<string | null>(null);
 
   const isMounted = useRef(false);
@@ -42,16 +48,20 @@ export function useStudyPositionForm(sfen: string | null, onDone: () => void) {
 
   const change = (patch: Partial<StudyPositionForm>) => setForm((prev) => ({ ...prev, ...patch }));
 
-  const commit = async (action: () => Promise<unknown>, failureText: string) => {
-    setIsBusy(true);
+  const commit = async (
+    action: () => Promise<unknown>,
+    change: StudyPositionChange,
+    failureText: string,
+  ) => {
+    setRunning(change);
     setError(null);
     try {
       await action();
-      if (isMounted.current) onDone();
+      if (isMounted.current) onDone(change);
     } catch (e) {
       console.error("[study-position-save]", failureText, e);
       setError(`${failureText}\n${causeOf(e)}`);
-      setIsBusy(false);
+      setRunning(null);
     }
   };
 
@@ -65,14 +75,15 @@ export function useStudyPositionForm(sfen: string | null, onDone: () => void) {
     await commit(
       () =>
         record ? updatePosition({ id: record.id, ...values }) : addPosition({ sfen, ...values }),
+      "saved",
       "保存できませんでした。入力した内容は残っています。",
     );
   };
 
   const remove = async () => {
     if (record === null) return;
-    await commit(() => deletePosition(record.id), "削除できませんでした。");
+    await commit(() => deletePosition(record.id), "deleted", "削除できませんでした。");
   };
 
-  return { record, form, change, isBusy, error, save, remove };
+  return { record, form, change, isBusy, isSaving: running === "saved", error, save, remove };
 }

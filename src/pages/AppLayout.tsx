@@ -4,6 +4,7 @@ import "@/pages/AppLayout.scss";
 import { useGamePosition } from "@/entities/game";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import AppModalLayer from "@/pages/AppModalLayer";
+import { HoldableRegion } from "@/pages/HoldableRegion";
 import { paneLengthIn } from "@/pages/paneLength";
 import WelcomeScreen from "@/pages/WelcomeScreen";
 import { Workspace } from "@/pages/Workspace";
@@ -58,11 +59,11 @@ function AppLayout() {
       <AppLayoutHeader toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
 
       <div className="app-layout__body">
-        <aside className="app-layout__sidebar-slot" ref={sidebarSlotRef}>
+        <HoldableRegion as="aside" className="app-layout__sidebar-slot" ref={sidebarSlotRef}>
           <Sidebar isOpen={isSidebarOpen}>
             <Outlet />
           </Sidebar>
-        </aside>
+        </HoldableRegion>
         {isSidebarOpen && (
           <PaneSplitter
             edge="right"

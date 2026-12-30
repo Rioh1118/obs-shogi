@@ -2,18 +2,21 @@
 import { useRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { useIsTitleBarHeld } from "@/shared/lib/openModals";
+import { HOLDS_WORKSPACE_SELECTOR } from "@/shared/ui/side-panel/focusInPanel";
 import { SidePanel } from "@/shared/ui/side-panel/SidePanel";
 
 afterEach(cleanup);
 
 const onClose = vi.fn();
 
-function Panel() {
+function Panel({ holds }: { holds?: boolean }) {
   const panelRef = useRef<HTMLElement>(null);
   return (
     <SidePanel
       title="局面検索"
       actions={<button type="button">閉じる</button>}
+      holdsWorkspace={holds}
       onClose={onClose}
       panelRef={panelRef}
     >
@@ -65,3 +68,27 @@ test("パネルの外にフォーカスがある場合も、Escape で閉じる"
 
   expect(onClose).toHaveBeenCalledOnce();
 });
+
+test.each([
+  [undefined, false],
+  [true, true],
+])(
+  "holdsWorkspace が %s のとき、タイトルバーを止めて、作業画面を止める印を付けるのは %s",
+  (holds, isHeld) => {
+    function TitleBarProbe() {
+      return <output>{String(useIsTitleBarHeld())}</output>;
+    }
+    const { rerender } = render(
+      <>
+        <TitleBarProbe />
+        <Panel holds={holds} />
+      </>,
+    );
+    expect(screen.getByRole("status").textContent).toBe(String(isHeld));
+    expect(document.querySelector(HOLDS_WORKSPACE_SELECTOR) === null).toBe(!isHeld);
+
+    rerender(<TitleBarProbe />);
+    expect(screen.getByRole("status").textContent).toBe("false");
+    expect(document.querySelector(HOLDS_WORKSPACE_SELECTOR) === null).toBe(true);
+  },
+);

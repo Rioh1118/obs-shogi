@@ -2,7 +2,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
 type FakeGame = { hasKifu: boolean; revision: number; inTrial?: boolean };
 const FakeGameContext = createContext<FakeGame>({ hasKifu: true, revision: 0 });
@@ -140,10 +140,18 @@ function FakeGameProvider({ children }: { children: ReactNode }) {
   return <FakeGameContext.Provider value={game}>{children}</FakeGameContext.Provider>;
 }
 
+let goTo: (url: string) => void = () => {};
+function Navigator() {
+  const navigate = useNavigate();
+  goTo = (url) => void navigate(url);
+  return null;
+}
+
 function mount() {
   return render(
     <FakeGameProvider>
       <MemoryRouter initialEntries={["/app"]}>
+        <Navigator />
         <Routes>
           <Route path="/app" element={<AppLayout />} />
         </Routes>
@@ -218,4 +226,20 @@ test("仕切りを動かしても作業画面の部品を描き直さず、大�
   for (const name of WORKSPACE) {
     expect(renders.get(name), `仕切りを動かすたびに ${name} が描き直されている`).toBe(1);
   }
+});
+
+test("局面を保存するパネルの間だけ、作業画面とサイドバーを操作できなくする。中は描き直さない", () => {
+  const { container } = mount();
+  const inertClasses = () =>
+    [...container.querySelectorAll("[inert]")].map((element) => element.classList[0]);
+
+  act(() => goTo("/app?modal=position-search"));
+  expect(inertClasses()).toEqual([]);
+
+  act(() => goTo("/app?modal=study-position-save"));
+  expect(inertClasses()).toEqual(["app-layout__sidebar-slot", "workspace"]);
+
+  act(() => goTo("/app"));
+  expect(inertClasses()).toEqual([]);
+  for (const name of WORKSPACE) expect(renders.get(name), name).toBe(1);
 });

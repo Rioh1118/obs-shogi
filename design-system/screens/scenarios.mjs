@@ -720,7 +720,27 @@ export const SCENARIOS = [
       await settle(page, 400);
     } },
   { id: 'sfen-create', screen: '課題局面から棋譜を作成', state: '通常', fixture: 'normal', url: modal('sfen-kifu-create', { sfen: STUDY_SFEN }) },
-  { id: 'study-edit', screen: '局面を保存', state: '編集', fixture: 'long', url: modal('study-position-save', { sfen: STUDY_SFEN }) },
+  { id: 'study-save-error', screen: '局面を保存', state: '保存の失敗', fixture: 'studySaveBroken', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
+      await page.locator('[title^="局面を保存"]').click();
+      await settle(page, 700);
+      await page.getByLabel('タイトル').fill('角換わり腰掛け銀の分かれ');
+      await page.getByRole('button', { name: '保存', exact: true }).click();
+      await settle(page, 300);
+    }) },
+  { id: 'wide-study-save', screen: '局面を保存（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
+      await page.locator('[title^="局面を保存"]').click();
+      await settle(page, 700);
+    }) },
+  { id: 'study-edit', screen: '局面を保存', state: '編集', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
+      await page.locator('[title^="局面を保存"]').click();
+      await settle(page, 700);
+      await page.getByLabel('タイトル').fill('角換わり腰掛け銀の分かれ');
+      await page.getByLabel('メモ').fill('▲３六歩と▲５六銀の分かれ目。');
+      await page.getByRole('button', { name: '保存', exact: true }).click();
+      await settle(page, 300);
+      await page.locator('[title^="課題局面を編集"]').click();
+      await settle(page, 700);
+    }) },
   { id: 'study-tags', screen: '課題局面', state: 'タグで絞り込む', fixture: 'long', url: modal('study-positions'), steps: async (page) => {
       await page.getByRole('button', { name: /^タグ/ }).click();
       await page.getByRole('menuitemcheckbox').first().click();

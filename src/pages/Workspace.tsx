@@ -4,6 +4,7 @@ import { useWorkspaceLayout } from "@/entities/app-config";
 import { useGame } from "@/entities/game";
 import DockActions from "@/pages/DockActions";
 import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
+import { HoldableRegion } from "@/pages/HoldableRegion";
 import type { PaneLength } from "@/pages/paneLength";
 import {
   AppErrorBoundary,
@@ -54,7 +55,7 @@ export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
   const handForm = isWideBoard ? "strip" : "stand";
 
   return (
-    <div className={`workspace workspace--${isWideBoard ? "wide-board" : "standard"}`}>
+    <HoldableRegion className={`workspace workspace--${isWideBoard ? "wide-board" : "standard"}`}>
       <section className="workspace__boardPane">
         <KifuPaneBoundary label={BOUNDARY_LABELS.board}>
           <GameBoard
@@ -88,6 +89,6 @@ export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
           className="workspace__dock-splitter"
         />
       )}
-    </div>
+    </HoldableRegion>
   );
 }

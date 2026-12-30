@@ -1,5 +1,6 @@
 import { useLocation } from "react-router";
 import PositionSearchPanel from "@/features/position-search/ui/PositionSearchPanel";
+import StudyPositionSavePanel from "@/features/study-position-save/ui/StudyPositionSavePanel";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
@@ -20,6 +21,7 @@ export function WorkspacePanels() {
       )}
     >
       <PositionSearchPanel />
+      <StudyPositionSavePanel />
     </AppErrorBoundary>
   );
 }

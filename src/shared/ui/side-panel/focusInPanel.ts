@@ -2,6 +2,13 @@ const NAME = "data-side-panel";
 
 export const sidePanelMarker = { [NAME]: "true" } as const;
 
+const HOLDS = "data-holds-workspace";
+
+export const holdsWorkspaceMarker = { [HOLDS]: "true" } as const;
+
+/** 開いている間、作業画面を操作できなくするパネルに一致するセレクタ */
+export const HOLDS_WORKSPACE_SELECTOR = `[${HOLDS}]`;
+
 /**
  * `element` にフォーカスを移動してよいかどうかを返す。
  *

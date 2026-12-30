@@ -1,0 +1,25 @@
+@use "@/index.scss" as index;
+
+.sp-save {
+  flex: 1;
+  min-height: 0;
+  padding: 0 index.$space-4 index.$space-4;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: index.$color-primary-dark;
+  line-height: index.$line-body;
+
+  display: flex;
+  flex-direction: column;
+  gap: index.$space-4;
+
+  &__context {
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
+    overflow-wrap: anywhere;
+
+    p {
+      margin: 0;
+    }
+  }
+}
