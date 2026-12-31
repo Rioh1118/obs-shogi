@@ -259,7 +259,7 @@ describe("対局のタブの本体", () => {
     expect(screen.queryByRole("button", { name: "記録先を開く" })).toBeNull();
   });
 
-  test("V1: どちらの手番でも、裁定中でも、同じ2人の文の大きさを確保する", () => {
+  test("V1: どちらの手番でも、裁定中でも、手数の桁が増えても、同じ2人の文の大きさを確保する", () => {
     const reserved = (overrides: Parameters<typeof live>[0]) => {
       state.view = live(overrides);
       const { container, unmount } = render(<PlayView />);
@@ -273,13 +273,14 @@ describe("対局のタブの本体", () => {
     const black = reserved({ toMove: "black" });
     expect(black).toEqual([
       {
-        black: "2手目　☗あなた（人）の手番です　裁定中",
-        white: "2手目　☖YaneuraOu（エンジン）の手番です　裁定中",
+        black: "000手目　☗あなた（人）の手番です　裁定中",
+        white: "000手目　☖YaneuraOu（エンジン）の手番です　裁定中",
       },
       { black: "☗あなた（人）", white: "☖YaneuraOu（エンジン）" },
     ]);
     expect(reserved({ toMove: "white" })).toEqual(black);
     expect(reserved({ toMove: "white", awaitingRuling: true })).toEqual(black);
+    expect(reserved({ toMove: "white", usiMoves: Array(100).fill("7g7f") })).toEqual(black);
   });
 
   test("V1: 裁定を返せなかった理由と、記録先に書けなかった理由を、別々の文で出す", () => {
