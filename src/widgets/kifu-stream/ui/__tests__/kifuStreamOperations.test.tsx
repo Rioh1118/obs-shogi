@@ -915,6 +915,17 @@ describe("メニューキーと Shift+F10", () => {
     expect(screen.queryByRole("menu", { name: "3手目の操作" })).not.toBeNull();
   });
 
+  test("キーで開いた操作は、いまの手の行の左端と下端に合わせる", async () => {
+    game.state.cursor = { tesuu: 3, forkPointers: [], tesuuPointer: "3,[]" };
+    await mount();
+    vi.spyOn(rowOf(3), "getBoundingClientRect").mockReturnValue(new DOMRect(40, 100, 300, 26));
+
+    await press(list(), shiftF10);
+
+    const { left, top } = screen.getByRole("menu", { name: "3手目の操作" }).style;
+    expect([left, top]).toEqual(["40px", "126px"]);
+  });
+
   test("行のボタンで押したキーでは開かない", async () => {
     game.state.cursor = { tesuu: 1, forkPointers: [], tesuuPointer: "1,[]" };
     await mount();
