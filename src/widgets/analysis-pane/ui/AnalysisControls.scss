@@ -11,6 +11,15 @@
     margin-right: index.$space-1;
   }
 
+  &__status--refusal {
+    min-width: 0;
+  }
+
+  &__status--refusal &__status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   &__status-text {
     font-size: index.$font-body;
     color: index.$color-text-muted;
