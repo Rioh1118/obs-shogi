@@ -1,6 +1,5 @@
 import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
-import IconButton from "@/shared/ui/IconButton";
 import "@/shared/ui/page-head/PageHead.scss";
 
 type Props = {
@@ -18,9 +17,16 @@ export function PageHead({ title, onBack, backTo = "作業画面", aside }: Prop
 
   return (
     <header className="page-head">
-      <IconButton ariaLabel={backLabel} title={backLabel} onClick={onBack}>
-        <ArrowLeft size={16} aria-hidden="true" />
-      </IconButton>
+      <button
+        type="button"
+        className="page-head__back"
+        aria-label={backLabel}
+        title={backLabel}
+        onClick={onBack}
+      >
+        <ArrowLeft size={20} aria-hidden="true" />
+        {backTo}
+      </button>
       <h2 className="page-head__title">{title}</h2>
       {aside && <div className="page-head__aside">{aside}</div>}
     </header>

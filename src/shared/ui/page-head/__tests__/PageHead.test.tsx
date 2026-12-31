@@ -5,10 +5,10 @@ import { PageHead } from "@/shared/ui/page-head/PageHead";
 
 afterEach(cleanup);
 
-test("見出しの隣に表示する文字は、画面の名前だけである", () => {
-  const { container } = render(<PageHead title="設定" onBack={vi.fn()} />);
+test("戻るボタンに表示する文字は、戻る先の画面の名前だけである", () => {
+  render(<PageHead title="設定" onBack={vi.fn()} />);
 
-  expect(container.textContent).toBe("設定");
+  expect(screen.getByRole("button").textContent).toBe("作業画面");
 });
 
 test("戻るボタンの名前とツールチップで、戻る先の画面を示す", () => {
@@ -17,6 +17,7 @@ test("戻るボタンの名前とツールチップで、戻る先の画面を�
 
   const back = screen.getByRole("button", { name: "課題局面に戻る" });
   expect(back.title).toBe("課題局面に戻る");
+  expect(back.textContent).toBe("課題局面");
   fireEvent.click(back);
   expect(onBack).toHaveBeenCalledOnce();
 });
