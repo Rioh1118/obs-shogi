@@ -3,16 +3,22 @@ import { FolderOpen } from "lucide-react";
 import { useAppConfig } from "@/entities/app-config";
 import Button from "@/shared/ui/Button/Button";
 
-/** ワークスペースのフォルダを選択するボタン。`onChosen` は、選択を取り消した場合と失敗した場合には呼び出さない。 */
-function ChooseWorkspaceButton({ onChosen }: { onChosen: (rootDir: string) => void }) {
+type Props = {
+  onChosen: (rootDir: string) => void;
+  onFailed: (reason: string) => void;
+};
+
+/** ワークスペースのフォルダを選択するボタン。選択を取り消した場合は、`onChosen` も `onFailed` も呼び出さない。 */
+function ChooseWorkspaceButton({ onChosen, onFailed }: Props) {
   const { chooseRootDir } = useAppConfig();
   const [isChoosing, setIsChoosing] = useState(false);
 
   const choose = async () => {
     setIsChoosing(true);
-    const rootDir = await chooseRootDir({ force: true });
+    const chosen = await chooseRootDir({ force: true });
     setIsChoosing(false);
-    if (rootDir) onChosen(rootDir);
+    if (!chosen.success) onFailed(chosen.error);
+    else if (chosen.data) onChosen(chosen.data);
   };
 
   return (

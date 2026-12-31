@@ -86,6 +86,8 @@ export type EnginePresetsState = {
   loadSeq: number;
   /** 最後の保存の失敗。次の保存の成功と、読み込みの成功で `null` になる */
   saveFailure: SaveFailure | null;
+  /** 最後に選択したプリセットを、設定に保存できなかった理由。次の保存の成功で `null` になる */
+  selectionSaveFailure: { reason: string } | null;
 };
 
 export type EnginePresetsContextType = {

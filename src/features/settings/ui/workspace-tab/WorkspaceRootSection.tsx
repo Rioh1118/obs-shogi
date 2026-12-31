@@ -1,22 +1,34 @@
+import { useState } from "react";
 import { Copy, FolderOpen } from "lucide-react";
 
 import { useAppConfig } from "@/entities/app-config";
 import { SPath, SSection } from "@/features/settings/ui/kit";
 import { useCopyText } from "@/shared/lib/useCopyText";
 import Button from "@/shared/ui/Button/Button";
+import InlineNotice from "@/shared/ui/notification/InlineNotice";
 
 export default function WorkspaceRootSection() {
   const { config, isLoading, chooseRootDir } = useAppConfig();
   const copy = useCopyText();
   const rootDir = config!.root_dir!;
 
+  const [changeError, setChangeError] = useState<string | null>(null);
+
   const change = async () => {
     const picked = await chooseRootDir({ force: true });
-    if (picked) window.location.reload();
+    setChangeError(picked.success ? null : picked.error);
+    if (picked.success && picked.data) window.location.reload();
   };
 
   return (
     <SSection title="棋譜のフォルダ">
+      {changeError && (
+        <InlineNotice
+          tier="warning"
+          title="ワークスペースを変更できませんでした"
+          body={`設定のフォルダに書き込めるかどうかを確認して、もう一度選択してください。（${changeError}）`}
+        />
+      )}
       <div className="wsTab__pathRow">
         <SPath path={rootDir} />
         <Button

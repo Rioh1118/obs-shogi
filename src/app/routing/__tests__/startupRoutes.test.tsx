@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
+import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
@@ -18,7 +19,7 @@ const state = {
   isLoading: false,
   error: null as AppConfigFailure | null,
 };
-const chooseRootDir = vi.fn<(opts: { force: boolean }) => Promise<string | null>>();
+const chooseRootDir = vi.fn<(opts: { force: boolean }) => AsyncResult<string | null, string>>();
 
 vi.mock("@/entities/app-config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/app-config")>();
@@ -123,7 +124,7 @@ describe("起動の画面", () => {
 
   test("フォルダを選べたら、履歴を積まずに作業画面へ移る", async () => {
     state.config = { root_dir: null };
-    chooseRootDir.mockResolvedValue("/ws");
+    chooseRootDir.mockResolvedValue(Ok("/ws"));
     mountApp("/");
 
     await act(async () => {
@@ -136,7 +137,7 @@ describe("起動の画面", () => {
 
   test("選ばずに閉じたら動かない", async () => {
     state.config = { root_dir: null };
-    chooseRootDir.mockResolvedValue(null);
+    chooseRootDir.mockResolvedValue(Ok(null));
     mountApp("/");
 
     await act(async () => {
@@ -146,9 +147,27 @@ describe("起動の画面", () => {
     expect(at.pathname).toBe("/");
   });
 
+  test("選んだ後に失敗したら、理由を出して、選び直せる", async () => {
+    state.error = { title: "設定の読み込みに失敗しました", hint: "選び直す", detail: "読めない" };
+    chooseRootDir.mockResolvedValue(Err("書けない"));
+    mountApp("/");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "フォルダを選択…" }));
+    });
+
+    const alert = screen.getByRole("alert").textContent;
+    expect(alert).toContain("ワークスペースを開けませんでした");
+    expect(alert).toContain("書けない");
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "フォルダを選択…" }).disabled,
+    ).toBe(false);
+    expect(at.pathname).toBe("/");
+  });
+
   test("設定が読めなかった画面でも、選べたら作業画面へ移る", async () => {
     state.error = { title: "設定の読み込みに失敗しました", hint: "選び直す", detail: "読めない" };
-    chooseRootDir.mockResolvedValue("/ws");
+    chooseRootDir.mockResolvedValue(Ok("/ws"));
     mountApp("/");
 
     await act(async () => {

@@ -2,7 +2,7 @@ import type { PresetsLoadNotice, SaveFailure } from "@/entities/engine-presets";
 import type { NotifyTier } from "@/shared/lib/notification/types";
 import { getBaseName } from "@/shared/lib/path";
 
-export type PresetsNoticeAction = "reload" | "settings";
+export type PresetsNoticeAction = "reload" | "settings" | "saveSelection";
 
 export type PresetsFileNoticeView =
   | { presentation: "toast"; tier: Exclude<NotifyTier, "silent">; title: string; body: string }
@@ -142,6 +142,19 @@ export const PRESETS_LOAD_FAILED: PresetsFileNoticeView = {
   body: "検討に使うプリセットが読めていません。「もう一度読み込む」を押してください。",
   action: "reload",
 };
+
+/** 選択したプリセットを設定に保存できなかった場合の通知を返す。 */
+export function presetSelectionNotSavedNotice(reason: string): PresetsFileNoticeView {
+  return {
+    presentation: "banner",
+    tier: "warning",
+    title: "使うプリセットを保存できませんでした",
+    body:
+      "現在の選択は、アプリを閉じるまで有効です。" +
+      `設定のフォルダに書き込めるかを確認して、「もう一度保存」を押してください。（${reason}）`,
+    action: "saveSelection",
+  };
+}
 
 /** 読み取れなかったプリセットがある場合の通知を返す。ない場合は `null` を返す。 */
 export function presetsUnreadableNotice(count: number) {

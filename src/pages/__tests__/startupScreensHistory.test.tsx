@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router";
 import type { ReactElement } from "react";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
+import { Ok, type AsyncResult } from "@/shared/lib/result";
 
 const state = {
   config: null as { root_dir: string | null } | null,
   isLoading: false,
   error: null as AppConfigFailure | null,
 };
-const chooseRootDir = vi.fn<(opts: { force: boolean }) => Promise<string | null>>();
+const chooseRootDir = vi.fn<(opts: { force: boolean }) => AsyncResult<string | null, string>>();
 
 vi.mock("@/entities/app-config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/app-config")>();
@@ -72,7 +73,7 @@ describe("起動画面から作業画面へ", () => {
 
   test("フォルダを選べたら、置き換えで作業画面へ移る", async () => {
     state.config = { root_dir: null };
-    chooseRootDir.mockResolvedValue("/ws");
+    chooseRootDir.mockResolvedValue(Ok("/ws"));
     mount(<BootRoute />);
 
     await choose();
@@ -82,7 +83,7 @@ describe("起動画面から作業画面へ", () => {
 
   test("設定が読めなかった画面でも、選べたら置き換えで移る", async () => {
     state.error = { title: "設定の読み込みに失敗しました", hint: "選び直す", detail: "読めない" };
-    chooseRootDir.mockResolvedValue("/ws");
+    chooseRootDir.mockResolvedValue(Ok("/ws"));
     mount(<BootRoute />);
 
     await choose();

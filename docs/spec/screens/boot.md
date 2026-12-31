@@ -64,13 +64,13 @@ React が描画する前の表示と、設定を読み込み中の表示は、�
 
 ## 設計の判断
 
+- `AppConfig` の `error` を設定するのは、起動した時点の設定の読み込みの失敗だけである。設定の保存の失敗は、呼び出したコードに返して、操作した画面で表示する。`error` を設定すると、`RequireRootDir` が作業画面の全体をアンマウントするためである
 - ウィンドウの初期の背景色を、`src-tauri/tauri.conf.json` の `backgroundColor` で指定する。値は `src/index.scss` の `$color-primary-dark` と同じである。ウィンドウの装飾に OS のものを使用していない（`decorations: false`）ので、プロセスの起動と同時にウィンドウが表示される。指定しない場合は、起動のたびに WebView の既定の色（白）が表示される。`$color-primary-dark` は、`BootSplash`、ワークスペースの選択、起動エラー、作業画面の背景と同じ色である。起動から作業画面まで、背景の色は変わらない。2つの値が同じであることは、`src/__tests__/bootStaticSplash.test.ts` が検査する
 - ウィンドウを `visible: false` で作成して、描画できた後に表示する方法は、採用しない。React が描画する前に失敗すると、ウィンドウが1回も表示されないで、プロセスだけが残るためである
-- `BootRoute` は `error` を `root_dir` より先に判定する。`root_dir` を先に判定して `/app` に移動すると、`error` がある間は `RequireRootDir` が `/` に戻すので、移動が繰り返される。`error` は読み込み済みの設定を削除しないので、`error` と `root_dir` の両方がある状態は、実際に発生する（`src/app/routing/__tests__/startupErrorRoute.test.tsx`）
+- `BootRoute` は `error` を `root_dir` より先に判定する。`root_dir` を先に判定して `/app` に移動すると、`error` がある間は `RequireRootDir` が `/` に戻すので、移動が繰り返される。`error` を設定するのは、設定を読み込めなかった場合だけなので、現在のコードでは、`error` と `root_dir` の両方がある状態は発生しない。発生しても、移動を繰り返さない順序で判定する（`src/app/routing/__tests__/startupErrorRoute.test.tsx`）
 
 ## 実装していない動作
 
 - `RequireRootDir` は `error` の内容を使用しないで、`/` に戻す。設定を読み込めない場合と、ワークスペースが未設定の場合は、`/app` の表示では区別できない。`/` に戻った後に、`BootRoute` が失敗の通知を表示する
-- `AppConfig` の `error` を設定するのは、設定の読み込みの失敗、「フォルダを選択…」を押した後の処理の失敗、使用するプリセットの保存（`setLastPresetId`）の失敗の3つである。3つ目の失敗でも `RequireRootDir` が `/` に戻すので、作業画面の全体がアンマウントされる。起動できない状態と、設定を更新できなかった状態を、区別していない
 - `load_config` が応答しない場合は、`BootSplash` の表示のままになる。10秒後の表示の切り替えは、React が描画する前だけに作用する
 - 複数のワークスペース（最近開いたワークスペースの一覧、切り替え）は、実装していない。要件も決定していない

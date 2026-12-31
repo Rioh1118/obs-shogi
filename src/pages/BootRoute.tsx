@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router";
-import { useAppConfig } from "@/entities/app-config";
+import { useAppConfig, type AppConfigFailure } from "@/entities/app-config";
 import { Brand } from "@/shared/ui/Brand";
 import TitleBar from "@/shared/ui/TitleBar";
 import BootSplash from "@/widgets/boot-splash/ui/BootSplash";
@@ -24,6 +24,7 @@ function BootFrame({ children }: { children: ReactNode }) {
 function BootRoute() {
   const { config, isLoading, error } = useAppConfig();
   const navigate = useNavigate();
+  const [chooseFailure, setChooseFailure] = useState<AppConfigFailure | null>(null);
 
   if (isLoading) {
     return (
@@ -36,7 +37,17 @@ function BootRoute() {
 
   return (
     <BootFrame>
-      <StartScreen failure={error} onChosen={() => navigate("/app", { replace: true })} />
+      <StartScreen
+        failure={chooseFailure ?? error}
+        onChosen={() => navigate("/app", { replace: true })}
+        onChooseFailed={(detail) =>
+          setChooseFailure({
+            title: "ワークスペースを開けませんでした",
+            hint: "別のフォルダを選択するか、フォルダの権限を確認してください。",
+            detail,
+          })
+        }
+      />
     </BootFrame>
   );
 }

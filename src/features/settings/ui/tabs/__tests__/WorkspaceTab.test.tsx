@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import { indexHealth } from "@/entities/search";
 import type { IndexHealth, IndexUiState } from "@/entities/search";
+import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 
 type Warn = { kind: "place" | "file"; path: string; message: string };
 
@@ -11,7 +12,7 @@ const world = vi.hoisted(() => ({
   appConfig: {
     config: { root_dir: "/ws" },
     isLoading: false,
-    chooseRootDir: vi.fn<(opts?: { force?: boolean }) => Promise<string | null>>(),
+    chooseRootDir: vi.fn<(opts?: { force?: boolean }) => AsyncResult<string | null, string>>(),
   },
   search: {
     index: null as unknown,
@@ -129,7 +130,7 @@ function warn(n: number, kind: Warn["kind"] = "file"): Warn {
 beforeEach(() => {
   world.appConfig.config = { root_dir: "/ws" };
   world.appConfig.isLoading = false;
-  world.appConfig.chooseRootDir.mockReset().mockResolvedValue(null);
+  world.appConfig.chooseRootDir.mockReset().mockResolvedValue(Ok(null));
   world.search.index = READY;
   world.search.warns = [];
   world.search.clearWarns.mockReset();
@@ -367,7 +368,7 @@ describe("「棋譜のフォルダ」の節", () => {
   });
 
   test("選んだらアプリを読み直す", async () => {
-    world.appConfig.chooseRootDir.mockResolvedValue("/next");
+    world.appConfig.chooseRootDir.mockResolvedValue(Ok("/next"));
     await renderTab();
 
     await act(async () => {
@@ -387,5 +388,25 @@ describe("「棋譜のフォルダ」の節", () => {
 
     expect(world.appConfig.chooseRootDir).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
+    expect(screen.queryByText("ワークスペースを変更できませんでした")).toBeNull();
+  });
+
+  test("変更に失敗したら、読み直さないで理由を出す。次に取り消したら消す", async () => {
+    world.appConfig.chooseRootDir.mockResolvedValueOnce(Err("書けない"));
+    await renderTab();
+
+    await act(async () => {
+      fireEvent.click(change());
+    });
+
+    expect(reload).not.toHaveBeenCalled();
+    expect(screen.getByText("ワークスペースを変更できませんでした")).toBeTruthy();
+    expect(screen.getByText(/書けない/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(change());
+    });
+
+    expect(screen.queryByText("ワークスペースを変更できませんでした")).toBeNull();
   });
 });

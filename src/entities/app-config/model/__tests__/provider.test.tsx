@@ -375,27 +375,30 @@ describe("成否の返し方", () => {
       return "/picked";
     });
 
-    let picked: string | null = null;
+    let picked: unknown;
     await act(async () => {
       picked = await view.result.current.chooseRootDir({ force: true });
     });
 
-    expect(picked).toBe("/picked");
+    expect(picked).toEqual({ success: true, data: "/picked" });
     expect(chooseRootDirApi).toHaveBeenCalledWith({ force: true });
     expect(view.result.current.config?.root_dir).toBe("/picked");
   });
 
-  it("ワークスペースを選べなければ error に積み、null を返す", async () => {
+  it("ワークスペースを選べなければ Err で返し、error に積まず、前の設定を残す", async () => {
     const view = await mounted();
     chooseRootDirApi.mockRejectedValue("書けない");
 
-    let picked: string | null = "未設定";
+    const before = view.result.current.config;
+    let picked: unknown;
     await act(async () => {
       picked = await view.result.current.chooseRootDir();
     });
 
-    expect(picked).toBeNull();
-    expect(view.result.current.error?.detail).toContain("書けない");
+    expect(picked).toEqual({ success: false, error: "書けない" });
+    expect(view.result.current.error).toBeNull();
+    expect(view.result.current.isLoading).toBe(false);
+    expect(view.result.current.config).toBe(before);
   });
 
   it("エンジンのフォルダを選べたら読み直して、選んだ先を Ok で返す", async () => {
@@ -474,27 +477,31 @@ describe("成否の返し方", () => {
     expect(view.result.current.isLoading).toBe(false);
   });
 
-  it("使うプリセットの保存は、ファイルを読めなければ書かずに error に積む", async () => {
+  it("使うプリセットの保存は、ファイルを読めなければ書かずに Err を返し、error に積まない", async () => {
     const view = await mounted();
     loadConfig.mockRejectedValue("壊れている");
 
+    let saved: unknown;
     await act(async () => {
-      await view.result.current.setLastPresetId("preset-1");
+      saved = await view.result.current.setLastPresetId("preset-1");
     });
 
     expect(saveConfig).not.toHaveBeenCalled();
-    expect(view.result.current.error?.detail).toContain("壊れている");
+    expect(saved).toEqual({ success: false, error: "壊れている" });
+    expect(view.result.current.error).toBeNull();
   });
 
-  it("使うプリセットを書けなければ error に積む", async () => {
+  it("使うプリセットを書けなければ Err を返し、error に積まない", async () => {
     const view = await mounted();
     saveConfig.mockRejectedValue("書けない");
 
+    let saved: unknown;
     await act(async () => {
-      await view.result.current.setLastPresetId("preset-1");
+      saved = await view.result.current.setLastPresetId("preset-1");
     });
 
-    expect(view.result.current.error?.detail).toContain("書けない");
+    expect(saved).toEqual({ success: false, error: "書けない" });
+    expect(view.result.current.error).toBeNull();
     expect(view.result.current.isLoading).toBe(false);
   });
 

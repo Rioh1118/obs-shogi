@@ -5,19 +5,10 @@ import type { AppConfig, AppConfigFailure, ConfigActions } from "@/entities/app-
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
 
-type Failure = Omit<AppConfigFailure, "detail">;
-
-const SELECT_AGAIN =
-  "棋譜のファイルは変わっていません。フォルダをもう一度選択すると、続けられます。";
-
-const FAILURES = {
-  load: { title: "設定を読み込めませんでした", hint: SELECT_AGAIN },
-  chooseRoot: {
-    title: "ワークスペースを開けませんでした",
-    hint: "別のフォルダを選択するか、フォルダの権限を確認してください。",
-  },
-  savePreset: { title: "使うプリセットを保存できませんでした", hint: SELECT_AGAIN },
-} as const satisfies Record<string, Failure>;
+const LOAD_FAILURE = {
+  title: "設定を読み込めませんでした",
+  hint: "棋譜のファイルは変わっていません。フォルダをもう一度選択すると、続けられます。",
+} as const satisfies Omit<AppConfigFailure, "detail">;
 
 /**
  * 設定を読み込む関数と、変更する関数を作成する。設定の状態の変化を `dispatch` に渡す。
@@ -35,10 +26,6 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
 
   const reload = async () => {
     dispatch({ type: "loaded", payload: await loadConfig() });
-  };
-
-  const fail = (failure: Failure, reason: unknown) => {
-    dispatch({ type: "error", payload: { ...failure, detail: String(reason) } });
   };
 
   const savePatch = (patch: Partial<AppConfig>) =>
@@ -66,7 +53,7 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
       },
       (reason: unknown) => {
         if (isCancelled) return;
-        fail(FAILURES.load, reason);
+        dispatch({ type: "error", payload: { ...LOAD_FAILURE, detail: String(reason) } });
       },
     );
     return () => {
@@ -78,13 +65,13 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
     chooseRootDir: async (opts) => {
       try {
         const rootDir = await chooseRootDir(opts);
-        if (rootDir === null) return null;
+        if (rootDir === null) return Ok(null);
         dispatch({ type: "loading" });
         await reload();
-        return rootDir;
+        return Ok(rootDir);
       } catch (reason) {
-        fail(FAILURES.chooseRoot, reason);
-        return null;
+        dispatch({ type: "settled" });
+        return Err(String(reason));
       }
     },
 
@@ -117,8 +104,10 @@ export function createConfigActions(dispatch: (action: ConfigAction) => void): {
       dispatch({ type: "loading" });
       try {
         await savePatch({ last_preset_id: presetId });
+        return Ok(undefined);
       } catch (reason) {
-        fail(FAILURES.savePreset, reason);
+        dispatch({ type: "settled" });
+        return Err(String(reason));
       }
     },
 
