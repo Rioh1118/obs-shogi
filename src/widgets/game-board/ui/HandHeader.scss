@@ -11,6 +11,10 @@
   line-height: index.$line-body;
   color: index.$color-text-primary;
 
+  &--near {
+    flex-direction: column-reverse;
+  }
+
   &--counterRotate {
     transform: rotate(180deg);
   }
@@ -33,6 +37,8 @@
 
   &__turn {
     flex: none;
+    min-width: 2em;
+    min-height: calc(1em * #{index.$line-body});
     color: index.$color-text-muted;
   }
 
