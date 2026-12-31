@@ -6,6 +6,8 @@ import { usePositionSearchToggle } from "@/features/position-search/model/usePos
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { AnalysisButton } from "@/widgets/analysis-pane/ui/AnalysisButton";
 
+const EDIT_LABEL = "課題局面を編集";
+
 /** 盤の局面を使用する、局面検索と課題局面の操作。 */
 export function PositionTools() {
   const { currentSfen } = useGamePosition();
@@ -16,7 +18,7 @@ export function PositionTools() {
 
   const search = usePositionSearchToggle();
   const isSaved = !!findBySfen(currentSfen);
-  const saveLabel = isSaved ? "課題局面を編集" : "局面を保存";
+  const saveLabel = isSaved ? EDIT_LABEL : "局面を保存";
 
   return (
     <>
@@ -31,6 +33,7 @@ export function PositionTools() {
       <AnalysisButton
         icon={Bookmark}
         label={saveLabel}
+        widestLabel={EDIT_LABEL}
         title={withKey(saveLabel, saveKey)}
         pressed={isSaved}
         filled={isSaved}

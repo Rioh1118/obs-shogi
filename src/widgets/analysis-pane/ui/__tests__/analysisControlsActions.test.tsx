@@ -334,6 +334,18 @@ describe("局面の道具と設定", () => {
     expect(screen.getByTitle(keyed("課題局面を編集")).getAttribute("aria-pressed")).toBe("true");
   });
 
+  test.each([
+    [false, "局面を保存"],
+    [true, "課題局面を編集"],
+  ])("保存済みが %s の局面でも、ボタンに「課題局面を編集」の幅を確保する", (saved, title) => {
+    bookmarked.value = saved;
+    mount();
+
+    const label = screen.getByText(title);
+    expect(label.dataset.widest).toBe("課題局面を編集");
+    expect(screen.getByTitle(keyed(title)).textContent).toBe(title);
+  });
+
   test("向きのボタンは盤を後手視点にし、もう一度押すと戻す", async () => {
     const { params } = mount();
 
