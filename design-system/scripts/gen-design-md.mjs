@@ -37,17 +37,17 @@ export function genDesignMd() {
   }
   colors['focus-ring'] = val(light, 'focus.ring.color');
 
-  const typo = (size, weight, family) => ({
-    fontFamily: val(light, `font.family.${family}`),
+  const typo = (size, weight) => ({
+    fontFamily: val(light, 'font.family.sans'),
     fontSize: val(light, `font.size.${size}`),
     fontWeight: Number(val(light, `font.weight.${weight}`)),
     lineHeight: Number(val(light, `font.lineHeight.${size}`)),
   });
   const typography = {
-    body: typo('body', 'regular', 'sans'),
-    section: typo('section', 'strong', 'sans'),
-    title: typo('title', 'strong', 'heading'),
-    display: typo('display', 'strong', 'heading'),
+    body: typo('body', 'regular'),
+    section: typo('section', 'strong'),
+    title: typo('title', 'strong'),
+    display: typo('display', 'strong'),
   };
   const pick = (prefix) =>
     Object.fromEntries([...light].filter(([p]) => p.startsWith(prefix)).map(([p]) => [p.slice(prefix.length), val(light, p)]));

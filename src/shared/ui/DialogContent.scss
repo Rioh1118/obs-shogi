@@ -15,9 +15,8 @@
 
   &__title {
     margin: 0;
-    font-family: index.$font-heading;
-    font-size: index.$font-title;
-    line-height: index.$line-title;
+    font-size: index.$font-section;
+    line-height: index.$line-section;
     font-weight: index.$weight-strong;
     overflow-wrap: anywhere;
     word-break: auto-phrase;

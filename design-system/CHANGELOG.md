@@ -9,6 +9,20 @@
 - 項目には、変更したトークンまたは文書の名前と、変更の理由を記載する
 - バージョンを増やす規則は `CLAUDE.md` に記載している
 
+## [0.5.0] - 2026-12-31
+
+依頼者が、明朝体の見出しが調和していないと指摘して、画面の画像で案を選択した。理由は `decisions/0012-one-typeface.md` に記載している。
+
+### 変更
+
+- 見出しの書体を、本文と同じ `font.family.sans` にした。画面、ビュー、モーダルの見出しは `font.size.section`、最初に実行する設定を案内する画面の題は `font.size.title` にした
+- `font.size.section`、`font.size.title`、`font.size.display` の用途の説明。値は変更していない
+- `principles.md` の原則12と Do、`brief.md`、`components/modal.md`、`components/side-panel.md`
+
+### 削除
+
+- `font.family.heading`
+
 ## [0.4.1] - 2026-12-31
 
 ### 変更

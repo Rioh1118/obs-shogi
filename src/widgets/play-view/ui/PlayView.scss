@@ -30,10 +30,9 @@
   &__heading {
     margin: 0;
     min-width: 0;
-    font-family: index.$font-heading;
-    font-size: index.$font-title;
+    font-size: index.$font-section;
     font-weight: index.$weight-strong;
-    line-height: index.$line-title;
+    line-height: index.$line-section;
   }
 
   &__sub {

@@ -17,10 +17,9 @@
 
   &__startTitle {
     margin: 0;
-    font-family: index.$font-heading;
-    font-size: index.$font-display;
+    font-size: index.$font-title;
     font-weight: index.$weight-strong;
-    line-height: index.$line-display;
+    line-height: index.$line-title;
   }
 
   &__startDesc {

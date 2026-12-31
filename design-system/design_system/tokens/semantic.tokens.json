@@ -244,7 +244,7 @@
           "Noto Sans JP",
           "sans-serif"
         ],
-        "$description": "本文と数字の書体。数字は、桁の幅を一致させる（tabular-nums）"
+        "$description": "本文、見出し、数字の書体。数字は、桁の幅を一致させる（tabular-nums）"
       },
       "mono": {
         "$value": [
@@ -253,15 +253,6 @@
           "monospace"
         ],
         "$description": "棋譜のテキスト、エンジンの出力、パスの書体。日本語と数字の列の位置を一致させる"
-      },
-      "heading": {
-        "$value": [
-          "Hiragino Mincho ProN",
-          "Yu Mincho",
-          "Noto Serif JP",
-          "serif"
-        ],
-        "$description": "画面とビューの名前の書体。画面の中の区画の見出しには使用しない"
       }
     },
     "weight": {
@@ -291,21 +282,21 @@
           "value": 16,
           "unit": "px"
         },
-        "$description": "区画の見出し、最善の候補手"
+        "$description": "見出し（画面、ビュー、モーダル、区画）、最善の候補手"
       },
       "title": {
         "$value": {
           "value": 20,
           "unit": "px"
         },
-        "$description": "ビューとモーダルの見出し"
+        "$description": "最初に実行する設定を案内する画面の題、メモの見出し1、1列の駒台の横の対局の時計"
       },
       "display": {
         "$value": {
           "value": 28,
           "unit": "px"
         },
-        "$description": "画面の見出し"
+        "$description": "対局の時計の、次に減る数字"
       }
     },
     "lineHeight": {
