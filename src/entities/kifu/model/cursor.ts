@@ -92,6 +92,11 @@ export type PlannedCursor = {
 };
 
 /** `cursor` の手数と `branchPlan` の組を返す。`cursor` が `null` の場合は `null` を返す */
+export function plannedCursorFrom(cursor: KifuCursor, branchPlan: BranchPlan): PlannedCursor;
+export function plannedCursorFrom(
+  cursor: KifuCursor | null,
+  branchPlan: BranchPlan,
+): PlannedCursor | null;
 export function plannedCursorFrom(
   cursor: KifuCursor | null,
   branchPlan: BranchPlan,

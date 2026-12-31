@@ -276,12 +276,11 @@ export function deleteBranchInKifu(
       };
     }
 
-    const fps = setBranchIndex(cursor.forkPointers, q.te, MAIN_LINE);
     return {
       changed: true,
       nextCursor: {
         tesuu: cursor.tesuu,
-        forkPointers: normalizeForkPointers(fps),
+        forkPointers: normalizeBefore(cursor.forkPointers, q.te),
       },
     };
   }

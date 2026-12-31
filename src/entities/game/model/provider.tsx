@@ -23,8 +23,8 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import {
   ROOT_CURSOR,
-  asBranchPlan,
   mergeBranchPlan,
+  plannedCursorFrom,
   sameForkPointers,
   type BranchPlan,
   type CursorPath,
@@ -298,6 +298,7 @@ export function GameProvider({
     async (
       nextJkf: JKFData,
       nextCursor: KifuCursor,
+      nextBranchPlan: BranchPlan,
       restoreCursor: boolean,
     ): AsyncResult<void, string> => {
       const before = latestStateRef.current;
@@ -307,7 +308,7 @@ export function GameProvider({
         payload: {
           jkf: nextJkf,
           cursor: nextCursor,
-          branchPlan: asBranchPlan([...nextCursor.forkPointers]),
+          branchPlan: nextBranchPlan,
         },
       });
 
@@ -336,7 +337,7 @@ export function GameProvider({
       errorMessage: string,
       opt?: { forceCommit?: boolean; background?: boolean },
     ): AsyncResult<void, string> => {
-      const { cursor } = latestStateRef.current;
+      const { cursor, branchPlan } = latestStateRef.current;
       return runWrite(
         async (jkf) => {
           const nextJkf = cloneJkf(jkf);
@@ -350,7 +351,8 @@ export function GameProvider({
           const moved = nextCursor.tesuuPointer !== beforePointer;
           if (!opt?.forceCommit && !moved) return Ok(undefined);
 
-          const saving = replaceJkf(nextJkf, nextCursor, moved);
+          const nextBranchPlan = mergeBranchPlan(nextCursor, moved ? [] : branchPlan);
+          const saving = replaceJkf(nextJkf, nextCursor, nextBranchPlan, moved);
           savesRef.current.set(nextJkf, saving);
           return await saving;
         },
@@ -363,20 +365,22 @@ export function GameProvider({
 
   const editBranches = useCallback(
     (
-      rewrite: (jkf: JKFData, cursor: KifuCursor | null) => BranchEditResult,
+      rewrite: (jkf: JKFData, planned: CursorPath) => BranchEditResult,
       errorMessage: string,
     ): AsyncResult<void, string> => {
-      const { cursor } = latestStateRef.current;
+      const { cursor, branchPlan } = latestStateRef.current;
       return runWrite(
         async (jkf) => {
           const nextJkf = cloneJkf(jkf);
-          const res = rewrite(nextJkf, cursor);
+          const planned = plannedCursorFrom(cursor ?? ROOT_CURSOR, branchPlan);
+          const res = rewrite(nextJkf, planned);
           if (!res.changed) return Ok(undefined);
 
-          const baseCursor = res.nextCursor ?? cursor ?? ROOT_CURSOR;
-          const rebuilt = buildPlayer(nextJkf, baseCursor);
+          const next = res.nextCursor ?? planned;
+          const nextCursor = cursorFromPlayer(buildPlayer(nextJkf, next));
+          const nextBranchPlan = mergeBranchPlan(nextCursor, next.forkPointers);
 
-          return await replaceJkf(nextJkf, cursorFromPlayer(rebuilt), true);
+          return await replaceJkf(nextJkf, nextCursor, nextBranchPlan, true);
         },
         errorMessage,
         true,
@@ -541,7 +545,7 @@ export function GameProvider({
 
   const swapBranches = useCallback(
     (q: SwapQuery) => {
-      const swap = (jkf: JKFData, cursor: KifuCursor | null) => swapBranchesInKifu(jkf, q, cursor);
+      const swap = (jkf: JKFData, planned: CursorPath) => swapBranchesInKifu(jkf, q, planned);
       return editBranches(swap, "Failed to swap branches");
     },
     [editBranches],
@@ -549,8 +553,7 @@ export function GameProvider({
 
   const deleteBranch = useCallback(
     (q: DeleteQuery) => {
-      const remove = (jkf: JKFData, cursor: KifuCursor | null) =>
-        deleteBranchInKifu(jkf, q, cursor);
+      const remove = (jkf: JKFData, planned: CursorPath) => deleteBranchInKifu(jkf, q, planned);
       return editBranches(remove, "Failed to delete branch");
     },
     [editBranches],

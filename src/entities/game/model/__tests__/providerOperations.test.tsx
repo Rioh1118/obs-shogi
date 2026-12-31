@@ -530,6 +530,95 @@ describe("分岐の編集", () => {
     expect(game.current!.state.branchPlan).toBe(before.branchPlan);
   });
 
+  describe("現在の手より後の計画", () => {
+    const pawn = (color: Color, x: number, from: number, to: number) => ({
+      move: { from: { x, y: from }, to: { x, y: to }, piece: "FU" as const, color },
+    });
+    const NESTED: JKFData = {
+      header: {},
+      moves: [
+        {},
+        pawn(Color.Black, 7, 7, 6),
+        {
+          ...pawn(Color.White, 3, 3, 4),
+          forks: [
+            [
+              pawn(Color.White, 8, 3, 4),
+              pawn(Color.Black, 2, 7, 6),
+              { ...pawn(Color.White, 8, 4, 5), forks: [[pawn(Color.White, 1, 3, 4)]] },
+            ],
+            [pawn(Color.White, 1, 3, 4)],
+          ],
+        } as JKFData["moves"][number],
+        pawn(Color.Black, 2, 7, 6),
+        { ...pawn(Color.White, 9, 3, 4), forks: [[pawn(Color.White, 5, 3, 4)]] },
+      ],
+    };
+    const PLAN = [
+      { te: 2, forkIndex: 0 },
+      { te: 4, forkIndex: 0 },
+    ];
+    const first = branchIndexFromForkIndex(0);
+    const second = branchIndexFromForkIndex(1);
+
+    test.each<[string, (game: GameContextType) => Promise<unknown>, typeof PLAN]>([
+      [
+        "入れ替えた変化を選んでいたら、同じ手を選んだまま",
+        (game) => game.swapBranches({ ...forked, a: first, b: second }),
+        [
+          { te: 2, forkIndex: 1 },
+          { te: 4, forkIndex: 0 },
+        ],
+      ],
+      [
+        "本譜と入れ替えたら、本譜になった変化をたどる",
+        (game) => game.swapBranches({ ...forked, a: MAIN_LINE, b: first }),
+        [{ te: 4, forkIndex: 0 }],
+      ],
+      [
+        "選んでいない変化を削除したら、選択は変わらない",
+        (game) => game.deleteBranch({ ...forked, target: second }),
+        PLAN,
+      ],
+      [
+        "選んでいた変化を削除したら、その中の選択も残さない",
+        (game) => game.deleteBranch({ ...forked, target: first }),
+        [],
+      ],
+      [
+        "選んでいた変化の中の変化を削除したら、手前の選択だけが残る",
+        (game) =>
+          game.deleteBranch({ te: 4, forkPointers: [{ te: 2, forkIndex: 0 }], target: first }),
+        [{ te: 2, forkIndex: 0 }],
+      ],
+    ])("G2×E13: %s", async (_name, edit, expected) => {
+      const game = await mountLoaded(NESTED);
+      act(() => game.current!.applyCursor({ tesuu: 1, forkPointers: PLAN }));
+      expect(game.current!.state.branchPlan).toEqual(PLAN);
+
+      await act(async () => {
+        expect(await edit(game.current!)).toEqual(Ok(undefined));
+      });
+
+      expect(game.current!.state.cursor?.tesuu).toBe(1);
+      expect(game.current!.state.branchPlan).toEqual(expected);
+    });
+
+    test("G2×E14: 入れ替えの保存が失敗すると、後の計画も編集の前の値に戻る", async () => {
+      const game = await mountLoaded(NESTED, {
+        absPath: "/w/a.kif",
+        save: async () => Err("書けない"),
+      });
+      act(() => game.current!.applyCursor({ tesuu: 1, forkPointers: PLAN }));
+
+      await act(async () => {
+        await game.current!.swapBranches({ ...forked, a: MAIN_LINE, b: first });
+      });
+
+      expect(game.current!.state.branchPlan).toEqual(PLAN);
+    });
+  });
+
   test("見ている変化を消すと、カーソルは残った線へ移る", async () => {
     const game = await mountLoaded(FORKED);
     act(() => game.current!.applyCursor({ tesuu: 4, forkPointers: [{ te: 2, forkIndex: 0 }] }));
@@ -625,6 +714,37 @@ describe("コメントの書き込み", () => {
     expect(game.current!.state.branchPlan).toEqual(forkPointers);
   });
 
+  test.each([
+    ["成功しても", Ok(undefined)],
+    ["失敗しても", Err("書けない")],
+  ])("G2×E12: コメントの保存に%s、後の計画と最後の手数が残る", async (_name, result) => {
+    const game = await mountLoaded(FORKED, { absPath: "/w/a.kif", save: async () => result });
+    act(() => game.current!.applyCursor({ tesuu: 1, forkPointers: [{ te: 2, forkIndex: 0 }] }));
+    expect(game.current!.view.totalMoves).toBe(4);
+
+    await act(async () => {
+      await game.current!.setCommentsByCursor({ tesuu: 1, forkPointers: [] }, ["書いた"]);
+    });
+
+    expect(game.current!.state.branchPlan).toEqual([{ te: 2, forkIndex: 0 }]);
+    expect(game.current!.view.totalMoves).toBe(4);
+  });
+
+  test("G2×E11: 手を指すと、後の計画がなくなる", async () => {
+    const game = await mountLoaded(FORKED);
+    act(() => game.current!.applyCursor({ tesuu: 0, forkPointers: [{ te: 2, forkIndex: 0 }] }));
+
+    await act(async () => {
+      await game.current!.selectSquare(2, 7);
+    });
+    await act(async () => {
+      await game.current!.selectSquare(2, 6);
+    });
+
+    expect(game.current!.state.cursor?.tesuu).toBe(1);
+    expect(game.current!.state.branchPlan).toEqual([{ te: 1, forkIndex: 0 }]);
+  });
+
   test("棋譜が無ければ読みも書きも空で返す", async () => {
     const game = mountGame();
 
@@ -688,8 +808,7 @@ describe("ヘッダの書き換え", () => {
     expect(game.current!.state.branchPlan).toEqual(forkPointers);
   });
 
-  // TODO(#226): 計画が残るように修正した時点で、期待する値を変更する。現在は、実装の動作に合わせている
-  test("カーソルより先で選んだ変化の計画は消える", async () => {
+  test("カーソルより先で選んだ変化の計画は残る", async () => {
     const game = await mountLoaded(FORKED, {
       absPath: "/w/a.kif",
       save: async () => Ok(undefined),
@@ -702,7 +821,7 @@ describe("ヘッダの書き換え", () => {
     });
 
     expect(game.current!.state.cursor?.tesuu).toBe(1);
-    expect(game.current!.state.branchPlan).toEqual([]);
+    expect(game.current!.state.branchPlan).toEqual([{ te: 2, forkIndex: 0 }]);
   });
 
   test("書いている間は isLoading を立てる", async () => {
