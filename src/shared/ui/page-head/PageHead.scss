@@ -2,10 +2,35 @@
 
 .page-head {
   height: index.$page-head-height;
-  padding: 0 index.$space-4 0 index.$space-2;
+  padding: 0 index.$space-4 0 0;
   display: flex;
   align-items: center;
-  gap: index.$space-1;
+  gap: index.$space-4;
+
+  &__back {
+    height: 100%;
+    padding: 0 index.$space-4;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: index.$space-2;
+    border: 0;
+    border-right: 1px solid index.$stroke-weak;
+    background: index.$color-primary-dark;
+    color: index.$color-text-primary;
+    font: inherit;
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      background: index.$surface-hover;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
 
   &__title {
     margin: 0;
