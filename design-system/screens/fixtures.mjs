@@ -571,6 +571,7 @@ export const FIXTURES = {
   },
 
   studyHands: { ...base, study: { positions: STUDY_HANDS } },
+  studyUnreadable: { ...base, study: { positions: STUDY_NORMAL.map((p, i) => (i === 0 ? { ...p, sfen: '局面ではない文字列' } : p)) } },
   studyLoading: { ...base, hang: ['load_study_positions'] },
   studyBroken: { ...base, fail: { load_study_positions: 'Permission denied (os error 13)' } },
   studySaveBroken: { ...base, fail: { save_study_positions: 'Permission denied (os error 13)' } },

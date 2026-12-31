@@ -106,7 +106,7 @@
 ### 課題局面
 
 - F-10: 課題局面の一覧での、削除の失敗。通知の仕組みを使用しない。削除の確認の中に表示する。編集の失敗は、入力欄の上に表示する
-- F-11: 課題局面のファイルの読み込みの失敗。通知の仕組みを使用しない。課題局面の一覧に、理由を表示する。一覧を開くまでは表示しない
+- F-11: 課題局面のファイルの読み込みの失敗。通知の仕組みを使用しない。課題局面の一覧に、理由を表示する。一覧を開くまでは表示しない。ファイルは読み込めて、1件の `sfen` だけを読み取れない場合は、その課題局面の詳細の盤の位置に、`danger` の `InlineNotice` を表示する
 - G-4: 課題局面を保存するパネルでの、保存と削除の失敗。通知の仕組みを使用しない。パネルの中に表示する（`docs/spec/screens/study-positions.md` の「エラーの表示」）
 
 ### 局面検索
@@ -172,6 +172,7 @@
 - `useEngineFiles`、`useEngineFilesIndex`、`useOpenKeybindingsFolder`、`RowMenu`: F-13
 - `useEngineFiles`: F-37
 - `useWindowActions` と `CloseGuard`: F-45、F-46
+- `PositionDetail`（`InlineNotice` を配置する）: F-11 のうち、1件の `sfen` を読み取れない場合
 - `useCopyText`: F-47
 - `useOpenOfficialSite`: F-48
 - `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchPanel`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）

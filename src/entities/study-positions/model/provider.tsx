@@ -170,10 +170,12 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
           updatedAt: new Date().toISOString(),
         });
 
-        const key = requirePositionKey(updated.sfen);
-        const others = positionsRef.current.filter((p) => p.id !== updated.id);
-        if (findByPositionKey(others, key)) {
-          throw new Error("同じ局面が、もう保存されています");
+        if (updated.sfen !== current.sfen) {
+          const key = requirePositionKey(updated.sfen);
+          const others = positionsRef.current.filter((p) => p.id !== updated.id);
+          if (findByPositionKey(others, key)) {
+            throw new Error("同じ局面が、もう保存されています");
+          }
         }
 
         await commitPositions(positionsRef.current.map((p) => (p.id === updated.id ? updated : p)));

@@ -21,6 +21,7 @@ export function PositionEdit({ position, onProgress, onClose }: Props) {
   const { form, change, isChanged, isBusy, error, save } = useStudyPositionForm(
     position.sfen,
     onClose,
+    position.id,
   );
   const progress = isBusy ? "saving" : isChanged ? "changed" : "unchanged";
 
