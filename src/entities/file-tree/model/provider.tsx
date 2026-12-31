@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 
 import type {
   CreatedRecordFile,
@@ -22,6 +23,7 @@ import { initialState, reducer } from "@/entities/file-tree/model/reducer";
 import * as api from "@/entities/file-tree/api/service";
 import type { WatchStatus } from "@/shared/api/wire.gen";
 import { parseKifu } from "@/entities/kifu/api/parse";
+import { whileKifuFilesMove } from "@/entities/kifu/api/write";
 import { type KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { getBaseName, getParentPath } from "@/shared/lib/path";
@@ -70,6 +72,17 @@ async function whileMutating<T>(
     counter.current -= 1;
     if (counter.current === 0) settled.current();
   }
+}
+
+/** `from` と、その下の棋譜への保存と重ならないように、名前の変更または移動を実行する */
+function whilePathMoves<T>(
+  from: string,
+  run: (movedTo: (to: string) => void) => Promise<T>,
+): Promise<T> {
+  return whileKifuFilesMove(
+    { from, includes: (path) => isSameOrDescendantPath(path, from) },
+    (moved) => run((to) => moved((path) => remapSubtreePath(path, from, to) ?? path)),
+  );
 }
 
 /**
@@ -502,32 +515,40 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const renameNode = useCallback(
     (node: FileTreeNode, newName: string): AsyncResult<void, FsError> =>
       whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
-        const res = node.isDirectory
-          ? await api.renameDir(node.path, newName)
-          : await api.renameFile(node.path, newName);
-
-        if (!res.success) {
-          return failToNameInput(res.error, {
-            kind: node.isDirectory ? "rename_directory" : "rename_file",
-            path: node.path,
-            newName,
-          });
-        }
-
-        const nextPath = res.data;
-
         const isRootRename = node.isDirectory && isProjectRoot(node.path, fileTreeRef.current);
-        if (isRootRename) {
-          discardStartedFetches();
-          const saved = await setRootDir(nextPath);
-          if (!saved.success) {
-            return failOutOfConflict(makeFsError("config_write_failed", saved.error, nextPath));
-          }
-          reconcilePathMutation(node.path, nextPath);
-          return Ok(undefined);
-        }
 
-        reconcilePathMutation(node.path, nextPath);
+        const renamed = await whilePathMoves(
+          node.path,
+          async (movedTo): AsyncResult<void, FsError> => {
+            const res = node.isDirectory
+              ? await api.renameDir(node.path, newName)
+              : await api.renameFile(node.path, newName);
+
+            if (!res.success) {
+              return failToNameInput(res.error, {
+                kind: node.isDirectory ? "rename_directory" : "rename_file",
+                path: node.path,
+                newName,
+              });
+            }
+
+            const nextPath = res.data;
+            movedTo(nextPath);
+
+            if (isRootRename) {
+              discardStartedFetches();
+              const saved = await setRootDir(nextPath);
+              if (!saved.success) {
+                return failOutOfConflict(makeFsError("config_write_failed", saved.error, nextPath));
+              }
+              reconcilePathMutation(node.path, nextPath);
+              return Ok(undefined);
+            }
+            flushSync(() => reconcilePathMutation(node.path, nextPath));
+            return Ok(undefined);
+          },
+        );
+        if (!renamed.success || isRootRename) return renamed;
 
         await loadFileTree(); // async-result-ignored: 取得の失敗は loadFileTree が state に設定する
         return Ok(undefined);
@@ -545,21 +566,28 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const moveNode = useCallback(
     (node: FileTreeNode, destDir: string, newName?: string): AsyncResult<void, FsError> =>
       whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
-        const res = node.isDirectory
-          ? await api.moveDir(node.path, destDir, newName)
-          : await api.moveFile(node.path, destDir, newName);
+        const moved = await whilePathMoves(
+          node.path,
+          async (movedTo): AsyncResult<void, FsError> => {
+            const res = node.isDirectory
+              ? await api.moveDir(node.path, destDir, newName)
+              : await api.moveFile(node.path, destDir, newName);
 
-        if (!res.success) {
-          return failWithNotice(res.error, {
-            kind: node.isDirectory ? "move_directory" : "move_file",
-            path: node.path,
-            destDir,
-            newName,
-          });
-        }
+            if (!res.success) {
+              return failWithNotice(res.error, {
+                kind: node.isDirectory ? "move_directory" : "move_file",
+                path: node.path,
+                destDir,
+                newName,
+              });
+            }
 
-        const nextPath = res.data;
-        reconcilePathMutation(node.path, nextPath);
+            movedTo(res.data);
+            flushSync(() => reconcilePathMutation(node.path, res.data));
+            return Ok(undefined);
+          },
+        );
+        if (!moved.success) return moved;
 
         await loadFileTree(); // async-result-ignored: 取得の失敗は loadFileTree が state に設定する
         return Ok(undefined);
