@@ -259,6 +259,29 @@ describe("対局のタブの本体", () => {
     expect(screen.queryByRole("button", { name: "記録先を開く" })).toBeNull();
   });
 
+  test("V1: どちらの手番でも、裁定中でも、同じ2人の文の大きさを確保する", () => {
+    const reserved = (overrides: Parameters<typeof live>[0]) => {
+      state.view = live(overrides);
+      const { container, unmount } = render(<PlayView />);
+      const texts = [".play-view__turn", ".play-view__opponent"].map((selector) => ({
+        ...container.querySelector<HTMLElement>(selector)!.dataset,
+      }));
+      unmount();
+      return texts;
+    };
+
+    const black = reserved({ toMove: "black" });
+    expect(black).toEqual([
+      {
+        black: "2手目　☗あなた（人）の手番です　裁定中",
+        white: "2手目　☖YaneuraOu（エンジン）の手番です　裁定中",
+      },
+      { black: "☗あなた（人）", white: "☖YaneuraOu（エンジン）" },
+    ]);
+    expect(reserved({ toMove: "white" })).toEqual(black);
+    expect(reserved({ toMove: "white", awaitingRuling: true })).toEqual(black);
+  });
+
   test("V1: 裁定を返せなかった理由と、記録先に書けなかった理由を、別々の文で出す", () => {
     state.view = live({ rulingFailure: "judge crashed" });
     setRecord({ ...RECORD!, failure: "フォルダがありません", rewrites: true });

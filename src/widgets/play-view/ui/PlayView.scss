@@ -40,6 +40,52 @@
     }
   }
 
+  // 手番が移っても下の行が動かないように、両方の対局者の文が入る大きさを確保する
+  &__turn,
+  &__opponent {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, auto);
+    justify-content: start;
+    overflow-wrap: anywhere;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+
+    &::before,
+    &::after {
+      grid-area: 1 / 1;
+      visibility: hidden;
+    }
+
+    &::before {
+      content: attr(data-black);
+    }
+
+    &::after {
+      content: attr(data-white);
+    }
+  }
+
+  &__turn {
+    &::before,
+    &::after {
+      font-family: index.$font-heading;
+      font-size: index.$font-title;
+      font-weight: index.$weight-strong;
+      line-height: index.$line-title;
+    }
+
+    .play-view__heading {
+      display: inline;
+    }
+  }
+
+  &__ruling {
+    margin-left: index.$space-2;
+  }
+
   &__sub {
     max-width: 60ch;
     background: index.$color-primary-dark;

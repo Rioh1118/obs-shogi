@@ -14,18 +14,32 @@ type Props = { game: Extract<PlayPhase, { kind: "live" }> };
 export function LiveGame({ game }: Props) {
   const labelWithKind = (side: Side) =>
     `${playerLabel(game, side)}（${game.humanSides.includes(side) ? "人" : "エンジン"}）`;
+  const moveCount = `${game.usiMoves.length}手目`;
+  const longestHeadline = (side: Side) => `${moveCount}　${labelWithKind(side)}の手番です　裁定中`;
 
   return (
     <div className="play-view">
-      <div className="play-view__headline">
-        <h3 className="play-view__heading">
-          <span>{game.usiMoves.length}手目</span> {labelWithKind(game.toMove)}の手番です
-        </h3>
-        {game.awaitingRuling && <span>裁定中</span>}
+      <div
+        className="play-view__turn"
+        data-black={longestHeadline("black")}
+        data-white={longestHeadline("white")}
+      >
+        <div>
+          <h3 className="play-view__heading">
+            <span>{moveCount}</span> {labelWithKind(game.toMove)}の手番です
+          </h3>
+          {game.awaitingRuling && <span className="play-view__ruling">裁定中</span>}
+        </div>
       </div>
       <p className="play-view__row">
         <span className="play-view__label">相手</span>
-        {labelWithKind(oppositeSide(game.toMove))}
+        <span
+          className="play-view__opponent"
+          data-black={labelWithKind("black")}
+          data-white={labelWithKind("white")}
+        >
+          <span>{labelWithKind(oppositeSide(game.toMove))}</span>
+        </span>
       </p>
       <RecordFailureNote />
       <RulingFailureNote reason={game.rulingFailure} />
