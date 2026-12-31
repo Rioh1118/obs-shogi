@@ -286,6 +286,17 @@ const savePosition = async (page) => {
   await settle(page, 200);
 };
 
+const rearrangeScene = then(open(MAIN_KIFU, 24), enterTrial, startAnalysis, async (page) => {
+  await press(page, '[aria-label="局面を編集"]');
+  await settle(page, 200);
+  for (const [x, y] of [[6, 7], [7, 5], [2, 8]]) {
+    await press(page, `[data-x="${x}"][data-y="${y}"]`);
+    await settle(page, 150);
+  }
+  await page.hover('[data-x="2"][data-y="3"]');
+  await settle(page, 300);
+});
+
 export const SCENARIOS = [
   { id: 'boot-loading', screen: '起動', state: '待ち', fixture: 'booting', url: '/' },
   { id: 'boot-folder', screen: '最初のフォルダ選択', state: '通常', fixture: 'noRoot', url: '/' },
@@ -319,16 +330,7 @@ export const SCENARIOS = [
     state: '検討盤（局面を編集する・二歩）',
     fixture: 'normal',
     url: APP,
-    steps: then(open(MAIN_KIFU, 24), enterTrial, startAnalysis, async (page) => {
-      await press(page, '[aria-label="局面を編集"]');
-      await settle(page, 200);
-      for (const [x, y] of [[6, 7], [7, 5], [2, 8]]) {
-        await press(page, `[data-x="${x}"][data-y="${y}"]`);
-        await settle(page, 150);
-      }
-      await page.hover('[data-x="2"][data-y="3"]');
-      await settle(page, 300);
-    }),
+    steps: rearrangeScene,
   },
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
   { id: 'wide-analyzing', screen: 'メイン（盤を広くする）', state: '検討中', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
@@ -345,9 +347,13 @@ export const SCENARIOS = [
       await settle(page);
     }),
   },
+  { id: 'wide-trial-rearrange', screen: 'メイン（盤を広くする）', state: '検討盤（局面を編集する・二歩）', fixture: 'normalWideBoard', url: APP, steps: rearrangeScene },
   { id: 'wide-long', screen: 'メイン（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'wide-rows', screen: 'メイン（盤を広くする）', state: '行と評価値バー', fixture: 'rowsWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
   { id: 'wide-clock', screen: 'メイン（盤を広くする）', state: '対局中', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO } }) },
+  { id: 'wide-clock-long', screen: 'メイン（盤を広くする）', state: '対局中・1時間以上と秒読み', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 5320000, byoyomiMs: BYO }, white: { mainMs: 7200000, byoyomiMs: BYO }, run: { main: 5320000, byoyomi: BYO } }) },
+  { id: 'wide-clock-elsewhere', screen: 'メイン（盤を広くする）', state: '対局中・別の棋譜を表示', fixture: 'gameOnBoardWideBoard', url: APP, steps: then(clockScene({ black: { mainMs: 5320000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 5320000, byoyomi: BYO } }), open(['角換わり.kif'], 5)) },
+  { id: 'wide-clock-flipped', screen: 'メイン（盤を広くする）', state: '対局中・後手を手前にした盤', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO }, flip: true }) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'main-windows', screen: 'メイン', state: 'Windows', os: 'windows', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
@@ -741,6 +747,7 @@ export const SCENARIOS = [
     } },
   { id: 'study-positions', screen: '課題局面', state: '通常', fixture: 'normal', url: modal('study-positions') },
   { id: 'study-positions-long', screen: '課題局面', state: '長い文字', fixture: 'long', url: modal('study-positions') },
+  { id: 'study-positions-hands', screen: '課題局面', state: '持ち駒が全種類', fixture: 'studyHands', url: modal('study-positions') },
   { id: 'study-positions-empty', screen: '課題局面', state: '空', fixture: 'empty', url: modal('study-positions') },
   { id: 'study-save', screen: '局面を保存', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
       await page.locator('[title^="局面を保存"]').click();

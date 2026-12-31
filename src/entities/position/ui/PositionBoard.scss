@@ -1,34 +1,80 @@
 @use "@/index.scss" as index;
-@use "@/entities/position/ui/handStrip" as strip;
+@use "@/entities/position/ui/handStand" as stand;
+@use "@/entities/position/ui/positionBoardSize" as size;
 
 .position-board {
-  @include strip.sizes;
+  --cell: calc(var(--board-w) * 0.095);
+  --stand-pad: calc(var(--board-w) * 0.018);
 
-  width: var(--board-w);
+  width: max-content;
   display: grid;
-  gap: index.$space-1;
+  grid-template-columns: #{size.$stand-w} var(--board-w) #{size.$stand-w};
+  column-gap: size.$gap;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
   user-select: none;
 
   &__side {
-    @include strip.row;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-2;
+
+    &--gote {
+      flex-direction: column-reverse;
+      justify-content: flex-end;
+    }
+
+    &--sente {
+      justify-content: flex-end;
+    }
+  }
+
+  &__who {
+    color: index.$color-text-muted;
+
+    &--turn {
+      color: index.$color-text-primary;
+      font-weight: index.$weight-strong;
+    }
   }
 
   &__turn {
-    @include strip.turn;
+    display: block;
+    font-weight: index.$weight-regular;
   }
 
   &__stand {
-    @include strip.stand;
+    @include stand.surface;
+
+    height: calc(var(--cell) * 7 + 2 * var(--stand-pad));
+    padding: var(--stand-pad) 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__side--gote &__stand {
+    flex-direction: column-reverse;
   }
 
   &__piece {
-    @include strip.piece;
+    position: relative;
+    height: var(--cell);
+    padding-left: min(
+      calc(var(--board-w) * 0.022),
+      calc(var(--board-w) * 0.068 - #{index.$space-4})
+    );
+    display: flex;
+    align-items: center;
     pointer-events: none;
+
+    .piece {
+      flex: none;
+      width: calc(var(--cell) * 0.86);
+    }
   }
 
   &__count {
-    @include strip.count;
+    @include stand.count;
   }
 }

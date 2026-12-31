@@ -52,6 +52,7 @@
 
   &__actions {
     grid-area: actions;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: index.$space-2;

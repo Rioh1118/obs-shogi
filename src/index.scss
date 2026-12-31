@@ -85,10 +85,19 @@ $candidate-best-height-tall: 6.8rem;
 
 // 盤の上下に配置する、1列の駒台の高さ
 $hand-strip-height: clamp(4.4rem, 6vh, 6rem);
+// 1列の駒台の左の、対局者名と対局の時計を表示できる幅
+$hand-strip-name-min: 13.8rem;
+// 1列の駒台の枚数を、駒の画像の余白に重ねる幅
+$hand-strip-count-overlap: 0.2rem;
+// 盤の左右に配置する駒台の、盤の幅に対する幅の比と、盤との間隔
+$board-hand-ratio: 0.295;
+$board-hand-gap: 1.4rem;
 // 全画面の画面の、上端の見出しの高さ
 $page-head-height: 5.2rem;
 // 盤のペインの、盤の左右の余白の合計
 $board-pane-pad-x: 3.2rem;
+// 1列の駒台の横の、1時間以上の対局の時計の文字を小さくする、盤のペインの幅
+$board-pane-narrow: 67rem;
 
 $dock-bar-height: 4rem;
 $dock-button-height: 2.8rem;
@@ -100,6 +109,8 @@ $window-button-flat-width: 4.6rem;
 $window-button-flat-icon-size: 1.2rem;
 $floating-note-header-height: 2.6rem;
 $create-file-side-width: 36rem;
+// 課題局面の情報を表示できる、右の列の最小の幅
+$study-side-width-min: 28.8rem;
 
 $z-status-detail: ds.$lm-z-status-detail;
 $z-titlebar: ds.$lm-z-titlebar;

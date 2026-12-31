@@ -1,0 +1,49 @@
+@use "@/index.scss" as index;
+
+// 駒台の木の面。盤より目立たないように、暗い色を重ねる
+@mixin surface {
+  position: relative;
+  border-radius: index.$radius-control;
+  background-image: url("/src/assets/hand.png");
+  background-size: cover;
+  background-position: center;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgba(index.$color-primary-dark, 0.42);
+    pointer-events: none;
+  }
+}
+
+// 盤の左右の駒台。升4つ分の高さに、駒を4つの行で表示する。
+// 盤の幅 `--bw`、升の大きさ `--cell`、駒台の幅 `--hand-w` がある要素の中で使用する
+@mixin beside {
+  --hand-pad: calc(var(--bw) * 0.018);
+
+  width: var(--hand-w);
+  height: calc(var(--cell) * 4 + 2 * var(--hand-pad));
+  padding: var(--hand-pad);
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+}
+
+@mixin line {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+@mixin count {
+  min-width: 1.2em;
+  font-size: index.$font-body;
+  font-weight: index.$weight-strong;
+  line-height: 1;
+  color: index.$color-text-primary;
+  font-variant-numeric: tabular-nums;
+}

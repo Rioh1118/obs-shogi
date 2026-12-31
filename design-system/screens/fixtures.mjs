@@ -329,6 +329,10 @@ const STUDY_NORMAL = [
   study('s5', 80, '', 'done', [], '', '2026-10-11T13:00:00.000Z'),
 ];
 
+const STUDY_HANDS = [
+  { ...STUDY_NORMAL[0], id: 'h1', label: '持ち駒が全種類ある局面', sfen: '4k4/9/9/9/9/9/9/9/4K4 b 2R2B4G4S4N4L18P 1' },
+];
+
 const STUDY_MANY = Array.from({ length: 36 }, (_, i) => ({
   ...STUDY_NORMAL[i % STUDY_NORMAL.length],
   id: `m${i + 1}`,
@@ -566,6 +570,7 @@ export const FIXTURES = {
     },
   },
 
+  studyHands: { ...base, study: { positions: STUDY_HANDS } },
   studyLoading: { ...base, hang: ['load_study_positions'] },
   studyBroken: { ...base, fail: { load_study_positions: 'Permission denied (os error 13)' } },
   studySaveBroken: { ...base, fail: { save_study_positions: 'Permission denied (os error 13)' } },

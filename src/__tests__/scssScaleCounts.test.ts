@@ -8,12 +8,12 @@ import { BUCKETS, EXEMPT_MARKER, scan } from "@/__tests__/scssScale";
 const BASELINE: Record<Bucket, number> = {
   "font-size": 1,
   "border-radius": 0,
-  spacing: 9,
+  spacing: 8,
   elevation: 0,
   motion: 0,
   family: 2,
   "font-weight": 0,
-  indirect: 18,
+  indirect: 17,
   exempt: 13,
 };
 

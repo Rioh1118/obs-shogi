@@ -10,12 +10,14 @@ type SideProps = { position: PreviewData; color: Color };
 
 function Side({ position, color }: SideProps) {
   const label = turnLabel(color);
+  const side = color === Color.Black ? "sente" : "gote";
+  const isTurn = position.turn === color;
 
   return (
-    <div className="position-board__side">
-      <span className="position-board__who">
+    <div className={`position-board__side position-board__side--${side}`}>
+      <span className={`position-board__who${isTurn ? " position-board__who--turn" : ""}`}>
         {label}
-        {position.turn === color && <span className="position-board__turn">手番</span>}
+        {isTurn && <span className="position-board__turn">手番</span>}
       </span>
       <div className="position-board__stand" role="group" aria-label={`${label}の持ち駒`}>
         {stackHand(position.hands[color]).map(({ kind, count }) => (
@@ -29,7 +31,7 @@ function Side({ position, color }: SideProps) {
   );
 }
 
-/** 操作できない盤と、盤の上下の駒台。使用する側が、盤の幅を CSS 変数の `--board-w` で指定する。 */
+/** 操作できない盤と、盤の左右の駒台。使用する側が、盤の幅を CSS 変数の `--board-w` で指定する。 */
 export default function PositionBoard({ position }: { position: PreviewData }) {
   return (
     <div className="position-board">

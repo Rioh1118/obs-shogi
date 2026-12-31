@@ -1,9 +1,9 @@
-import type { Kind } from "@/shared/lib/shogi/values";
+import type { Kind, RawKind } from "@/shared/lib/shogi/values";
 
 /** 駒台に表示する1つの駒。`count` が2以上の場合は枚数を表示する。 */
-export type HandItem = { kind: Kind; count: number };
+export type HandItem = { kind: RawKind; count: number };
 
-const ORDER: readonly Kind[] = ["HI", "KA", "KI", "GI", "KY", "KE", "FU"];
+const ORDER: readonly RawKind[] = ["HI", "KA", "KI", "GI", "KY", "KE", "FU"];
 
 /** 持ち駒を種類ごとに1つにして、強い駒の順に返す。 */
 export function stackHand(pieces: readonly Kind[]): HandItem[] {

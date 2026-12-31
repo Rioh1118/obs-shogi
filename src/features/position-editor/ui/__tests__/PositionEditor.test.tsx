@@ -80,15 +80,28 @@ describe("PositionEditor", () => {
     expect(screen.getByRole("group", { name: "☖後手の駒台" })).toBeTruthy();
   });
 
-  test("持ち駒は種類ごとに1つ描いて、2枚以上の場合だけ枚数を数字で示す", () => {
+  test("持ち駒が12枚を超える場合は、強い駒から種類ごとに1つ描いて、2枚以上の場合だけ枚数を数字で示す", () => {
     const state = emptyState();
     state.hands[Color.Black].FU = 18;
     state.hands[Color.Black].KI = 1;
     renderSeeded(state);
 
     expect(stacks().map((el) => [el.dataset.kind, el.textContent])).toEqual([
-      ["FU", "18"],
       ["KI", ""],
+      ["FU", "18"],
+    ]);
+  });
+
+  test("持ち駒が12枚までの場合は、1枚ずつ描く", () => {
+    const state = emptyState();
+    state.hands[Color.White].FU = 2;
+    state.hands[Color.White].KA = 1;
+    renderSeeded(state);
+
+    expect(stacks().map((el) => [el.dataset.kind, el.textContent])).toEqual([
+      ["KA", ""],
+      ["FU", ""],
+      ["FU", ""],
     ]);
   });
 

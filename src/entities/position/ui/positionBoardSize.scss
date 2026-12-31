@@ -1,0 +1,14 @@
+@use "@/index.scss" as index;
+
+// `PositionBoard` の、駒1枚の幅の駒台と、盤との間隔
+$stand-ratio: 0.15;
+$stand-w: calc(var(--board-w) * #{$stand-ratio});
+$gap: index.$space-3;
+
+// 左右の駒台を含む幅
+$total-w: calc(var(--board-w) * #{1 + 2 * $stand-ratio} + 2 * #{$gap});
+
+// 左右の駒台を含む幅が `$width` になる、盤の幅
+@function board-within($width) {
+  @return calc((#{$width} - 2 * #{$gap}) / #{1 + 2 * $stand-ratio});
+}

@@ -1,39 +1,16 @@
 @use "@/index.scss" as index;
+@use "@/entities/position/ui/handStand" as stand;
+@use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
 .hand-container {
-  --hand-pad: calc(var(--bw) * 0.018);
+  @include stand.surface;
+  @include stand.beside;
 
-  width: var(--hand-w);
-  height: calc(var(--cell) * 4 + 2 * var(--hand-pad));
-  padding: var(--hand-pad);
-  position: relative;
-
-  display: grid;
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-
-  border-radius: index.$radius-control;
-  background-image: url("/src/assets/hand.png");
-  background-size: cover;
-  background-position: center;
   user-select: none;
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: rgba(index.$color-primary-dark, 0.42);
-    pointer-events: none;
-  }
 }
 
 .hand-row {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  @include stand.line;
 
   .hand-container--grouped & {
     justify-content: flex-start;
@@ -51,12 +28,7 @@
   }
 
   &__count {
-    min-width: 1.2em;
-    font-size: index.$font-body;
-    font-weight: index.$weight-strong;
-    line-height: 1;
-    color: index.$color-text-primary;
-    font-variant-numeric: tabular-nums;
+    @include stand.count;
 
     .game-board--rotated & {
       transform: rotate(180deg);
@@ -106,36 +78,40 @@
 }
 
 .hand-container--strip {
-  --cell: min(calc(var(--strip) - #{index.$space-2}), calc(var(--bw) * 0.102));
+  --cell: min(calc(var(--strip) - #{index.$space-2}), calc(var(--bw) * 0.082));
 
   width: 100%;
   height: var(--strip);
-  padding: 0 index.$space-1;
+  padding: 0 calc(var(--bw) * #{geo.inset-x-ratio()}) 0 0;
   grid-template-rows: minmax(0, 1fr);
   background-size: 100% 19.7rem;
 
+  &.hand-container--drop {
+    outline-width: 1px;
+    outline-offset: -1px;
+  }
+
   .hand-stack {
-    position: relative;
     flex: 0 0 calc(100% / 7);
+    justify-content: center;
   }
 
-  .hand-stack__count:not(:empty) {
-    position: absolute;
-    right: 0;
-    bottom: 0.2rem;
-    z-index: 11;
+  .hand-stack__count {
+    width: index.$space-4;
     min-width: 0;
-    padding: 0 0.3rem;
-    border-radius: index.$radius-control;
-    background: rgba(index.$color-primary-dark, 0.8);
-    line-height: 1.5rem;
+    margin: 0 calc(-1 * #{index.$space-4}) 0 calc(-1 * #{index.$hand-strip-count-overlap});
   }
 
-  .game-board--rotated & .hand-row {
-    flex-direction: row-reverse;
-  }
+  .game-board--rotated & {
+    padding: 0 0 0 calc(var(--bw) * #{geo.inset-x-ratio()});
 
-  .game-board--rotated & .hand-stack__count:not(:empty) {
-    inset: 0.2rem auto auto 0;
+    .hand-row,
+    .hand-stack {
+      flex-direction: row-reverse;
+    }
+
+    .hand-stack__count {
+      margin: 0 calc(-1 * #{index.$hand-strip-count-overlap}) 0 calc(-1 * #{index.$space-4});
+    }
   }
 }
