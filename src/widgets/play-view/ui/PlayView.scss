@@ -34,55 +34,6 @@
     font-size: index.$font-title;
     font-weight: index.$weight-strong;
     line-height: index.$line-title;
-
-    span {
-      margin-right: index.$space-3;
-    }
-  }
-
-  &__turn,
-  &__opponent {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, auto);
-    justify-content: start;
-    overflow-wrap: anywhere;
-
-    > * {
-      grid-area: 1 / 1;
-    }
-
-    &::before,
-    &::after {
-      grid-area: 1 / 1;
-      visibility: hidden;
-    }
-
-    &::before {
-      content: attr(data-black);
-    }
-
-    &::after {
-      content: attr(data-white);
-    }
-  }
-
-  &__turn {
-    &::before,
-    &::after {
-      font-family: index.$font-heading;
-      font-size: index.$font-title;
-      font-weight: index.$weight-strong;
-      line-height: index.$line-title;
-    }
-
-    .play-view__heading {
-      display: inline;
-    }
-  }
-
-  &__ruling {
-    margin-left: index.$space-2;
   }
 
   &__sub {
@@ -106,14 +57,21 @@
     overflow-wrap: anywhere;
   }
 
-  &__label {
-    flex: none;
-    background: index.$color-primary-dark;
-    color: index.$color-text-muted;
-  }
+  &__info {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: index.$space-2 index.$space-3;
 
-  &__path {
-    min-width: 0;
+    dt {
+      background: index.$color-primary-dark;
+      color: index.$color-text-muted;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
   }
 }
 

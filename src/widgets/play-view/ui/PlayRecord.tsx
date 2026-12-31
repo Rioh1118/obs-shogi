@@ -1,7 +1,5 @@
-import { useFileTree } from "@/entities/file-tree";
 import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
 import Button from "@/shared/ui/Button/Button";
-import { workspacePathLabel } from "@/shared/lib/path";
 import { PlayProblem } from "@/widgets/play-view/ui/PlayProblem";
 
 /** 対局中の、記録先への書き込みの失敗。失敗していない場合は、何も表示しない。 */
@@ -12,8 +10,8 @@ export function RecordFailureNote() {
   return (
     <PlayProblem>
       {record.rewrites
-        ? `記録先の棋譜に書けませんでした（${record.failure}）。次の手で、抜けた手から書き直します。`
-        : `記録先の棋譜に書けませんでした（${record.failure}）。この後の手は棋譜に書きません。`}
+        ? `対局の棋譜に書けませんでした（${record.failure}）。次の手で、抜けた手から書き直します。`
+        : `対局の棋譜に書けませんでした（${record.failure}）。この後の手は棋譜に書きません。`}
     </PlayProblem>
   );
 }
@@ -24,9 +22,7 @@ export function UnrecordedMovesNote() {
   const failure = record?.failure ?? null;
 
   return (
-    failure !== null && (
-      <PlayProblem>記録先の棋譜に書けていない手があります（{failure}）</PlayProblem>
-    )
+    failure !== null && <PlayProblem>対局の棋譜に書けていない手があります（{failure}）</PlayProblem>
   );
 }
 
@@ -37,26 +33,10 @@ export function RecordElsewhereNote({ isOver }: { isOver: boolean }) {
 
   return (
     <div className="play-view__row" role="status">
-      盤は別の棋譜を開いています。{!isOver && "対局の手は記録先に書き続けます。"}
+      盤は別の棋譜を開いています。{!isOver && "指し手は対局の棋譜に書き続けます。"}
       <Button size="sm" onClick={openRecord}>
-        記録先を開く
+        対局の棋譜を開く
       </Button>
     </div>
-  );
-}
-
-export function RecordPath() {
-  const { record } = useGameRecord();
-  const { fileTree } = useFileTree();
-  const absPath = record?.absPath ?? null;
-  if (absPath === null) return null;
-
-  return (
-    <p className="play-view__row">
-      <span className="play-view__label">記録先</span>
-      <span className="play-view__path" title={absPath}>
-        {workspacePathLabel(absPath, fileTree?.path ?? null)}
-      </span>
-    </p>
   );
 }

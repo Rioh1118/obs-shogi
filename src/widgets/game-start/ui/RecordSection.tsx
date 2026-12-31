@@ -24,7 +24,7 @@ type Props = Pick<GameStartForm, "folder" | "format" | "players"> & {
 export default function RecordSection({ folder, format, players, problem, busy, onChange }: Props) {
   const { config } = useAppConfig();
   const { fileTree } = useFileTree();
-  const pickFolder = usePickFolder("記録先");
+  const pickFolder = usePickFolder("保存先");
   const preview = recordFileNamePreview(
     previewPlayer(players.black),
     previewPlayer(players.white),
@@ -34,7 +34,7 @@ export default function RecordSection({ folder, format, players, problem, busy, 
   return (
     <div className="game-start__section">
       <FolderField
-        label="記録先"
+        label="保存先"
         id="game-start-folder"
         value={folder}
         folders={folderOptions(fileTree)}

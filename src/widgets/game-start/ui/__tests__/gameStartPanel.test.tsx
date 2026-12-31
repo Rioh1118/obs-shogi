@@ -593,7 +593,7 @@ describe("押した後", () => {
 
     const cancel = screen.getByRole<HTMLButtonElement>("button", { name: "キャンセル" });
     expect([startButton().disabled, cancel.disabled]).toEqual([true, true]);
-    expect(screen.getByLabelText<HTMLInputElement>("記録先").disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").disabled).toBe(true);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     expect(closeModal).not.toHaveBeenCalled();
 
@@ -665,7 +665,7 @@ describe("押した後", () => {
     expect(env.notified).toMatchObject([
       {
         tier: "danger",
-        body: "記録先の棋譜を組めませんでした（Error: unreachable cursor）。棋譜は作成していません。",
+        body: "対局の棋譜を組めませんでした（Error: unreachable cursor）。棋譜は作成していません。",
       },
     ]);
   });
@@ -750,14 +750,14 @@ describe("記憶（AC-P20）", () => {
   test("ワークスペースを開いていなければ、記録先の欄も「選択…」も押せない（AC-F22）", () => {
     env.tree = null;
     render(<GameStartPanel />);
-    expect(screen.getByLabelText<HTMLInputElement>("記録先").disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "選択…" }).disabled).toBe(true);
   });
 
   test("記録先の一覧の先頭に、最近使った場所が出る（AC-F8）", () => {
     env.config = { save_dir_recent: ["研究"] };
     render(<GameStartPanel />);
-    fireEvent.click(screen.getByLabelText("記録先"));
+    fireEvent.click(screen.getByLabelText("保存先"));
 
     expect(screen.getByRole("group", { name: "最近使った場所" }).textContent).toContain("/研究");
   });

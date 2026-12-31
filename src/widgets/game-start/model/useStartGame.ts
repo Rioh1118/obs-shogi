@@ -87,7 +87,7 @@ export function useStartGame(): {
       },
       (error: unknown) =>
         notifyNotStarted(
-          `記録先の棋譜を組めませんでした（${String(error)}）。棋譜は作成していません。`,
+          `対局の棋譜を組めませんでした（${String(error)}）。棋譜は作成していません。`,
         ),
     );
   };
