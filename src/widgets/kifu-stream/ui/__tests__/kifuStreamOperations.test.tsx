@@ -7,6 +7,9 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 
 import { parseKifu } from "@/entities/kifu/api/parse";
 import type { DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
+import type { Notification } from "@/shared/lib/notification/types";
+import { useNotifications } from "@/shared/lib/notification/useNotifications";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 const KIF = [
   "手合割：平手",
@@ -150,12 +153,24 @@ const { default: KifuStreamList } = await import("@/widgets/kifu-stream/ui/KifuS
 
 const ok: Result = { success: true, data: undefined };
 
-const app = () => <KifuStreamList />;
+const shown: { current: Notification[] } = { current: [] };
+
+function CaptureNotifications() {
+  shown.current = useNotifications().notifications;
+  return null;
+}
+
+const app = () => (
+  <>
+    <KifuStreamList />
+    <CaptureNotifications />
+  </>
+);
 
 async function mount() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
-    view = render(app());
+    view = render(app(), { wrapper: NotificationProvider });
   });
   return view;
 }
@@ -400,6 +415,23 @@ describe("分岐の操作", () => {
     await click(within(actions).getByRole("menuitem", { name: "下へ" }));
 
     expect(game.swapBranches).toHaveBeenCalledWith({ te: 2, forkPointers: [], a: 0, b: 1 });
+  });
+
+  test("入れ替えの保存に失敗したら、理由を通知する", async () => {
+    game.swapBranches.mockResolvedValue({ success: false, error: "ファイルに書き込めません" });
+    await mount();
+    const actions = await openForkActions(1);
+
+    await click(within(actions).getByRole("menuitem", { name: "上へ" }));
+
+    expect(shown.current).toEqual([
+      expect.objectContaining({
+        tier: "danger",
+        autoDismiss: false,
+        title: "変化の順序を変更できませんでした",
+        body: "棋譜は、操作の前の状態に戻りました。（ファイルに書き込めません）",
+      }),
+    ]);
   });
 
   test("項目を押し下げた時点では閉じないで、クリックで実行する", async () => {

@@ -104,6 +104,7 @@ export function GameProvider({
   persistence,
   moveGate,
   hideCommentLine,
+  onMoveNotAdded,
 }: GameProviderProps) {
   const [state, render] = useReducer(gameReducer, initialGameState);
 
@@ -311,11 +312,15 @@ export function GameProvider({
         },
       });
 
-      const saved = await persistIfPossible(nextJkf);
+      const saving = persistIfPossible(nextJkf);
+      savesRef.current.set(nextJkf, saving);
+      const saved = await saving;
       if (!saved.success) {
         const failed = { before, restoreCursor };
         failedEditsRef.current.set(nextJkf, failed);
         const undone = withEarlierFailures(failed, failedEditsRef.current);
+        const latest = latestStateRef.current;
+        const isSuperseded = latest.jkf !== nextJkf && latest.boardSeq === before.boardSeq;
         dispatch({
           type: "jkf_restored",
           payload: {
@@ -324,6 +329,8 @@ export function GameProvider({
             restoreCursor: undone.restoreCursor,
           },
         });
+        const laterSave = isSuperseded && latest.jkf ? savesRef.current.get(latest.jkf) : undefined;
+        if (laterSave) return await laterSave;
       }
       return saved;
     },
@@ -332,7 +339,7 @@ export function GameProvider({
 
   const edit = useCallback(
     (
-      run: (player: KifuPlayer, nextJkf: JKFData) => boolean | void,
+      run: (player: KifuPlayer, nextJkf: JKFData) => boolean | "followed" | void,
       errorMessage: string,
       opt?: { forceCommit?: boolean; background?: boolean },
     ): AsyncResult<void, string> => {
@@ -345,6 +352,12 @@ export function GameProvider({
 
           const result = run(player, nextJkf);
           if (result === false) return (await savesRef.current.get(jkf)) ?? Ok(undefined);
+          if (result === "followed") {
+            const followed = cursorFromPlayer(player);
+            const branchPlan = mergeBranchPlan(followed, []);
+            dispatch({ type: "navigated", payload: { cursor: followed, branchPlan } });
+            return Ok(undefined);
+          }
 
           const nextCursor = cursorFromPlayer(player);
           const moved = nextCursor.tesuuPointer !== beforePointer;
@@ -358,7 +371,7 @@ export function GameProvider({
         !opt?.background,
       );
     },
-    [runWrite, replaceJkf],
+    [runWrite, replaceJkf, dispatch],
   );
 
   const editBranches = useCallback(
@@ -533,7 +546,8 @@ export function GameProvider({
   const makeMove = useCallback(
     async (move: StandardMoveFormat): AsyncResult<void, string> => {
       return await edit((player) => {
-        applyMoveWithBranch(player, toIMoveMoveFormat(move));
+        const added = applyMoveWithBranch(player, toIMoveMoveFormat(move));
+        return added || "followed";
       }, "Failed to make move");
     },
     [edit],
@@ -618,9 +632,11 @@ export function GameProvider({
         return;
       }
       const made = await makeMove(move);
-      if (!made.success) console.error("[game] 指し手を保存できませんでした", made.error);
+      if (made.success) return;
+      console.error("[game] 指し手を保存できませんでした", made.error);
+      onMoveNotAdded?.(made.error);
     },
-    [acceptsMove, makeMove, dispatch],
+    [acceptsMove, makeMove, dispatch, onMoveNotAdded],
   );
 
   const playOnTrial = useCallback(

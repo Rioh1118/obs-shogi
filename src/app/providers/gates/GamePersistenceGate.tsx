@@ -1,8 +1,14 @@
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useFileTree } from "@/entities/file-tree";
-import { GameProvider, type GamePersistence, type MoveGate } from "@/entities/game";
+import {
+  GameProvider,
+  editNotSavedNotice,
+  type GamePersistence,
+  type MoveGate,
+} from "@/entities/game";
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { Err } from "@/shared/lib/result";
 import { GameFileTreeBridge } from "@/app/providers/bridges/GameFileTreeBridge";
 
@@ -21,6 +27,7 @@ export function GamePersistenceGate({
   hideRecordCommentLine?: (line: string) => boolean;
 }) {
   const { activeKifuPath, kifuFormat } = useFileTree();
+  const { notify } = useNotify();
   const onRecord = activeKifuPath !== null && activeKifuPath === recordPath;
 
   const persistence = useMemo<GamePersistence | undefined>(() => {
@@ -40,11 +47,17 @@ export function GamePersistenceGate({
     };
   }, [activeKifuPath, kifuFormat, recordPath]);
 
+  const notifyMoveNotAdded = useCallback(
+    (reason: string) => notify(editNotSavedNotice("指し手を棋譜に追加できませんでした", reason)),
+    [notify],
+  );
+
   return (
     <GameProvider
       persistence={persistence}
       moveGate={moveGate}
       hideCommentLine={onRecord ? hideRecordCommentLine : undefined}
+      onMoveNotAdded={notifyMoveNotAdded}
     >
       <GameFileTreeBridge />
       {children}

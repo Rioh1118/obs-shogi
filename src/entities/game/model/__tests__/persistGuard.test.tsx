@@ -382,6 +382,57 @@ describe("続けて実行した保存", () => {
     expect(held.game.state.cursor?.tesuu).toBe(0);
   });
 
+  it("1つ目が失敗しても、1つ目の編集を含む2つ目を保存できたら、1つ目も成功を返す", async () => {
+    const { held, saves, comment } = await open(JKF_A);
+    const loaded = held.game;
+    let first: Awaited<AsyncResult<void, string>> | null = null;
+    await act(async () => {
+      void loaded.setCommentsByCursor(loaded.state.cursor!, ["1つ目"]).then((r) => (first = r)); // async-result-ignored: 結果は `first` で検査する
+    });
+    await comment("2つ目");
+
+    await saves[0].settle(Err("Permission denied"));
+    expect(first, "2つ目の保存が完了するまで、結果を返さない").toBeNull();
+    await saves[1].settle(Ok(undefined));
+    expect(first).toEqual(Ok(undefined));
+  });
+
+  it("保存を待っている間に別の棋譜を開いたら、その棋譜の保存を待たないで、失敗を返す", async () => {
+    const { held, saves, comment } = await open(JKF_A);
+    const loaded = held.game;
+    let first: Awaited<AsyncResult<void, string>> | null = null;
+    await act(async () => {
+      void loaded.setCommentsByCursor(loaded.state.cursor!, ["1つ目"]).then((r) => (first = r)); // async-result-ignored: 結果は `first` で検査する
+    });
+    await act(async () => loadOrFail(held.game, JKF_LINE, "/ws/a.kif"));
+    await comment("別の棋譜");
+
+    await saves[0].settle(Err("Permission denied"));
+    expect(first).toEqual(Err("Permission denied"));
+  });
+
+  it("棋譜にある手を指したら、保存しないで、その手順に進む", async () => {
+    const { held, saves } = await open(JKF_A);
+    await play(held, [7, 7], [7, 6]);
+    await saves[0].settle(Ok(undefined));
+    await act(async () => held.game.goToStart());
+    await play(held, [2, 7], [2, 6]);
+    await saves[1].settle(Ok(undefined));
+    const saved = held.game.state.jkf;
+
+    for (const [from, to, fork] of [
+      [[7, 7], [7, 6], null],
+      [[2, 7], [2, 6], 0],
+    ] as const) {
+      await act(async () => held.game.goToStart());
+      await play(held, [...from], [...to]);
+      expect(held.game.state.cursor?.tesuu).toBe(1);
+      expect(held.game.state.cursor?.forkPointers[0]?.forkIndex ?? null).toBe(fork);
+    }
+    expect(saves).toHaveLength(2);
+    expect(held.game.state.jkf).toBe(saved);
+  });
+
   it("1つ目の保存を待っている間に2つ目が先に失敗したら、1つ目の編集を残す", async () => {
     const { held, saves, comment, shown } = await open(JKF_A);
     const loaded = held.game.state.jkf;

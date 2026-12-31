@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
 import { parseKifu } from "@/entities/kifu/api/parse";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 const jkf = parseKifu(["手合割：平手", "   1 ７六歩(77)", "   2 ３四歩(33)", ""].join("\n"), "kif");
 
@@ -47,7 +48,7 @@ const app = () => <KifuStreamList />;
 async function openNote() {
   let view!: ReturnType<typeof render>;
   await act(async () => {
-    view = render(app());
+    view = render(app(), { wrapper: NotificationProvider });
   });
 
   const buttons = screen.getAllByTitle(/コメントを(開く|追加)/);
