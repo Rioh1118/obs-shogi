@@ -50,12 +50,6 @@
     align-items: start;
   }
 
-  &__noBoard {
-    margin: 0;
-    background: index.$color-primary-dark;
-    color: index.$color-text-muted;
-  }
-
   &__side {
     max-height: 100%;
     padding-bottom: index.$space-5;

@@ -13,6 +13,7 @@ import { PositionFacts } from "@/features/study-positions-manager/ui/PositionFac
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 import Button from "@/shared/ui/Button/Button";
 import IconButton from "@/shared/ui/IconButton";
+import InlineNotice from "@/shared/ui/notification/InlineNotice";
 import "@/features/study-positions-manager/ui/PositionDetail.scss";
 
 type Props = {
@@ -47,7 +48,7 @@ export default function PositionDetail({
         <h3 className="sp-detail__title">{titleOf(position)}</h3>
         {!isEditing && (
           <div className="sp-detail__actions">
-            <Button onClick={onCreateKifu}>
+            <Button onClick={onCreateKifu} disabled={!preview}>
               <FilePlus size={16} aria-hidden="true" />
               棋譜を作成
             </Button>
@@ -66,7 +67,11 @@ export default function PositionDetail({
         {preview ? (
           <PositionBoard position={preview} />
         ) : (
-          <p className="sp-detail__noBoard">この局面を表示できません</p>
+          <InlineNotice
+            tier="danger"
+            title="局面を読み取れませんでした"
+            body="保存されている局面の値が正しくないため、盤の表示と棋譜の作成はできません。タイトル、状態、タグ、メモは編集できます。不要な場合は削除してください。"
+          />
         )}
         <div className="sp-detail__side" key={id} ref={sideRef}>
           {isEditing ? (

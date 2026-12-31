@@ -445,6 +445,30 @@ describe("StudyPositionsManagerModal", () => {
     });
   });
 
+  test.each(["局面ではない文字列", `position sfen ${HIRATE}`])(
+    "局面を読み取れない課題局面（%s）では、読み取れないことを表示して、棋譜の作成だけを止める。編集と削除はできる",
+    (sfen) => {
+      positions = [
+        { ...YAGURA, sfen },
+        { ...KAKU, sfen },
+      ];
+      render(<StudyPositionsManagerModal />);
+
+      expect(screen.getByRole("alert").textContent).toContain("局面を読み取れませんでした");
+      const create = screen.getByRole<HTMLButtonElement>("button", { name: "棋譜を作成" });
+      expect(create.disabled).toBe(true);
+      fireEvent.click(create);
+      expect(openModal).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "編集" }));
+      expect(screen.getByLabelText<HTMLInputElement>("タイトル").value).toBe("角換わり");
+      fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+
+      fireEvent.click(screen.getByRole("button", { name: "削除" }));
+      expect(screen.getByText("「角換わり」を削除しますか？")).toBeTruthy();
+    },
+  );
+
   test("選んでいた局面が絞り込みで消えたら、先頭へ寄せ直す", () => {
     render(<StudyPositionsManagerModal />);
     fireEvent.click(within(list()).getByText("矢倉"));

@@ -8,6 +8,7 @@ import type {
   CreateStudyPositionInput,
   StudyPosition,
 } from "@/entities/study-positions/model/types";
+import { useStudyPositionForm } from "@/entities/study-positions/model/useStudyPositionForm";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 
 const { loadStudyPositions, saveStudyPositions } = vi.hoisted(() => ({
@@ -601,4 +602,30 @@ describe("useStudyPositions", () => {
   it("provider の外では投げる", () => {
     expect(() => renderHook(() => useStudyPositions())).toThrow("StudyPositionsProvider");
   });
+});
+
+describe("局面を読み取れない課題局面の編集", () => {
+  it.each(["局面ではない文字列", ""])(
+    "sfen が「%s」でも、選択した課題局面の値を編集して、sfen を変えずに保存する",
+    async (sfen) => {
+      loadStudyPositions.mockResolvedValue({
+        positions: [stored("other", sfen), stored("target", sfen, { tags: ["研究"] })],
+      });
+      saveStudyPositions.mockResolvedValue(undefined);
+      const onDone = vi.fn();
+      const view = renderHook(() => useStudyPositionForm(sfen, onDone, "target"), { wrapper });
+      await waitFor(() => expect(view.result.current.record?.id).toBe("target"));
+      expect(view.result.current.form).toMatchObject({ label: "局面target", tags: ["研究"] });
+
+      act(() => view.result.current.change({ label: "直した名前" }));
+      await act(() => view.result.current.save());
+
+      expect(view.result.current.error).toBeNull();
+      expect(onDone).toHaveBeenCalledWith("saved");
+      expect(saveStudyPositions.mock.calls[0][0].positions).toMatchObject([
+        { id: "other", label: "局面other", sfen },
+        { id: "target", label: "直した名前", sfen },
+      ]);
+    },
+  );
 });

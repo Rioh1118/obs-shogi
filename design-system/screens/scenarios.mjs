@@ -748,6 +748,7 @@ export const SCENARIOS = [
   { id: 'study-positions', screen: '課題局面', state: '通常', fixture: 'normal', url: modal('study-positions') },
   { id: 'study-positions-long', screen: '課題局面', state: '長い文字', fixture: 'long', url: modal('study-positions') },
   { id: 'study-positions-hands', screen: '課題局面', state: '持ち駒が全種類', fixture: 'studyHands', url: modal('study-positions') },
+  { id: 'study-positions-unreadable', screen: '課題局面', state: '局面を読み取れない', fixture: 'studyUnreadable', url: modal('study-positions') },
   { id: 'study-positions-empty', screen: '課題局面', state: '空', fixture: 'empty', url: modal('study-positions') },
   { id: 'study-save', screen: '局面を保存', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
       await page.locator('[title^="局面を保存"]').click();
