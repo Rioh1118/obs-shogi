@@ -11,7 +11,7 @@
 ## 構成
 
 - 1つの領域で表示する。背景は `color.background.default`、枠線は `color.border.strong`、角丸は `radius.surface`、影は `shadow.overlay`、背後の幕は `color.surface.veil` である。中に、枠線で囲んだ領域を配置しない
-- 見出しは `font.family.heading` と `font.size.title` である。内容との間に線を表示しない。長い見出しは折り返す
+- 見出しは `font.size.section` と `font.weight.strong` である。内容との間に線を表示しない。長い見出しは折り返す
 - スクロールするのは内容だけである。見出しと、下端のボタンの行はスクロールしない
 - 2つの領域に分ける場合は、1本の線で区切る。左に一覧または局面、右に詳細または入力欄を配置する
 - ボタンは右下に、キャンセル、確定の順序で配置する。確定のボタンは1つにする。取り消せない操作のボタンは、左下に配置する

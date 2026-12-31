@@ -32,15 +32,14 @@
   --lm-radius-control: 3px; /** ボタン、入力欄、駒台 */
   --lm-radius-surface: 3px; /** メニュー、ポップオーバー、通知、モーダル */
   --lm-radius-pill: 999px; /** 両端が半円の要素（進行の割合の棒） */
-  --lm-font-family-sans: Lato, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; /** 本文と数字の書体。数字は、桁の幅を一致させる（tabular-nums） */
+  --lm-font-family-sans: Lato, 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans JP', sans-serif; /** 本文、見出し、数字の書体。数字は、桁の幅を一致させる（tabular-nums） */
   --lm-font-family-mono: Osaka-Mono, 'MS Gothic', monospace; /** 棋譜のテキスト、エンジンの出力、パスの書体。日本語と数字の列の位置を一致させる */
-  --lm-font-family-heading: 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif; /** 画面とビューの名前の書体。画面の中の区画の見出しには使用しない */
   --lm-font-weight-regular: 400; /** 本文 */
   --lm-font-weight-strong: 600; /** 見出し、確定のボタン、現在の局面の指し手、最善の候補手、開いている棋譜の名前 */
   --lm-font-size-body: 13px; /** 本文、入力欄、ボタン、補足。補足は、小さくしないで色で区別する */
-  --lm-font-size-section: 16px; /** 区画の見出し、最善の候補手 */
-  --lm-font-size-title: 20px; /** ビューとモーダルの見出し */
-  --lm-font-size-display: 28px; /** 画面の見出し */
+  --lm-font-size-section: 16px; /** 見出し（画面、ビュー、モーダル、区画）、最善の候補手 */
+  --lm-font-size-title: 20px; /** 最初に実行する設定を案内する画面の題、メモの見出し1、1列の駒台の横の対局の時計 */
+  --lm-font-size-display: 28px; /** 対局の時計の、次に減る数字 */
   --lm-font-line-height-body: 1.5385; /** 13px の文字の行の高さ（20px） */
   --lm-font-line-height-section: 1.5; /** 16px の文字の行の高さ（24px） */
   --lm-font-line-height-title: 1.4; /** 20px の文字の行の高さ（28px） */

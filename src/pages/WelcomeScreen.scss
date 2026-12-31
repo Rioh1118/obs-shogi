@@ -15,10 +15,9 @@
 
   &__title {
     margin: 0;
-    font-family: index.$font-heading;
-    font-size: index.$font-title;
+    font-size: index.$font-section;
     font-weight: index.$weight-strong;
-    line-height: 1.4;
+    line-height: index.$line-section;
     text-wrap: balance;
   }
 

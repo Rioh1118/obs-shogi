@@ -33,10 +33,9 @@
 
   &__title {
     margin: 0 0 index.$space-6;
-    font-family: index.$font-heading;
-    font-size: index.$font-display;
+    font-size: index.$font-title;
     font-weight: index.$weight-strong;
-    line-height: 1.4;
+    line-height: index.$line-title;
   }
 
   &__lead {
@@ -77,7 +76,6 @@
 
   &__example-title {
     margin: 0;
-    font-family: index.$font-heading;
     font-size: index.$font-section;
     font-weight: index.$weight-strong;
   }
