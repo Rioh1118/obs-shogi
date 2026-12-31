@@ -7,6 +7,7 @@ import type {
   EnginePresetsContextType,
   LoadedPresets,
 } from "@/entities/engine-presets/model/types";
+import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 
 const loadPresets = vi.fn<() => Promise<LoadedPresets>>();
 const savePresets = vi.fn<(presets: EnginePreset[], rev: string | null) => Promise<string>>();
@@ -20,7 +21,8 @@ vi.mock(
       savePresets: (presets: EnginePreset[], rev: string | null) => savePresets(presets, rev),
     }) satisfies typeof import("@/entities/engine-presets/api/presets"),
 );
-const appConfig = { isLoading: false };
+const appConfig = { isLoading: false, lastPresetId: "a" };
+const setLastPresetId = vi.fn<(id: string | null) => AsyncResult<void, string>>();
 vi.mock(
   "@/entities/app-config",
   async (importActual) =>
@@ -28,9 +30,11 @@ vi.mock(
       ...(await importActual<typeof import("@/entities/app-config")>()),
       useAppConfig: () =>
         ({
-          config: appConfig.isLoading ? null : { last_preset_id: "a", engine_root: "/ai" },
+          config: appConfig.isLoading
+            ? null
+            : { last_preset_id: appConfig.lastPresetId, engine_root: "/ai" },
           isLoading: appConfig.isLoading,
-          setLastPresetId: async () => {},
+          setLastPresetId,
         }) as unknown as ReturnType<typeof import("@/entities/app-config").useAppConfig>,
     }) satisfies typeof import("@/entities/app-config"),
 );
@@ -78,6 +82,8 @@ async function mount() {
 
 beforeEach(() => {
   appConfig.isLoading = false;
+  appConfig.lastPresetId = "a";
+  setLastPresetId.mockReset().mockResolvedValue(Ok(undefined));
   loadPresets.mockReset();
   savePresets.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -320,5 +326,34 @@ describe("書けないファイルには書かない", () => {
     expect(savePresets).toHaveBeenCalledTimes(1);
     expect(savePresets.mock.calls[0][1]).toBeNull();
     expect(ctx().state.presets).toHaveLength(1);
+  });
+});
+
+describe("選択の保存", () => {
+  test("保存できなくても選択は変わり、理由が残る。次に保存できたら消える", async () => {
+    loadPresets.mockResolvedValue(loaded({ presets: [PRESET, { ...PRESET, id: "b" }] }));
+    const ctx = await mount();
+    setLastPresetId.mockResolvedValueOnce(Err("書けない"));
+
+    await act(() => ctx().selectPreset("b"));
+
+    expect(ctx().state.selectedPresetId).toBe("b");
+    expect(ctx().state.selectionSaveFailure).toEqual({ reason: "書けない" });
+
+    await act(() => ctx().selectPreset("a"));
+
+    expect(ctx().state.selectionSaveFailure).toBeNull();
+  });
+
+  test("起動時に自動で変えた選択を保存できなくても、一覧を読み込んで、理由が残る", async () => {
+    appConfig.lastPresetId = "消えたプリセット";
+    loadPresets.mockResolvedValue(loaded());
+    setLastPresetId.mockResolvedValue(Err("書けない"));
+
+    const ctx = await mount();
+
+    expect(ctx().state.status).toBe("ok");
+    expect(ctx().state.selectedPresetId).toBe("a");
+    expect(ctx().state.selectionSaveFailure).toEqual({ reason: "書けない" });
   });
 });

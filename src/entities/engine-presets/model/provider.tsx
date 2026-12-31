@@ -121,6 +121,15 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     [selectedPreset],
   );
 
+  const saveSelection = useCallback(
+    async (id: PresetId | null) => {
+      const saved = await setLastPresetId(id);
+      if (saved.success) dispatch({ type: "selection_saved" });
+      else dispatch({ type: "selection_save_failed", payload: { reason: saved.error } });
+    },
+    [setLastPresetId],
+  );
+
   const chooseInitialSelectedId = useCallback(
     (presets: EnginePreset[]): PresetId | null => {
       const preferred = config?.last_preset_id ?? null;
@@ -167,7 +176,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
         adopt({ ...loaded, revision: revisionRef.current }, presets, selectedId, saveFailure);
 
         if ((config?.last_preset_id ?? null) !== selectedId) {
-          await setLastPresetId(selectedId);
+          await saveSelection(selectedId);
         }
       } catch (e) {
         dispatch({
@@ -182,7 +191,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     chooseInitialSelectedId,
     config?.last_preset_id,
     enqueue,
-    setLastPresetId,
+    saveSelection,
     write,
   ]);
 
@@ -199,7 +208,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
           const nextSelected = stillExists ? cur : (presets[0]?.id ?? null);
 
           adopt(loaded, presets, nextSelected, null);
-          await setLastPresetId(nextSelected);
+          await saveSelection(nextSelected);
         } catch (e) {
           dispatch({
             type: "error",
@@ -207,15 +216,15 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
           });
         }
       }),
-    [adopt, enqueue, setLastPresetId],
+    [adopt, enqueue, saveSelection],
   );
 
   const selectPreset = useCallback(
     async (id: PresetId | null) => {
       dispatch({ type: "set_selected", payload: id });
-      await setLastPresetId(id);
+      await saveSelection(id);
     },
-    [setLastPresetId],
+    [saveSelection],
   );
 
   const createPreset = useCallback(

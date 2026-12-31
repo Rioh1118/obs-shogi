@@ -72,19 +72,16 @@ type SaveDirConfigPatch = Pick<
 /** `force` が真の場合は、設定にフォルダがあっても、フォルダを選択するダイアログを表示する */
 export type ChooseOpts = { force?: boolean };
 
-/** 設定の読み込みまたは保存の失敗。`hint` は利用者が次に実行する操作、`detail` はエラーの内容である */
+/** 起動の画面に表示する失敗。`hint` は利用者が次に実行する操作、`detail` はエラーの内容である */
 export type AppConfigFailure = { title: string; hint: string; detail: string };
 
-/**
- * 設定と、設定を変更する関数。`chooseRootDir` と `setLastPresetId` の失敗は `error` に設定して、
- * 他の関数の失敗は `Err` で返す。
- */
+/** 設定と、設定を変更する関数。関数の失敗は `Err` で返して、`error` に設定しない。 */
 export type AppConfigContextType = ConfigState & {
   /**
-   * ワークスペースのフォルダを利用者に選択させて、選択したパスを返す。取り消された場合と失敗した
-   * 場合は `null` を返す。失敗した場合は `error` を設定する。
+   * ワークスペースのフォルダを利用者に選択させて、選択したパスを返す。取り消された場合は
+   * `Ok(null)` を返す。`Err` は失敗の理由だけを含む。
    */
-  chooseRootDir: (opts?: ChooseOpts) => Promise<string | null>;
+  chooseRootDir: (opts?: ChooseOpts) => AsyncResult<string | null, string>;
   /**
    * エンジンのフォルダを利用者に選択させて、選択したパスを返す。取り消された場合は `Ok(null)` を
    * 返す。`Err` は失敗の理由だけを含む。
@@ -92,8 +89,8 @@ export type AppConfigContextType = ConfigState & {
   chooseEngineRoot: (opts?: ChooseOpts) => AsyncResult<string | null, string>;
   /** 設定のワークスペースのパスを変更する。`Err` の場合は、設定が前のパスのまま残る */
   setRootDir: (rootDir: string) => AsyncResult<void, string>;
-  /** 選択しているプリセットの ID を保存する。失敗した場合は、reject しないで `error` を設定する */
-  setLastPresetId: (presetId: string | null) => Promise<void>;
+  /** 選択しているプリセットの ID を保存する。`Err` は失敗の理由だけを含む */
+  setLastPresetId: (presetId: string | null) => AsyncResult<void, string>;
   /**
    * `patch` のプロパティだけを変更して保存する。保存が完了するまで `config` は変わらない。保存の
    * 間も `isLoading` は変わらない

@@ -5,6 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import type {
   EnginePresetsContextType,
   EnginePresetsState,
+  PresetId,
   PresetsLoadNotice,
   SaveFailure,
 } from "@/entities/engine-presets";
@@ -16,7 +17,12 @@ import {
 } from "@/app/providers/bridges/presetsFileNotice";
 
 const reload = vi.fn<() => Promise<void>>();
-const presets = { state: { ...initialState } as EnginePresetsState, reload: () => reload() };
+const selectPreset = vi.fn<(id: PresetId | null) => Promise<void>>();
+const presets = {
+  state: { ...initialState } as EnginePresetsState,
+  reload: () => reload(),
+  selectPreset: (id: PresetId | null) => selectPreset(id),
+};
 const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 const openModal = vi.fn();
@@ -131,6 +137,22 @@ describe("プリセットのファイルで起きたことを届ける橋", () =
       await req.actions[0].run();
     });
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test("選んだプリセットを設定に保存できなかったら、理由を出して、ボタンで同じ選択を保存し直す", async () => {
+    await mountWith({
+      selectedPresetId: "p1" as PresetId,
+      selectionSaveFailure: { reason: "Permission denied" },
+    });
+
+    const req = banner();
+    expect(req.title).toBe("使うプリセットを保存できませんでした");
+    expect(req.body).toContain("（Permission denied）");
+    expect(req.actions.map((a) => a.label)).toEqual(["もう一度保存"]);
+    await act(async () => {
+      await req.actions[0].run();
+    });
+    expect(selectPreset.mock.calls).toEqual([["p1"]]);
   });
 
   test("読めなかった件があれば件数を伝える", async () => {

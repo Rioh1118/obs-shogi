@@ -48,7 +48,7 @@
 ### 起動と設定
 
 - F-1: 設定の読み込みの失敗。通知の仕組みを使用しない。`RequireRootDir` が起動の画面に戻して、起動の画面（`StartScreen`）が理由を表示する（`docs/spec/screens/boot.md` の「エラーの表示」）
-- F-38: 設定の書き込みの失敗（`chooseRootDir`、`setLastPresetId`）。通知の仕組みを使用しない。`app-config` の `error` に保持して、F-1 と同じ表示になる。作業画面を表示している場合も、起動の画面に戻る。`setRootDir` と `chooseEngineRoot` の失敗は、`error` に保持しないで、呼び出すコードが表示する
+- F-38: 設定の書き込みの失敗。`app-config` の `error` に保持しないで、呼び出すコードに返す。ワークスペースの変更（`chooseRootDir`）は、起動の画面では F-1 と同じ位置に、設定の画面では「棋譜のフォルダ」の節の中に表示する。使用するプリセットの保存（`setLastPresetId`）は、`engine-presets` の `selectionSaveFailure` に保持して、`PresetsFileBridge` が `warning` の通知のバーで表示する。`setRootDir` と `chooseEngineRoot` の失敗は、呼び出すコードが表示する
 - F-49: 対局を開始するパネルで、対局の設定を保存できない。`warning`。通知のバー。対局は開始する（`docs/spec/features/game-play.md` の「対局を開始するパネル」）
   - テスト: `src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「設定を保存できなくても始め、通知で知らせる（F-49）」
 - F-50: 詰み探索の設定、または表示の設定を保存できない。`warning`。設定のタブの中の `InlineNotice`（`MateSearchSection`、`DisplayTab`）
@@ -162,7 +162,7 @@
 - `AnalysisRefusalBridge`: F-2、F-4、F-6
 - `EngineFailureBridge`: F-9、F-26、F-39
 - `EngineStartWarningBridge`: F-41
-- `PresetsFileBridge`: F-5、F-44
+- `PresetsFileBridge`: F-5、F-38、F-44
 - `KeybindingsFileBridge` と `KeybindingsTab`: F-42、F-43
 - `GameFileTreeBridge`: F-31
 - `WorkspaceWatchBridge`: F-40
@@ -174,7 +174,7 @@
 - `useWindowActions` と `CloseGuard`: F-45、F-46
 - `useCopyText`: F-47
 - `useOpenOfficialSite`: F-48
-- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchPanel`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）
+- `InlineNotice` を配置するコンポーネント: `MateSearchSection` と `DisplayTab`（F-50）、`FileSearchModal`（F-51）、`EditorNotice`（F-53）、`PositionSearchPanel`（F-32）、`BookView`（F-33、F-34）、`KeybindingsTab`（F-42）、`WorkspaceRootSection`（F-38）
 
 失敗ではない結果を通知するコードは、2つある。`KeybindingsTab` は、「初期値に戻す」で他の操作から削除した割り当てを、`info` の自動で閉じる通知で表示する。`PresetsFileBridge` は、プリセットのファイルを移動したことを、`info` の自動で閉じる通知で表示する。
 
@@ -182,7 +182,7 @@
 
 ID がある失敗を、通知の仕組みを使用しないで表示する場所は、次のとおりである。追加した場合は、この一覧に追加する。
 
-- 起動の画面のメッセージ（`StartScreen`）: F-1、F-38
+- 起動の画面のメッセージ（`StartScreen`）: F-1、F-38 のうち、ワークスペースの選択の失敗
 - ファイルの操作の失敗のモーダルと、ファイルツリーを読み込めない場合の、ファイルツリーの位置の表示（`FileTreeErrorNotice`）: F-3
 - 棋譜を開けなかった場合のモーダル（`KifuReadErrorDialog`）: G-1
 - 同じ名前のファイルのダイアログ（`FileConflictDialog`）: G-2
@@ -236,7 +236,7 @@ F-17 の走査の失敗は、G-10 として表示する。F-19 は、発行の�
   - `file-tree` の `kifuError`: `AppModalLayer` が読み取って、G-1 を表示する
   - `engine` の `state.error`: `EngineFailureBridge` が読み取って、F-9 を表示する
   - `analysis` の `state.error`: `AnalysisRefusalBridge` が読み取って、F-2、F-4、F-6 を表示する
-  - `app-config` の `error`: `BootRoute` が読み取って、F-1 と F-38 を表示する
+  - `app-config` の `error`: `BootRoute` が読み取って、F-1 を表示する
   - `study-positions` の `error`: `StudyPositionsManager` が読み取って、F-11 を表示する
   - `search` の `openError`: 読み取るコンポーネントがない。ワークスペースを開き直すと `null` に戻る
 - `file-tree` の `state.error` に保持する操作と、保持しない操作は、`docs/state-transitions/file-tree.md` に記載している

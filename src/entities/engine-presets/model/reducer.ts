@@ -22,7 +22,9 @@ type EnginePresetsAction =
   | { type: "error"; payload: string }
   | { type: "set_presets"; payload: EnginePreset[] }
   | { type: "save_failed"; payload: SaveFailure }
-  | { type: "set_selected"; payload: PresetId | null };
+  | { type: "set_selected"; payload: PresetId | null }
+  | { type: "selection_saved" }
+  | { type: "selection_save_failed"; payload: { reason: string } };
 
 export const initialState: EnginePresetsState = {
   status: "idle",
@@ -34,6 +36,7 @@ export const initialState: EnginePresetsState = {
   loadNotice: null,
   loadSeq: 0,
   saveFailure: null,
+  selectionSaveFailure: null,
 };
 
 export function reducer(
@@ -54,6 +57,7 @@ export function reducer(
         loadNotice: action.payload.loadNotice,
         loadSeq: state.loadSeq + 1,
         saveFailure: action.payload.saveFailure,
+        selectionSaveFailure: state.selectionSaveFailure,
       };
     case "error":
       return { ...state, status: "error", error: action.payload };
@@ -63,6 +67,10 @@ export function reducer(
       return { ...state, saveFailure: action.payload };
     case "set_selected":
       return { ...state, selectedPresetId: action.payload };
+    case "selection_saved":
+      return state.selectionSaveFailure ? { ...state, selectionSaveFailure: null } : state;
+    case "selection_save_failed":
+      return { ...state, selectionSaveFailure: action.payload };
     default:
       return state;
   }

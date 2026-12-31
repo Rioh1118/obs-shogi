@@ -23,10 +23,11 @@ type Props = {
   /** 直前の失敗。ない場合は null */
   failure: AppConfigFailure | null;
   onChosen: () => void;
+  onChooseFailed: (reason: string) => void;
 };
 
 /** ワークスペースのフォルダを選択する画面。 */
-export default function StartScreen({ failure, onChosen }: Props) {
+export default function StartScreen({ failure, onChosen, onChooseFailed }: Props) {
   return (
     <main className="start-screen">
       <section className="start-screen__choose">
@@ -42,7 +43,7 @@ export default function StartScreen({ failure, onChosen }: Props) {
           <br />
           選択してください
         </h1>
-        <ChooseWorkspaceButton onChosen={onChosen} />
+        <ChooseWorkspaceButton onChosen={onChosen} onFailed={onChooseFailed} />
         <p className="start-screen__lead">空のフォルダも、棋譜があるフォルダも選択できます。</p>
 
         <ul className="start-screen__notes">
