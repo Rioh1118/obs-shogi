@@ -470,6 +470,26 @@ describe("削除の確認", () => {
     expect(game.deleteBranch).toHaveBeenCalledWith({ te: 3, forkPointers: [], target: 0 });
   });
 
+  test("行の操作のメニューは、右クリックした位置に出し、窓の右下では中に収める", async () => {
+    await mount();
+    const menuStyle = async (clientX: number, clientY: number) => {
+      await act(async () => {
+        fireEvent.contextMenu(rowOf(3), { clientX, clientY });
+      });
+      const { left, top } = screen.getByRole("menu", { name: "3手目の操作" }).style;
+      await act(async () => {
+        fireEvent.keyDown(document.body, { key: "Escape" });
+      });
+      return [left, top];
+    };
+
+    expect(await menuStyle(210, 120)).toEqual(["210px", "120px"]);
+    expect(await menuStyle(window.innerWidth, window.innerHeight)).toEqual([
+      `${window.innerWidth - 8}px`,
+      `${window.innerHeight - 8}px`,
+    ]);
+  });
+
   test("開始局面の行は削除できない", async () => {
     await mount();
     await act(async () => {

@@ -1,12 +1,14 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { Trash2 } from "lucide-react";
+import { keepInViewport } from "@/shared/lib/keepInViewport";
 import { menuItemIndexAfter } from "@/shared/lib/menuKeys";
 import { useDismiss } from "@/shared/ui/popover/useDismiss";
 import { KifuActionItem, KifuActionMenu } from "@/widgets/kifu-stream/ui/KifuActionMenu";
 
 type Props = {
   te: number;
-  anchorRect: DOMRect;
+  /** メニューの左上の位置。ウィンドウの中に入らない場合は、入る位置に変更する。 */
+  at: { x: number; y: number };
   busy: boolean;
   onDelete: () => void;
   onClose: () => void;
@@ -21,14 +23,7 @@ function enabledItemsOf(menu: HTMLElement | null): HTMLButtonElement[] {
 }
 
 /** 指し手の操作のメニュー。マウントした時点で、最初の項目にフォーカスを移動する。 */
-export default function KifuMoveActions({
-  te,
-  anchorRect,
-  busy,
-  onDelete,
-  onClose,
-  onCloseByKey,
-}: Props) {
+export default function KifuMoveActions({ te, at, busy, onDelete, onClose, onCloseByKey }: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
   useDismiss({
     onEscape: onCloseByKey,
@@ -58,7 +53,7 @@ export default function KifuMoveActions({
     <KifuActionMenu
       ref={menuRef}
       label={`${te}手目の操作`}
-      anchorRect={anchorRect}
+      place={(size) => keepInViewport(at, size)}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
     >

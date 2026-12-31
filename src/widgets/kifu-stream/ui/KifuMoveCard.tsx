@@ -81,7 +81,7 @@ type Props = {
   onGoTo: (te: number) => void;
   onToggleForkMenu: (te: number, anchorEl: HTMLButtonElement) => void;
   onOpenComment: (row: StreamRow, anchorEl: HTMLButtonElement) => void;
-  onToggleMoveMenu: (te: number, anchorRect: DOMRect) => void;
+  onToggleMoveMenu: (te: number, at: { x: number; y: number }) => void;
 };
 
 const SIDE_LABEL = { sente: "先手", gote: "後手", none: "" } as const;
@@ -103,7 +103,7 @@ const KifuMoveCard = memo(function KifuMoveCard({
 
   const handleContextMenu = (e: MouseEvent<HTMLElement>) => {
     e.preventDefault();
-    onToggleMoveMenu(row.te, e.currentTarget.getBoundingClientRect());
+    onToggleMoveMenu(row.te, { x: e.clientX, y: e.clientY });
   };
 
   return (

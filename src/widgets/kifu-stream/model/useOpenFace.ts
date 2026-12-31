@@ -4,7 +4,7 @@ import type { CursorPath } from "@/entities/kifu/model/cursor";
 /** 一覧に重ねて表示している、分岐メニュー、指し手の操作のメニュー、コメントの付箋のどれか1つ。 */
 export type OpenFace =
   | { kind: "fork"; te: number; anchorEl: HTMLButtonElement }
-  | { kind: "move"; te: number; anchorRect: DOMRect }
+  | { kind: "move"; te: number; at: { x: number; y: number } }
   | { kind: "comment"; cursor: CursorPath; anchorEl: HTMLButtonElement };
 
 type MenuFace = Extract<OpenFace, { te: number }>;

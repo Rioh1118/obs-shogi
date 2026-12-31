@@ -1,32 +1,23 @@
 import { useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { placeBeside } from "@/shared/lib/popoverPlacement";
 import { useFixedPlacement } from "@/shared/ui/popover/useFixedPlacement";
 import "@/widgets/kifu-stream/ui/KifuActionMenu.scss";
 
 type MenuProps = {
   label: string;
-  anchorRect: DOMRect;
+  /** メニューの大きさとウィンドウの大きさから、表示する位置を返す。 */
+  place: Parameters<typeof useFixedPlacement>[1];
   ref?: RefObject<HTMLDivElement | null>;
   tabIndex?: number;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
   children: ReactNode;
 };
 
-/** 行の横に表示する、操作のメニュー。中を押した `pointerdown` は、`document` に届かない。 */
-export function KifuActionMenu({
-  label,
-  anchorRect,
-  ref,
-  tabIndex,
-  onKeyDown,
-  children,
-}: MenuProps) {
+/** 操作のメニュー。中を押した `pointerdown` は、`document` に届かない。 */
+export function KifuActionMenu({ label, place, ref, tabIndex, onKeyDown, children }: MenuProps) {
   const ownRef = useRef<HTMLDivElement>(null);
   const menuRef = ref ?? ownRef;
-  const position = useFixedPlacement(menuRef, (size, viewport) =>
-    placeBeside(anchorRect, size, viewport),
-  );
+  const position = useFixedPlacement(menuRef, place);
 
   return createPortal(
     <div
