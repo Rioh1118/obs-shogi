@@ -1,4 +1,5 @@
 @use "@/index.scss" as index;
+@use "@/entities/position/ui/positionBoardSize" as board;
 @use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
 .sp-detail {
@@ -38,19 +39,13 @@
 
   &__body {
     --board-w: min(
-      calc(
-        (
-            100cqh - #{index.$page-head-height} - 2 * #{index.$hand-strip-height} - 2 *
-              #{index.$space-1} - #{index.$space-5}
-          ) /
-          #{geo.board-inv-aspect()}
-      ),
-      55cqw
+      calc((100cqh - #{index.$page-head-height} - #{index.$space-5}) / #{geo.board-inv-aspect()}),
+      #{board.board-within("(100cqw - #{index.$study-side-width-min} - #{index.$space-5})")}
     );
 
     min-height: 0;
     display: grid;
-    grid-template-columns: var(--board-w) minmax(0, 1fr);
+    grid-template-columns: #{board.$total-w} minmax(0, 1fr);
     column-gap: index.$space-5;
     align-items: start;
   }

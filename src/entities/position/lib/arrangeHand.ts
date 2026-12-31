@@ -1,5 +1,5 @@
 import { stackHand, type HandItem } from "@/entities/position/lib/stackHand";
-import type { Kind } from "@/shared/lib/shogi/values";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 
 export type HandRows = [HandItem[], HandItem[], HandItem[], HandItem[]];
 
@@ -23,7 +23,7 @@ function rankRow(kinds: readonly Kind[]): number {
  *
  * 12枚までは1枚ずつ配置する。12枚を超える場合は `isGrouped` が true になり、駒の種類ごとに1つにする。
  * 3枚以下の場合は、全部を1つの行に配置する。行は、最も強い駒の種類で決定する。
- * 行の順序は先手の駒台の順序である。後手の駒台では、呼び出し側が反対の順序にする。
+ * 行の順序は先手の駒台の順序である。
  */
 export function arrangeHand(pieces: readonly Kind[]): { rows: HandRows; isGrouped: boolean } {
   const stacks = stackHand(pieces);
@@ -56,4 +56,10 @@ export function numberPieces(rows: readonly HandItem[][]): (HandItem & { nth: nu
       return { ...item, nth };
     }),
   );
+}
+
+/** 盤の左右の駒台に表示する、上から順の行。後手の駒台は、行の順序を反対にする。 */
+export function standRows(pieces: readonly Kind[], color: Color) {
+  const { rows, isGrouped } = arrangeHand(pieces);
+  return { rows: numberPieces(color === Color.Black ? rows : [...rows].reverse()), isGrouped };
 }

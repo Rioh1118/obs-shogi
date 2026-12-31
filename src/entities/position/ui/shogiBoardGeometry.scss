@@ -24,6 +24,16 @@ $last-move-color: rgba(214, 112, 40, 0.42);
   @return math.div($board-h, $board-w);
 }
 
+// 盤の幅に対する、升の左端までの長さの比
+@function inset-x-ratio() {
+  @return math.div($inset-x, $board-w);
+}
+
+// 盤の幅に対する、左から `$files` 筋の右端までの長さの比
+@function files-ratio($files) {
+  @return inset-x-ratio() + $files * math.div(1 - 2 * inset-x-ratio(), 9);
+}
+
 @function inset-x-pct() {
   @return pct($inset-x, $board-w);
 }

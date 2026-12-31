@@ -2,8 +2,8 @@
 @use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
 .game-board {
-  --hand-ratio: 0.295;
-  --board-gap: 1.4rem;
+  --hand-ratio: #{index.$board-hand-ratio};
+  --board-gap: #{index.$board-hand-gap};
   --board-pad: #{index.$space-2};
   --strip: #{index.$hand-strip-height};
 
@@ -91,20 +91,21 @@
   }
 
   &--stacked &__hand {
+    --name-w: max(calc(var(--bw) * #{geo.files-ratio(2)}), #{index.$hand-strip-name-min});
+
     height: var(--strip);
     display: grid;
-    grid-template:
-      "name hand" max-content
-      "aside hand" max-content / minmax(0, 1fr) 65.34%;
+    grid-template: "name hand" var(--strip) / var(--name-w) minmax(0, 1fr);
     align-content: center;
     align-items: center;
-    gap: 0 index.$space-3;
+    gap: 0;
 
     .hand-header {
       grid-area: name;
       width: auto;
       min-width: 0;
       max-height: var(--strip);
+      padding-right: index.$space-2;
       flex-direction: row;
       column-gap: index.$space-2;
       overflow: hidden;
@@ -118,12 +119,28 @@
       overflow: hidden;
     }
 
+    .hand-header:not(.hand-header--turn) {
+      background: index.$color-primary-dark;
+      color: index.$color-text-muted;
+    }
+
+    .hand-header__turn {
+      background: index.$color-primary-dark;
+      color: index.$color-text-primary;
+    }
+
     .hand-container {
       grid-area: hand;
     }
   }
 
   // 時計を表示している間は、名前と時計を1行ずつにする
+  &--stacked &__hand:has(.stand-clock) {
+    grid-template:
+      "name hand" max-content
+      "aside hand" max-content / var(--name-w) minmax(0, 1fr);
+  }
+
   &--stacked &__hand:has(.stand-clock) .hand-header__name {
     -webkit-line-clamp: 1;
     line-clamp: 1;
@@ -135,8 +152,12 @@
   }
 
   &--stacked#{&}--rotated &__hand {
+    grid-template: "hand name" var(--strip) / minmax(0, 1fr) var(--name-w);
+  }
+
+  &--stacked#{&}--rotated &__hand:has(.stand-clock) {
     grid-template:
       "hand aside" max-content
-      "hand name" max-content / 65.34% minmax(0, 1fr);
+      "hand name" max-content / minmax(0, 1fr) var(--name-w);
   }
 }

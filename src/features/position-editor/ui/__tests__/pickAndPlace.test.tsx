@@ -54,15 +54,18 @@ const stack = (color: Color, kind: string): HTMLElement => {
 };
 
 const hasPiece = (x: number, y: number): boolean => square(x, y).querySelector(".piece") !== null;
-const countIn = (el: Element | null): number =>
-  el === null ? 0 : Number(el.querySelector(".pos-editor__count")?.textContent ?? 1);
+const countIn = (stacks: Iterable<Element>): number =>
+  [...stacks].reduce(
+    (sum, el) => sum + Number(el.querySelector(".pos-editor__count")?.textContent ?? 1),
+    0,
+  );
 
 const stackCount = (color: Color, kind: string): number =>
-  countIn(stand(color).querySelector(`.pos-editor__stack[data-kind="${kind}"]`));
+  countIn(stand(color).querySelectorAll(`.pos-editor__stack[data-kind="${kind}"]`));
 
 const totalPieces = (): number =>
   document.querySelectorAll(".pos-editor__square .piece").length +
-  [...document.querySelectorAll(".pos-editor__stack")].reduce((sum, el) => sum + countIn(el), 0);
+  countIn(document.querySelectorAll(".pos-editor__stack"));
 
 const isHeld = (el: HTMLElement): boolean =>
   el.classList.contains("pos-editor__square--from") ||
@@ -165,6 +168,13 @@ describe("駒台の駒を掴んで置く", () => {
     renderSeeded(withHand());
     fireEvent.click(stack(Color.Black, "FU"));
     expect(isHeld(stack(Color.Black, "FU"))).toBe(true);
+  });
+
+  test("同じ種類が2枚あるときは、押した1枚だけを掴んだ表示にする", () => {
+    renderSeeded(withHand());
+    const pawns = [...stand(Color.Black).querySelectorAll<HTMLElement>(".pos-editor__stack")];
+    fireEvent.click(pawns[1]!);
+    expect(pawns.map(isHeld)).toEqual([false, true]);
   });
 
   test("空升へ置ける", () => {

@@ -89,8 +89,26 @@
 
   &--inline {
     container-type: normal;
-    padding: 0 index.$space-2;
+    padding: 0;
     margin: 0;
+  }
+
+  &--inline.stand-clock--turn:not(.stand-clock--elsewhere) {
+    background: none;
+    box-shadow: none;
+  }
+
+  &--inline.stand-clock--elsewhere {
+    margin: 0;
+    padding: 0 index.$space-1 0 index.$space-2;
+  }
+
+  &--inline.stand-clock--elsewhere.stand-clock--turn {
+    box-shadow: index.$marker-bar;
+  }
+
+  &--inline.stand-clock--elsewhere &__byoyomi {
+    display: none;
   }
 
   &--inline &__face {
@@ -106,6 +124,16 @@
 
   &--inline &__caption {
     display: none;
+  }
+
+  @container (max-width: #{index.$board-pane-narrow}) {
+    &--inline &__main--hours {
+      font-size: index.$font-section;
+    }
+
+    &--inline &__face:has(.stand-clock__main--hours) {
+      gap: index.$space-1;
+    }
   }
 
   @container (max-width: 12rem) {

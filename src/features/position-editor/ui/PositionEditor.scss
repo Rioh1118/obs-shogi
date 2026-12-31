@@ -1,5 +1,5 @@
 @use "@/index.scss" as index;
-@use "@/entities/position/ui/handStrip" as strip;
+@use "@/entities/position/ui/handStand" as stand;
 @use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
 $ghost-piece: 4.8rem; // scale-exempt
@@ -120,26 +120,42 @@ $picker-list-w: 36rem; // scale-exempt
 }
 
 .pos-editor__table {
-  --board-w: min(
-    calc(
-      (100cqh - 2 * #{index.$hand-strip-height} - 2 * #{index.$space-1}) * #{geo.board-aspect()}
-    ),
-    100cqw
+  --bw: min(
+    100cqh / #{geo.board-inv-aspect()},
+    (100cqw - 2 * #{index.$board-hand-gap}) / #{1 + 2 * index.$board-hand-ratio}
   );
-  @include strip.sizes;
+  --cell: calc(var(--bw) * 0.102);
+  --hand-w: calc(var(--bw) * #{index.$board-hand-ratio});
 
-  width: var(--board-w);
-  margin: 0 auto;
+  height: 100%;
   display: grid;
-  gap: index.$space-1;
+  grid-template-columns: var(--hand-w) var(--bw) var(--hand-w);
+  column-gap: index.$board-hand-gap;
+  justify-content: center;
+  align-content: center;
 }
 
 .pos-editor__stand-row {
-  @include strip.row;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: index.$space-2;
+  justify-content: flex-end;
+
+  &--gote {
+    flex-direction: column-reverse;
+  }
+}
+
+.pos-editor__who--turn {
+  font-weight: index.$weight-strong;
 }
 
 .pos-editor__turn {
-  @include strip.turn;
+  margin-left: index.$space-2;
+  background: index.$color-primary-dark;
+  color: index.$color-text-muted;
+  font-weight: index.$weight-regular;
 }
 
 .pos-editor__board {
@@ -213,11 +229,13 @@ $picker-list-w: 36rem; // scale-exempt
 }
 
 .pos-editor__stand {
-  @include strip.stand;
+  @include stand.surface;
+  @include stand.beside;
 
   &--drop {
-    outline: 2px solid index.$color-commit-solid;
-    outline-offset: -2px;
+    outline: 1px solid index.$color-commit-solid;
+    outline-offset: -1px;
+    cursor: pointer;
   }
 
   &--dest {
@@ -231,9 +249,30 @@ $picker-list-w: 36rem; // scale-exempt
   }
 }
 
+.pos-editor__stand-line {
+  @include stand.line;
+
+  .pos-editor__stand--grouped & {
+    justify-content: flex-start;
+  }
+}
+
 .pos-editor__stack {
-  @include strip.piece;
+  min-width: 0;
+  height: var(--cell);
+  flex: 0 1 calc(var(--cell) * 0.9);
+  display: flex;
+  align-items: center;
   cursor: pointer;
+
+  .pos-editor__stand--grouped & {
+    flex: 0 0 50%;
+
+    .piece {
+      flex: none;
+      width: calc(var(--cell) * 0.86);
+    }
+  }
 
   &--held .piece {
     opacity: $held-opacity;
@@ -241,7 +280,7 @@ $picker-list-w: 36rem; // scale-exempt
 }
 
 .pos-editor__count {
-  @include strip.count;
+  @include stand.count;
 }
 
 .pos-editor__ghost {
