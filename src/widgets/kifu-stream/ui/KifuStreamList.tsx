@@ -93,8 +93,8 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
   );
 
   const toggleMoveMenu = useCallback(
-    (te: number, anchorRect: DOMRect) => {
-      if (!isLoading) toggleMenu({ kind: "move", te, anchorRect });
+    (te: number, at: { x: number; y: number }) => {
+      if (!isLoading) toggleMenu({ kind: "move", te, at });
     },
     [isLoading, toggleMenu],
   );
@@ -162,7 +162,8 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
     if (!row) return;
 
     e.preventDefault();
-    toggleMoveMenu(currentTesuu, row.getBoundingClientRect());
+    const { left, bottom } = row.getBoundingClientRect();
+    toggleMoveMenu(currentTesuu, { x: left, y: bottom });
   };
 
   const handleKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -223,7 +224,7 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
         <KifuMoveActions
           key={face.te}
           te={face.te}
-          anchorRect={face.anchorRect}
+          at={face.at}
           busy={isLoading}
           onDelete={() => askToDelete(faceRow, branchIndexFromRow(faceRow))}
           onClose={() => closeFace("move")}

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, MoreHorizontal, Trash2 } from "lucide-react";
 import type { StreamRow } from "@/entities/game";
 import type { BranchIndex } from "@/entities/kifu/model/branch";
-import { placeBelowOrAbove } from "@/shared/lib/popoverPlacement";
+import { placeBelowOrAbove, placeBeside } from "@/shared/lib/popoverPlacement";
 import { useDismiss } from "@/shared/ui/popover/useDismiss";
 import { useFixedPlacement } from "@/shared/ui/popover/useFixedPlacement";
 import { forkOptionsOf, type ForkOption } from "@/widgets/kifu-stream/lib/forkOptions";
@@ -142,7 +142,11 @@ export default function KifuForkMenu({
       ))}
 
       {actions && actionsOption && (
-        <KifuActionMenu ref={actionsRef} label="分岐の操作" anchorRect={actions.anchorRect}>
+        <KifuActionMenu
+          ref={actionsRef}
+          label="分岐の操作"
+          place={(size, viewport) => placeBeside(actions.anchorRect, size, viewport)}
+        >
           <KifuActionItem
             icon={<ChevronUp size={16} aria-hidden="true" />}
             disabled={busy || !actionsOption.canMoveUp}
