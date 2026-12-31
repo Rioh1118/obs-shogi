@@ -4,6 +4,8 @@ type Props = {
   icon: LucideIcon;
   /** 操作の名前。幅が足りない場合は、画面に表示しないで、スクリーンリーダーだけが読み上げる。 */
   label: string;
+  /** 状態によって変わる名前のうち、最も長い名前。名前が変わっても、ボタンの幅を変えない場合に指定する。 */
+  widestLabel?: string;
   /** ポインタを重ねた場合に表示する文。キーまたは押せない理由を加える場合に指定する。 */
   title?: string;
   /** 2つの状態を切り替えるボタンの、現在の状態。 */
@@ -20,6 +22,7 @@ type Props = {
 export function AnalysisButton({
   icon: Icon,
   label,
+  widestLabel,
   title = label,
   pressed,
   expanded,
@@ -38,7 +41,9 @@ export function AnalysisButton({
       aria-expanded={expanded}
     >
       <Icon size={16} fill={filled ? "currentColor" : "none"} aria-hidden="true" />
-      <span className="analysis-button__label">{label}</span>
+      <span className="analysis-button__label" data-widest={widestLabel}>
+        {label}
+      </span>
     </button>
   );
 }

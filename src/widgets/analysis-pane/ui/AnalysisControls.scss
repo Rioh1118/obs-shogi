@@ -110,6 +110,19 @@
     outline-offset: -2px;
   }
 
+  // 状態によって変わる名前のうち、最も長い名前の幅を確保する
+  &__label[data-widest] {
+    display: inline-grid;
+    text-align: start;
+
+    &::after {
+      content: attr(data-widest);
+      height: 0;
+      overflow: hidden;
+      visibility: hidden;
+    }
+  }
+
   @media (pointer: coarse) {
     min-width: index.$control-hit-coarse;
     height: index.$control-hit-coarse;
@@ -129,9 +142,9 @@
   }
 }
 
-// 定跡の名前と、エンジンに送れない理由は、同じ行の幅を使用する
+// エンジンに送れない理由は、同じ行の幅を使用する
 @container dock (max-width: 100rem) {
-  .dock:has(.book-controls, .analysis-controls__status--refusal)
+  .dock:has(.analysis-controls__status--refusal)
     .analysis-controls__divider
     + .analysis-controls__group
     .analysis-button__label {

@@ -16,7 +16,7 @@
   background: index.$color-primary-dark;
 
   // 見出しの行に、全部のタブで表示する操作と並べる幅がない場合は、内容の上端に配置する
-  @container dock (max-width: 72rem) {
+  @container dock (max-width: 100rem) {
     grid-area: narrow-view;
     height: var(--dock-bar-h);
     margin: 0;
