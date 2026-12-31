@@ -14,7 +14,7 @@ type Players = { blackName: string; whiteName: string };
 type RuledEnding = NonNullable<Ended["ruledEnding"]>;
 
 /** 手番の記号と名前を返す。名前が空の場合は、名前の代わりに「先手」または「後手」を使用する。 */
-export function playerLabel(players: Players, side: Side): string {
+function playerLabel(players: Players, side: Side): string {
   const name = playerNameOf(players, side);
   return name === "" ? sideLabel(side) : `${sideGlyph(side)}${name}`;
 }

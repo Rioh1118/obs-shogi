@@ -152,8 +152,10 @@ function over(
   };
 }
 
+const HEADER = { 開始日時: "2026/12/31 10:00:00", 持ち時間: "1手30秒" };
+
 function setRecord(record: RecordStub) {
-  state.record = record;
+  state.record = record && { jkf: { header: HEADER, moves: [{}] }, ...record };
 }
 
 const RECORD: RecordStub = {
@@ -236,51 +238,33 @@ describe("対局のタブの本体", () => {
     expect(screen.getByRole("button", { name: "やり直す" })).toBeTruthy();
   });
 
-  test("V1: 手数、手番の対局者、相手、裁定中、記録先", () => {
+  test("V1: 対局の情報だけを表示して、手数、手番、裁定中を表示しない", () => {
     state.view = live({ awaitingRuling: true });
     setRecord(RECORD);
-    render(<PlayView />);
+    const { container } = render(<PlayView />);
 
-    expect(screen.getByRole("heading").textContent).toBe("2手目 ☗あなた（人）の手番です");
-    expect(screen.getByText("相手").parentElement?.textContent).toBe("相手☖YaneuraOu（エンジン）");
-    expect(screen.getByText("裁定中")).toBeTruthy();
-    expect(screen.getByText("/対局/a.kif")).toBeTruthy();
+    expect(container.textContent).toBe(
+      "☗先手あなた☖後手YaneuraOu持ち時間1手30秒開始日時2026/12/31 10:00:00ファイル/対局/a.kif",
+    );
   });
 
-  test("V1: 裁定を待たず、盤が記録先を開いていて、失敗が無ければ、失敗の文も「裁定中」も出さない", () => {
-    state.view = live({ toMove: "white", blackName: "" });
+  test("V1: 手番が移っても、手数の桁が増えても、裁定中でも、表示が変わらない。名前が空の対局者の行は表示しない", () => {
     setRecord(RECORD);
-    render(<PlayView />);
+    state.view = live({ blackName: "", toMove: "black" });
+    const { container, rerender } = render(<PlayView />);
+    const before = container.innerHTML;
+    expect(container.textContent).toBe(
+      "☖後手YaneuraOu持ち時間1手30秒開始日時2026/12/31 10:00:00ファイル/対局/a.kif",
+    );
 
-    expect(screen.getByRole("heading").textContent).toBe("2手目 ☖YaneuraOu（エンジン）の手番です");
-    expect(screen.getByText("相手").parentElement?.textContent).toBe("相手☗先手（人）");
-    expect(screen.queryByText("裁定中")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button", { name: "記録先を開く" })).toBeNull();
-  });
-
-  test("V1: どちらの手番でも、裁定中でも、手数の桁が増えても、同じ2人の文の大きさを確保する", () => {
-    const reserved = (overrides: Parameters<typeof live>[0]) => {
-      state.view = live(overrides);
-      const { container, unmount } = render(<PlayView />);
-      const texts = [".play-view__turn", ".play-view__opponent"].map((selector) => ({
-        ...container.querySelector<HTMLElement>(selector)!.dataset,
-      }));
-      unmount();
-      return texts;
-    };
-
-    const black = reserved({ toMove: "black" });
-    expect(black).toEqual([
-      {
-        black: "000手目　☗あなた（人）の手番です　裁定中",
-        white: "000手目　☖YaneuraOu（エンジン）の手番です　裁定中",
-      },
-      { black: "☗あなた（人）", white: "☖YaneuraOu（エンジン）" },
-    ]);
-    expect(reserved({ toMove: "white" })).toEqual(black);
-    expect(reserved({ toMove: "white", awaitingRuling: true })).toEqual(black);
-    expect(reserved({ toMove: "white", usiMoves: Array(100).fill("7g7f") })).toEqual(black);
+    state.view = live({
+      blackName: "",
+      toMove: "white",
+      awaitingRuling: true,
+      usiMoves: Array(100).fill("7g7f"),
+    });
+    rerender(<PlayView />);
+    expect(container.innerHTML).toBe(before);
   });
 
   test("V1: 裁定を返せなかった理由と、記録先に書けなかった理由を、別々の文で出す", () => {
@@ -289,7 +273,7 @@ describe("対局のタブの本体", () => {
     render(<PlayView />);
 
     expect(screen.getAllByRole("alert").map((problem) => problem.textContent)).toEqual([
-      "記録先の棋譜に書けませんでした（フォルダがありません）。次の手で、抜けた手から書き直します。",
+      "対局の棋譜に書けませんでした（フォルダがありません）。次の手で、抜けた手から書き直します。",
       "アプリが裁定を返せませんでした（judge crashed）",
     ]);
   });
@@ -300,22 +284,22 @@ describe("対局のタブの本体", () => {
     render(<PlayView />);
 
     expect(screen.getByRole("alert").textContent).toContain(
-      "記録先の棋譜に書けませんでした（フォルダがありません）",
+      "対局の棋譜に書けませんでした（フォルダがありません）",
     );
   });
 
-  test("V1: 盤が別の棋譜を開いていたら、記録先を開くボタンを出す", () => {
+  test("V1: 盤が別の棋譜を開いていたら、対局の棋譜を開くボタンを出す", () => {
     state.view = live();
     setRecord(RECORD);
     state.elsewhere = true;
     render(<PlayView />);
 
-    expect(screen.getByRole("status").textContent).toContain("対局の手は記録先に書き続けます。");
-    fireEvent.click(screen.getByRole("button", { name: "記録先を開く" }));
+    expect(screen.getByRole("status").textContent).toContain("指し手は対局の棋譜に書き続けます。");
+    fireEvent.click(screen.getByRole("button", { name: "対局の棋譜を開く" }));
     expect(spies.openRecord).toHaveBeenCalledTimes(1);
   });
 
-  test("V3: 勝敗と、手数と理由の文と、記録先", () => {
+  test("V3: 勝敗と、手数と理由の文と、対局の情報", () => {
     state.view = over({ winner: "white", reason: "resign", detail: null });
     setRecord(RECORD);
     render(<PlayView />);
@@ -326,6 +310,18 @@ describe("対局のタブの本体", () => {
     expect(screen.getByText("/対局/a.kif")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText("終局の処理をしています")).toBeNull();
+  });
+
+  test("V1とV3: ドックが低くても見えるように、案内とボタンを、対局の情報より前に表示する", () => {
+    setRecord(RECORD);
+    state.elsewhere = true;
+    for (const view of [live(), over({ winner: "black", reason: "resign", detail: null })]) {
+      state.view = view;
+      const { container, unmount } = render(<PlayView />);
+      expect(container.querySelector(".play-view")?.lastElementChild?.tagName).toBe("DL");
+      expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
+      unmount();
+    }
   });
 
   test("V3: 書けていない手、裁定の失敗、エンジンの終了の失敗を、別々の文で出す。書き直すとは言わない", () => {
@@ -339,20 +335,20 @@ describe("対局のタブの本体", () => {
     expect(screen.getByText("対局が終了しました")).toBeTruthy();
     expect(screen.getByRole("heading").textContent).toBe("勝敗なし");
     expect(screen.getAllByRole("alert").map((problem) => problem.textContent)).toEqual([
-      "記録先の棋譜に書けていない手があります（フォルダがありません）",
+      "対局の棋譜に書けていない手があります（フォルダがありません）",
       "アプリが裁定を返せませんでした（judge crashed）",
       "エンジンを終了できませんでした（応答なし）。次の対局を始めるときに、もう一度終了します。",
     ]);
     expect(screen.queryByText("終局の処理をしています")).toBeNull();
   });
 
-  test("V3: 盤が別の棋譜を開いていたら、記録先を開くボタンを出し、書き続けるとは言わない", () => {
+  test("V3: 盤が別の棋譜を開いていたら、対局の棋譜を開くボタンを出し、書き続けるとは言わない", () => {
     state.view = over({ winner: "black", reason: "resign", detail: null });
     setRecord(RECORD);
     state.elsewhere = true;
     const { container } = render(<PlayView />);
 
-    expect(screen.getByRole("button", { name: "記録先を開く" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "対局の棋譜を開く" })).toBeTruthy();
     expect(container.textContent).not.toContain("書き続けます");
   });
 

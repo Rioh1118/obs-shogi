@@ -2,11 +2,8 @@ import Button from "@/shared/ui/Button/Button";
 import type { PlayPhase } from "@/widgets/play-view/lib/playPhase";
 import { gameResultLabel, gameResultSummary } from "@/widgets/play-view/lib/result";
 import { closeResult } from "@/widgets/play-view/model/closedResult";
-import {
-  RecordElsewhereNote,
-  RecordPath,
-  UnrecordedMovesNote,
-} from "@/widgets/play-view/ui/PlayRecord";
+import { GameInfo } from "@/widgets/play-view/ui/GameInfo";
+import { RecordElsewhereNote, UnrecordedMovesNote } from "@/widgets/play-view/ui/PlayRecord";
 import { PlayProblem, RulingFailureNote } from "@/widgets/play-view/ui/PlayProblem";
 
 type Props = { over: Extract<PlayPhase, { kind: "over" }> };
@@ -33,11 +30,11 @@ export function GameResult({ over }: Props) {
         </PlayProblem>
       )}
       <RecordElsewhereNote isOver />
-      <RecordPath />
       {isClosing && <p className="play-view__sub">終局の処理をしています</p>}
       <div>
         <Button onClick={() => closeResult(over.gameId)}>結果を閉じる</Button>
       </div>
+      <GameInfo players={over} />
     </div>
   );
 }
