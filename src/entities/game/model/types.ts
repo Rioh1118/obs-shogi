@@ -416,10 +416,12 @@ export type BoardLine = {
  * - `persistence`: 省略した場合は、棋譜を変更する操作が `Err` になる
  * - `moveGate`: 省略した場合は、全部の指し手を棋譜に追加する
  * - `hideCommentLine`: 画面に表示しないコメントの行を判定する。省略した場合は、全部の行を表示する
+ * - `onMoveNotAdded`: 盤で指した手を棋譜に追加できなかった場合に、失敗の文を渡して呼び出す
  */
 export type GameProviderProps = {
   children: ReactNode;
   persistence?: GamePersistence;
   moveGate?: MoveGate;
   hideCommentLine?: (line: string) => boolean;
+  onMoveNotAdded?: (reason: string) => void;
 };

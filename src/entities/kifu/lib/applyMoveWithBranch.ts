@@ -14,15 +14,16 @@ import { resolveLine } from "@/entities/kifu/lib/resolveLine";
  * `color`、`piece`、`same`、`capture`、`promote`、`relative` を設定する。渡した `move` を、他の
  * 処理で使用しない。
  *
+ * @returns 棋譜に手を追加した場合は `true`、棋譜にある手順に進んだだけの場合は `false`
  * @throws {Error} 新しい手が、終局の後の手、合法手ではない手、`to` がない手の場合。棋譜は変更しない
  */
-export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): void {
+export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): boolean {
   const curTesuu = player.tesuu;
 
   const nextFormat = getNextMoveFormat(player, curTesuu);
   if (nextFormat?.move && eqMove(nextFormat.move, move)) {
     player.forward();
-    return;
+    return false;
   }
 
   if (nextFormat?.forks) {
@@ -31,7 +32,7 @@ export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): void
       const forkFirst = forkLine?.[0];
       if (forkFirst?.move && eqMove(forkFirst.move, move)) {
         player.forkAndForward(i);
-        return;
+        return false;
       }
     }
   }
@@ -49,11 +50,12 @@ export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): void
     const newForkIndex = nextFormat.forks.length;
     nextFormat.forks.push([{ move }]);
     player.forkAndForward(newForkIndex);
-    return;
+    return true;
   }
 
   appendToCurrentLine(player, { move });
   player.forward();
+  return true;
 }
 
 function normalizeNewMove(

@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useRef, type KeyboardEvent } from "react";
-import { useGame, type KifuView, type StreamRow } from "@/entities/game";
+import { editNotSavedNotice, useGame, type KifuView, type StreamRow } from "@/entities/game";
 import { MAIN_LINE, neighborBranchIndex, type BranchIndex } from "@/entities/kifu/model/branch";
 import { cursorKey, descendTo, plannedCursorFrom, ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 import KifuCommentNote from "@/features/kifu-comment-note/ui/KifuCommentNote";
 import { kifuListMarker } from "@/features/kifu-navigation-keys";
 import { opensRowMenu } from "@/shared/lib/menuKeys";
+import { useNotify } from "@/shared/lib/notification/useNotifications";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import {
   branchDeletionAt,
@@ -38,6 +39,7 @@ function isFocusLeftToNote(): boolean {
 function KifuStream({ kifu }: { kifu: KifuView }) {
   const { state, view, goToIndex, applyCursor, deleteBranch, swapBranches, isHiddenCommentLine } =
     useGame();
+  const { notify } = useNotify();
   const { boardSeq, branchPlan, isLoading } = state;
   const { currentTesuu, totalMoves } = view;
   const positionKey = `${boardSeq}/${state.cursor?.tesuuPointer ?? ""}`;
@@ -143,8 +145,9 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
     if (neighbor < MAIN_LINE) return;
 
     const query = { te: row.te, forkPointers: row.branchForkPointers, a: target, b: neighbor };
-    // TODO(#277): `swapBranches` の失敗を表示する
-    await swapBranches(query); // async-result-ignored: 失敗を表示する位置がない
+    const swapped = await swapBranches(query);
+    if (swapped.success) return;
+    notify(editNotSavedNotice("変化の順序を変更できませんでした", swapped.error));
   };
 
   const askToDelete = (row: StreamRow, target: BranchIndex) => {

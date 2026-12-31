@@ -5,6 +5,7 @@ import { createContext, useContext, type ReactNode } from "react";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 const seen: Record<string, Record<string, unknown>> = {};
 
@@ -241,21 +242,21 @@ describe("盤の局面を定跡へ渡すラッパー", () => {
 describe("盤の保存先を渡すラッパー", () => {
   test("開いている棋譜が無ければ保存先を渡さない", () => {
     tree = { activeKifuPath: null, kifuFormat: "kif" };
-    render(<GamePersistenceGate>{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate>{child}</GamePersistenceGate>, { wrapper: NotificationProvider });
 
     expect(seen.GameProvider.persistence).toBeUndefined();
   });
 
   test("形式が分からなければ保存先を渡さない", () => {
     tree = { activeKifuPath: "/ws/a.kif", kifuFormat: null };
-    render(<GamePersistenceGate>{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate>{child}</GamePersistenceGate>, { wrapper: NotificationProvider });
 
     expect(seen.GameProvider.persistence).toBeUndefined();
   });
 
   test("開いている棋譜のパスと形式で書く", () => {
     tree = { activeKifuPath: "/ws/a.ki2", kifuFormat: "ki2" };
-    render(<GamePersistenceGate>{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate>{child}</GamePersistenceGate>, { wrapper: NotificationProvider });
 
     const persistence = seen.GameProvider.persistence as {
       absPath: string;
@@ -270,7 +271,9 @@ describe("盤の保存先を渡すラッパー", () => {
 
   test("パスと形式が変わらなければ、同じ保存先を渡し続ける", () => {
     tree = { activeKifuPath: "/ws/a.kif", kifuFormat: "kif" };
-    const view = render(<GamePersistenceGate>{child}</GamePersistenceGate>);
+    const view = render(<GamePersistenceGate>{child}</GamePersistenceGate>, {
+      wrapper: NotificationProvider,
+    });
     const first = seen.GameProvider.persistence;
 
     view.rerender(<GamePersistenceGate>{child}</GamePersistenceGate>);
@@ -280,7 +283,9 @@ describe("盤の保存先を渡すラッパー", () => {
 
   test("記録先を開いている間は、書かずに断る", async () => {
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
-    render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>, {
+      wrapper: NotificationProvider,
+    });
 
     const persistence = seen.GameProvider.persistence as {
       save: (jkf: JKFData) => Promise<{ success: boolean; error?: string }>;
@@ -295,7 +300,9 @@ describe("盤の保存先を渡すラッパー", () => {
 
   test("記録先でない棋譜は普段どおり書く", () => {
     tree = { activeKifuPath: "/ws/a.kif", kifuFormat: "kif" };
-    render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>, {
+      wrapper: NotificationProvider,
+    });
 
     const persistence = seen.GameProvider.persistence as { save: (jkf: JKFData) => unknown };
     const jkf = { header: {}, moves: [{}] } as JKFData;
@@ -310,6 +317,7 @@ describe("盤の保存先を渡すラッパー", () => {
       <GamePersistenceGate recordPath="/ws/game.kif" hideRecordCommentLine={hide}>
         {child}
       </GamePersistenceGate>,
+      { wrapper: NotificationProvider },
     );
     expect(seen.GameProvider.hideCommentLine).toBe(hide);
 
@@ -323,13 +331,15 @@ describe("盤の保存先を渡すラッパー", () => {
   });
 
   test("着手の門は受け取ったものをそのまま渡す", () => {
-    render(<GamePersistenceGate moveGate={moveGate as never}>{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate moveGate={moveGate as never}>{child}</GamePersistenceGate>, {
+      wrapper: NotificationProvider,
+    });
 
     expect(seen.GameProvider.moveGate).toBe(moveGate);
   });
 
   test("盤とツリーを繋ぐ橋を、盤の内側に載せる", () => {
-    render(<GamePersistenceGate>{child}</GamePersistenceGate>);
+    render(<GamePersistenceGate>{child}</GamePersistenceGate>, { wrapper: NotificationProvider });
 
     expect(placedIn.GameFileTreeBridge).toBe("GameProvider");
     expect(screen.getByTestId("GameProvider").contains(screen.getByTestId("child"))).toBe(true);
@@ -338,7 +348,7 @@ describe("盤の保存先を渡すラッパー", () => {
 
 describe("対局の着手と記録先を盤へ渡すラッパー", () => {
   test("対局から組んだ門を盤へ渡し、記録の中身を盤に出す橋を盤の内側に載せる", () => {
-    render(<GameMoveGate>{child}</GameMoveGate>);
+    render(<GameMoveGate>{child}</GameMoveGate>, { wrapper: NotificationProvider });
 
     expect(seen.GameProvider.moveGate).toBe(moveGate);
     expect(placedIn.GameRecordBridge).toBe("GameProvider");
@@ -348,7 +358,7 @@ describe("対局の着手と記録先を盤へ渡すラッパー", () => {
   test("書き手が持っている記録先を、門と保存先へ渡す", async () => {
     record = { absPath: "/ws/game.kif", holding: true, humanSides: ["black"] };
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
-    render(<GameMoveGate>{child}</GameMoveGate>);
+    render(<GameMoveGate>{child}</GameMoveGate>, { wrapper: NotificationProvider });
 
     expect(gateRecordPaths[gateRecordPaths.length - 1]).toBe("/ws/game.kif");
     const persistence = seen.GameProvider.persistence as {
@@ -363,7 +373,7 @@ describe("対局の着手と記録先を盤へ渡すラッパー", () => {
   test("書き手が盤へ返した記録先は、門にも保存先にも渡さない", () => {
     record = { absPath: "/ws/game.kif", holding: false, humanSides: ["black"] };
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
-    render(<GameMoveGate>{child}</GameMoveGate>);
+    render(<GameMoveGate>{child}</GameMoveGate>, { wrapper: NotificationProvider });
 
     expect(gateRecordPaths[gateRecordPaths.length - 1]).toBeNull();
     const persistence = seen.GameProvider.persistence as { save: (jkf: JKFData) => unknown };
@@ -436,7 +446,7 @@ describe("対局の読み筋のコメントを盤の画面から隠す", () => {
     record = { absPath: "/ws/game.kif", holding: true, humanSides };
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
     sessionKind = kind;
-    render(<GameMoveGate>{child}</GameMoveGate>);
+    render(<GameMoveGate>{child}</GameMoveGate>, { wrapper: NotificationProvider });
     return seen.GameProvider.hideCommentLine as ((line: string) => boolean) | undefined;
   }
 

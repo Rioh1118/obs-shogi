@@ -1,11 +1,12 @@
 //! 棋譜のファイルの読み取りと作成。文字コードの判定を隠蔽する。
 
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
 
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::ensure_not_exists;
+use ::fs::write::atomic_write;
 
 /// 棋譜のファイルの文字コードを判定して、内容を文字列で返す。先頭の BOM は除去する。
 ///
@@ -25,6 +26,22 @@ pub fn read_text(path: &Path) -> Result<String, FsError> {
         .with_path(path.to_string_lossy())
     })?;
     Ok(decoded.text)
+}
+
+/// `path` の棋譜の内容を `text` に置き換える。書き込みの方法と失敗は `atomic_write` と同じである。
+///
+/// # エラー
+///
+/// `atomic_write` のエラーに加えて、`path` が読み取り専用の場合と、書き込みの権限がない場合は
+/// `PermissionDenied` を返す。内容と権限は変更しない。
+pub fn overwrite(path: &Path, text: &str) -> io::Result<()> {
+    // `rename` は、変更後の名前のファイルが読み取り専用でも成功する。必要な権限は、フォルダの権限である
+    // （<https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html>）。
+    let opened = fs::OpenOptions::new().write(true).open(path).map(drop);
+    match opened {
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Err(e),
+        _ => atomic_write(path, text.as_bytes()),
+    }
 }
 
 /// `path` に新しいファイルを作成して、`text` を書き込む。存在するファイルは変更しない。

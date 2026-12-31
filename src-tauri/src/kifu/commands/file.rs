@@ -1,18 +1,18 @@
 //! 棋譜を開く、作成する、インポートする、保存する Tauri コマンド。画面から受け取ったパスと名前の検査を隠蔽する。
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use oxshogi::Jkf;
 use serde::{Deserialize, Serialize};
 use tauri::{command, AppHandle, Runtime};
 
-use crate::kifu::file::{create_new, read_text};
+use crate::kifu::file::{create_new, overwrite, read_text};
 use crate::kifu::format::KifuFormat;
 use crate::kifu::text::{normalized, to_text, ConversionError};
 use crate::workspace::guard::validate_under_root;
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{is_kifu_file, validate_new_name, writes_into_kifu_file};
-use ::fs::write::atomic_write;
 
 /// 棋譜のファイルの内容を、UTF-8 の文字列で返す。
 ///
@@ -161,7 +161,7 @@ impl From<Result<(), String>> for WriteKifuResponse {
 ///
 /// `file_path` が棋譜の拡張子ではない場合と、ワークスペースの外である場合は、書き込まないで失敗を返す。
 /// シンボリックリンクの場合は、リンク先も棋譜の拡張子である必要がある。ワークスペースが未設定の場合は、
-/// 範囲を検査しない。どの失敗でも、既存のファイルは変更しない。
+/// 範囲を検査しない。読み取り専用のファイルは置き換えない。どの失敗でも、既存のファイルは変更しない。
 #[command]
 pub async fn write_kifu_to_file<R: Runtime>(
     app: AppHandle<R>,
@@ -170,6 +170,9 @@ pub async fn write_kifu_to_file<R: Runtime>(
     let check_root = |path: &Path| validate_under_root(&app, path);
     save(check_root, &request).into()
 }
+
+const NOT_WRITABLE: &str =
+    "棋譜のファイルに書き込めません。ファイルが読み取り専用かどうかと、書き込みの権限を確認してください";
 
 fn save(
     check_root: impl Fn(&Path) -> Result<(), FsError>,
@@ -181,7 +184,10 @@ fn save(
     }
     check_root(path).map_err(|e| e.message)?;
     let text = to_text(&request.jkf, request.format).map_err(|e| e.to_string())?;
-    atomic_write(path, text.as_bytes()).map_err(|e| e.to_string())
+    overwrite(path, &text).map_err(|e| match e.kind() {
+        ErrorKind::PermissionDenied => NOT_WRITABLE.to_owned(),
+        _ => e.to_string(),
+    })
 }
 
 #[cfg(test)]
@@ -263,6 +269,27 @@ mod tests {
             json(Err("x".into())),
             serde_json::json!({ "success": false, "error": "x" })
         );
+    }
+
+    #[test]
+    fn a_read_only_kifu_is_not_replaced() {
+        let dir = temp_dir("save-read-only");
+        let path = dir.join("a.kif");
+        fs::write(&path, "keep").expect("書けること");
+        let mut permissions = fs::metadata(&path).expect("読めること").permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions.clone()).expect("変更できること");
+
+        let refused = save(anywhere, &request(&path, &hirate(), "kif"));
+
+        assert_eq!(refused, Err(NOT_WRITABLE.to_owned()));
+        assert_eq!(fs::read_to_string(&path).expect("読めること"), "keep");
+        assert_eq!(
+            fs::metadata(&path).expect("読めること").permissions(),
+            permissions
+        );
+        assert!(!dir.join("a.kif.tmp").exists());
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
