@@ -154,6 +154,18 @@ describe("KifuImportForm", () => {
       expect(notice?.textContent).toContain("貼り付けてください");
     });
 
+    test("読み取った内容は、入力欄の位置を動かさないように、入力欄の下に出す", () => {
+      render(<KifuImportForm dirPath="/root" onCreated={onCreated} onCancel={onCancel} />);
+
+      const result = screen.getByRole("heading", { name: "読み取った内容" });
+      for (const field of [
+        screen.getByLabelText(/ファイル名/),
+        document.getElementById("kifu-import-dir")!,
+      ]) {
+        expect(field.compareDocumentPosition(result)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      }
+    });
+
     test("読めないうちは作成を押せない", () => {
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
 

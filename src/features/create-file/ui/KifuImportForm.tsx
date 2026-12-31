@@ -81,6 +81,8 @@ function KifuImportForm({
         onSubmit={submit}
         onCancel={onCancel}
       >
+        <KifuFileFields file={file} idPrefix={ID_PREFIX} />
+
         <section>
           <h3 className="kifu-import__result-title">読み取った内容</h3>
           <div role="status">
@@ -101,8 +103,6 @@ function KifuImportForm({
             )}
           </div>
         </section>
-
-        <KifuFileFields file={file} idPrefix={ID_PREFIX} />
       </NewKifuForm>
     </div>
   );
