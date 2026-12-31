@@ -41,6 +41,25 @@ describe("駒台の見出し", () => {
     expect(screen.getByText("手番")).toBeTruthy();
   });
 
+  test.each([
+    ["sente", false, true],
+    ["gote", false, false],
+    ["sente", true, false],
+    ["gote", true, true],
+  ] as const)("%s は、盤の反転が %s なら、手前側かどうかが %s", (side, boardRotated, near) => {
+    const { container } = render(
+      <HandHeader side={side} name="名" boardRotated={boardRotated} isTurn />,
+    );
+
+    expect(container.querySelector(".hand-header--near") !== null).toBe(near);
+  });
+
+  test("手番でない間も、手番の語の場所を残す", () => {
+    const { container } = render(<HandHeader side="sente" name="名" isTurn={false} />);
+
+    expect(container.querySelector(".hand-header__turn")).not.toBeNull();
+  });
+
   test("手番でない側には出さない", () => {
     const { container } = render(<HandHeader side="sente" name="名" isTurn={false} />);
 

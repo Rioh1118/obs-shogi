@@ -18,6 +18,7 @@ const SIDE_UI: Record<HandSide, { label: string; symbol: string }> = {
 export default function HandHeader({ side, name, boardRotated = false, isTurn }: Props) {
   const { label, symbol } = SIDE_UI[side];
   const raw = name ?? "";
+  const isNearSide = (side === "sente") !== boardRotated;
 
   return (
     <div
@@ -25,6 +26,7 @@ export default function HandHeader({ side, name, boardRotated = false, isTurn }:
         "hand-header",
         boardRotated && "hand-header--counterRotate",
         isTurn && "hand-header--turn",
+        isNearSide && "hand-header--near",
       ]
         .filter(Boolean)
         .join(" ")}
@@ -38,7 +40,7 @@ export default function HandHeader({ side, name, boardRotated = false, isTurn }:
         </span>
       </div>
 
-      {isTurn && <span className="hand-header__turn">手番</span>}
+      <span className="hand-header__turn">{isTurn && "手番"}</span>
     </div>
   );
 }
