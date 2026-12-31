@@ -31,6 +31,8 @@
   }
 
   &__who {
+    display: flex;
+    flex-direction: column;
     color: index.$color-text-muted;
 
     &--turn {
@@ -39,8 +41,11 @@
     }
   }
 
+  &__side--sente &__who {
+    flex-direction: column-reverse;
+  }
+
   &__turn {
-    display: block;
     font-weight: index.$weight-regular;
   }
 
