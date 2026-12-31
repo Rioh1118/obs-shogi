@@ -376,6 +376,17 @@ export const SCENARIOS = [
   },
   { id: 'main-panes-widest', screen: 'メイン', state: 'サイドバーとドックを最大まで広げる', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis, dragEdges('far')) },
   { id: 'main-panes-narrowest', screen: 'メイン', state: 'サイドバーとドックを最小まで縮める', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis, dragEdges('near')) },
+  { id: 'main-panes-narrowest-book', screen: 'メイン', state: '定跡のタブ・サイドバーとドックを最小まで縮める', fixture: 'bookTabLong', url: APP, steps: then(open(MAIN_KIFU, 24), openRecentBook, showDockTab('定跡'), dragEdges('near'), async (page) => {
+      const visibleRows = await page.locator('.book-table').evaluate((table) => {
+        const top = table.querySelector('thead').getBoundingClientRect().bottom;
+        const bottom = table.getBoundingClientRect().top + table.clientHeight;
+        return [...table.querySelectorAll('tbody tr')].filter((row) => {
+          const rect = row.getBoundingClientRect();
+          return rect.top >= top - 0.5 && rect.bottom <= bottom + 0.5;
+        }).length;
+      });
+      if (visibleRows < 1) throw new Error('ドックを最小の高さにすると、定跡の指し手が1行も見えない');
+    }) },
   {
     id: 'main-gote',
     screen: 'メイン',

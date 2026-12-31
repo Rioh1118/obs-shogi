@@ -19,7 +19,7 @@ $board-pane-min-h: 40.6rem; // scale-exempt: ウィンドウが 1024×640 の場
   );
 
   --dock-h: max(
-    12.6rem,
+    12.6rem + #{index.$dock-bar-height},
     min(
       var(--dock-h-set, var(--dock-h-auto, 21.8rem)),
       calc(100vh - #{index.$titlebar-height} - #{$board-pane-min-h})
