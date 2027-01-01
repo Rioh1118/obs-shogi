@@ -37,7 +37,7 @@
     "@dnd-kit/utilities": "^3.2.2",
     "@fontsource/lato": "^5.3.1",
     "@fontsource/orbitron": "^5.3.1",
-    "@fontsource/zen-kaku-gothic-antique": "^5.3.2",
+    "@fontsource/zen-kaku-gothic-antique": "^6.0.1",
     "@lexical/list": "^0.54.0",
     "@lexical/markdown": "^0.54.0",
     "@lexical/react": "^0.54.0",
