@@ -109,19 +109,24 @@ vi.mock("@/features/position-search/lib/hitKey", async (importOriginal) => {
   };
 });
 
-const seenActiveHits: (PositionHit | null)[] = [];
-const seenPrefetch: (string | null)[] = [];
 vi.mock("@/features/position-search/model/useContinuation", () => {
-  const mocked = {
-    useContinuation: (hit: PositionHit | null, _abs: string | null, prefetch: string | null) => {
-      useEffect(() => {
-        seenActiveHits.push(hit);
-        seenPrefetch.push(prefetch);
-      });
-      return { status: "read" as const, moves: [] };
-    },
-  };
+  const mocked = { useContinuation: () => ({ status: "read" as const, moves: [] }) };
   return mocked satisfies typeof import("@/features/position-search/model/useContinuation");
+});
+
+const seenActiveHits: (PositionHit | null)[] = [];
+vi.mock("@/features/position-search/model/useHitSelection", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/position-search/model/useHitSelection")>();
+  return {
+    useHitSelection: (...args: Parameters<typeof actual.useHitSelection>) => {
+      const selection = actual.useHitSelection(...args);
+      useEffect(() => {
+        seenActiveHits.push(selection.activeHit);
+      });
+      return selection;
+    },
+  } satisfies typeof import("@/features/position-search/model/useHitSelection");
 });
 
 const { default: PositionSearchPanel } =
@@ -168,7 +173,6 @@ beforeEach(() => {
   hitsState.current = HITS;
   hitKeyCalls.mockReset();
   seenActiveHits.length = 0;
-  seenPrefetch.length = 0;
   sessionFlags.stale = false;
   sessionFlags.error = null;
   sessionFlags.searching = false;
@@ -682,20 +686,6 @@ describe("PositionSearchPanel の検索の状態と後始末", () => {
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/1.kif", HITS[0].cursor);
   });
 
-  test("先読みするのは直前に動いた向きの次の行", async () => {
-    hitsState.current = [hitAt(1, 20), hitAt(2, 30), hitAt(3, 40)];
-    await renderWithHits();
-    const section = screen.getByLabelText("局面検索");
-
-    expect(seenPrefetch[seenPrefetch.length - 1]).toBe("/root/2.kif");
-
-    fireEvent.keyDown(section, { key: "ArrowDown" });
-    fireEvent.keyDown(section, { key: "ArrowDown" });
-    fireEvent.keyDown(section, { key: "ArrowUp" });
-
-    expect(seenPrefetch[seenPrefetch.length - 1]).toBe("/root/1.kif");
-  });
-
   test("ツリーをまだ読めていなければ、警告の tier で断る", async () => {
     startNavigationToHit.mockReturnValue("tree-unavailable");
     const { container } = await renderWithHits();
@@ -705,18 +695,6 @@ describe("PositionSearchPanel の検索の状態と後始末", () => {
     expect(closeModal).not.toHaveBeenCalled();
     expect(screen.getByText("ワークスペースの一覧をまだ読み込めていません")).toBeTruthy();
     expect(container.querySelector(".notice--warning")).not.toBeNull();
-  });
-
-  test("端で止まったときは、先読みの向きを変えない", async () => {
-    hitsState.current = [hitAt(1, 20), hitAt(2, 30), hitAt(3, 40)];
-    await renderWithHits();
-    const section = screen.getByLabelText("局面検索");
-
-    fireEvent.keyDown(section, { key: "ArrowDown" });
-    fireEvent.keyDown(section, { key: "ArrowDown" });
-    fireEvent.keyDown(section, { key: "ArrowDown" });
-
-    expect(seenPrefetch[seenPrefetch.length - 1]).toBeNull();
   });
 
   test("ヒットが届いている間も、終わるまでは「検索しています」を表示する", async () => {

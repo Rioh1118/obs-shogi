@@ -1,5 +1,12 @@
-import type { Continuation } from "@/features/position-search/model/useContinuation";
+import type { PositionHit } from "@/entities/search";
+import type { KifuCache } from "@/features/position-search/model/kifuCache";
+import {
+  useContinuation,
+  type Continuation,
+} from "@/features/position-search/model/useContinuation";
 import "@/features/position-search/ui/PositionSearchContinuation.scss";
+
+const CONTINUATION_PLY = 5;
 
 function mutedTextOf(continuation: Continuation): string | null {
   switch (continuation.status) {
@@ -12,12 +19,16 @@ function mutedTextOf(continuation: Continuation): string | null {
   }
 }
 
-/** 選択しているヒットの局面から先の指し手。 */
-export default function PositionSearchContinuation({
-  continuation,
-}: {
-  continuation: Continuation;
-}) {
+type Props = {
+  cache: KifuCache;
+  hit: PositionHit;
+  /** `hit` の棋譜のパス */
+  absPath: string;
+};
+
+/** ヒットの局面から先の指し手。 */
+export default function PositionSearchContinuation({ cache, hit, absPath }: Props) {
+  const continuation = useContinuation(cache, hit, absPath, CONTINUATION_PLY);
   const mutedText = mutedTextOf(continuation);
   if (mutedText !== null) return <span className="pos-search-cont is-muted">{mutedText}</span>;
 

@@ -5,7 +5,6 @@ import { useLoadedKifuPath } from "@/entities/game";
 import { indexHealth, usePositionSearch, type PositionHit } from "@/entities/search";
 import { REFUSALS } from "@/features/position-search/lib/hitRefusals";
 import { indexNote } from "@/features/position-search/lib/searchWords";
-import { useContinuation } from "@/features/position-search/model/useContinuation";
 import { useHitSelection } from "@/features/position-search/model/useHitSelection";
 import { useOrderedPositionHits } from "@/features/position-search/model/useOrderedPositionHits";
 import type { StartNavigationToHit } from "@/features/position-search/model/usePositionHitNavigation";
@@ -18,8 +17,6 @@ import Button from "@/shared/ui/Button/Button";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 import { SidePanel } from "@/shared/ui/side-panel/SidePanel";
 import "@/features/position-search/ui/PositionSearch.scss";
-
-const CONTINUATION_PLY = 5;
 
 type Props = {
   /** 検索する局面。`undefined` の場合は、パネルを開いた時点の盤の局面を検索する */
@@ -52,15 +49,9 @@ export default function OpenedPositionSearch({
   const { isSearching, error, isStale } = session;
 
   const hits = useOrderedPositionHits(session.hits, resolveHitAbsPath, loadedAbsPath);
-  const { activeIndex, activeHit, nextHit, refusal, selectIndex, step, refuse } = useHitSelection(
+  const { activeIndex, activeHit, refusal, selectIndex, step, refuse } = useHitSelection(
     hits,
     queryKey,
-  );
-  const continuation = useContinuation(
-    activeHit,
-    activeHit && resolveHitAbsPath(activeHit),
-    nextHit && resolveHitAbsPath(nextHit),
-    CONTINUATION_PLY,
   );
 
   const accept = useCallback(
@@ -152,7 +143,6 @@ export default function OpenedPositionSearch({
       <PositionSearchHitList
         hits={hits}
         activeIndex={activeIndex}
-        continuation={continuation}
         onActiveIndexChange={selectIndex}
         onAccept={accept}
         isSearching={isSearching}

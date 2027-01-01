@@ -2,6 +2,7 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { PositionHit } from "@/entities/search";
+import { KifuCache } from "@/features/position-search/model/kifuCache";
 import { PositionHitItem } from "@/features/position-search/ui/PositionHitItem";
 import { sidePanelMarker } from "@/shared/ui/side-panel/focusInPanel";
 
@@ -26,7 +27,7 @@ function listWith(activeIndex: number, isRowShown = true) {
             loadedAbsPath={null}
             rootDir="/root"
             resolveAbsPath={() => "/root/1.kif"}
-            continuation={{ status: "read", moves: [] }}
+            kifuCache={new KifuCache()}
             onSelect={() => {}}
             onAccept={() => {}}
           />

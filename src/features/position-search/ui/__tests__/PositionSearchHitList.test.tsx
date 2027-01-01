@@ -16,14 +16,25 @@ vi.mock("@/entities/game", () => ({
   useLoadedKifuPath: () => "/root/a.kif",
 }));
 
+const movesOf = vi.fn((abs: string): string[] => [`${abs} の手`]);
+const seenCaches: unknown[] = [];
+
+vi.mock("@/features/position-search/model/useContinuation", () => {
+  const mocked = {
+    useContinuation: (cache: unknown, _hit: unknown, abs: string) => {
+      seenCaches.push(cache);
+      return { status: "read" as const, moves: movesOf(abs) };
+    },
+  };
+  return mocked satisfies typeof import("@/features/position-search/model/useContinuation");
+});
+
 function hitAt(tesuu: number): PositionHit {
   return {
     fileId: tesuu,
     cursor: { tesuu, forkPointers: [] },
   } as unknown as PositionHit;
 }
-
-const NO_MOVES: ListProps["continuation"] = { status: "read", moves: [] };
 
 const HITS = Array.from({ length: 12 }, (_, i) => hitAt(i + 1));
 
@@ -32,7 +43,6 @@ function renderList(hits: PositionHit[], overrides: Partial<ListProps> = {}) {
     <PositionSearchHitList
       hits={hits}
       activeIndex={0}
-      continuation={NO_MOVES}
       onActiveIndexChange={() => {}}
       onAccept={() => {}}
       isSearching={false}
@@ -50,6 +60,7 @@ type ListProps = ComponentProps<typeof PositionSearchHitList>;
 
 afterEach(() => {
   cleanup();
+  seenCaches.length = 0;
   appConfig.root_dir = "/root";
 });
 
@@ -176,11 +187,8 @@ describe("PositionSearchHitList", () => {
     expect(row?.querySelector(".pos-hit__meta")?.textContent).toBe("7手目、変化1");
   });
 
-  test("選択している行だけを強調して、続きの指し手を表示する", () => {
-    const { container } = renderList(HITS.slice(0, 3), {
-      activeIndex: 1,
-      continuation: { status: "read", moves: ["☗７六歩", "☖３四歩"] },
-    });
+  test("選択している行だけを強調する", () => {
+    const { container } = renderList(HITS.slice(0, 3), { activeIndex: 1 });
 
     const rows = [...container.querySelectorAll(".pos-hit")];
     expect(rows.map((row) => row.className.includes("pos-hit--active"))).toEqual([
@@ -188,14 +196,45 @@ describe("PositionSearchHitList", () => {
       true,
       false,
     ]);
+  });
+
+  test("選択していない行にも、その行の棋譜の続きの指し手を表示する", () => {
+    const { container } = renderList(HITS.slice(0, 3), { activeIndex: 1 });
+
+    const rows = [...container.querySelectorAll(".pos-hit")];
     expect(rows.map((row) => row.querySelector(".pos-hit__next")?.textContent)).toEqual([
-      undefined,
-      "☗７六歩☖３四歩",
-      undefined,
+      "/root/1.kif の手",
+      "/root/2.kif の手",
+      "/root/3.kif の手",
     ]);
   });
 
+  test("全部の行が、選択が変わった後も、同じキャッシュを使う", () => {
+    const list = (activeIndex: number) => (
+      <PositionSearchHitList
+        hits={HITS.slice(0, 3)}
+        activeIndex={activeIndex}
+        onActiveIndexChange={() => {}}
+        onAccept={() => {}}
+        isSearching={false}
+        error={null}
+        resolveAbsPath={(h) => `/root/${h.cursor.tesuu}.kif`}
+        hasQuery
+        indexHealth="ok"
+        sessionStale={false}
+      />
+    );
+    const { rerender } = render(list(0));
+    const readsBeforeMove = seenCaches.length;
+    rerender(list(1));
+
+    expect(readsBeforeMove).toBeGreaterThanOrEqual(3);
+    expect(seenCaches.length).toBeGreaterThan(readsBeforeMove);
+    expect(new Set(seenCaches).size).toBe(1);
+  });
+
   test("続きの指し手がない場合は、ないことを表示する", () => {
+    movesOf.mockReturnValueOnce([]);
     const { container } = renderList(HITS.slice(0, 1));
 
     expect(container.querySelector(".pos-hit__next")?.textContent).toBe("続きの手はありません");
@@ -218,6 +257,7 @@ describe("PositionSearchHitList", () => {
 
     expect(container.querySelector(".pos-hit__file")?.textContent).toBe("場所が分からない棋譜");
     expect(container.querySelector(".pos-hit__place")).toBeNull();
+    expect(container.querySelector(".pos-hit__next")).toBeNull();
   });
 
   test("ルートが変わったら、行のパスを新しいルートからの相対で出し直す", () => {
@@ -225,7 +265,6 @@ describe("PositionSearchHitList", () => {
       <PositionSearchHitList
         hits={HITS.slice(0, 1)}
         activeIndex={0}
-        continuation={NO_MOVES}
         onActiveIndexChange={() => {}}
         onAccept={() => {}}
         isSearching={false}
