@@ -14,7 +14,7 @@ const BASELINE: Record<Bucket, number> = {
   family: 2,
   "font-weight": 0,
   indirect: 17,
-  exempt: 13,
+  exempt: 15,
 };
 
 const TOKEN_SOURCE = join(SRC, "index.scss");

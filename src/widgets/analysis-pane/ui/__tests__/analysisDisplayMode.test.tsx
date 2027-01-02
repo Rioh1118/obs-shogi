@@ -32,7 +32,11 @@ const analysis = {
   stopAnalysis: vi.fn(),
 };
 
-const saved = { mode: null as string | null, bar: null as boolean | null };
+const saved = {
+  mode: null as string | null,
+  bar: null as boolean | null,
+  layout: null as string | null,
+};
 const setDisplayConfig = vi.fn(async (patch: { analysis_display_mode?: string | null }) => {
   if (patch.analysis_display_mode !== undefined) saved.mode = patch.analysis_display_mode ?? null;
   return { success: true as const, data: undefined };
@@ -86,7 +90,11 @@ vi.mock("@/features/board-orientation", () => ({
 vi.mock("@/features/settings/model/useOpenSettings", () => ({ useOpenSettings: () => vi.fn() }));
 vi.mock("@/entities/app-config/model/useAppConfig", () => ({
   useAppConfig: () => ({
-    config: { analysis_display_mode: saved.mode, show_evaluation_bar: saved.bar },
+    config: {
+      analysis_display_mode: saved.mode,
+      show_evaluation_bar: saved.bar,
+      workspace_layout: saved.layout,
+    },
     setDisplayConfig,
   }),
 }));
@@ -104,10 +112,14 @@ function mount() {
 beforeEach(() => {
   saved.mode = null;
   saved.bar = null;
+  saved.layout = null;
   setDisplayConfig.mockClear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("候補手の表示モード", () => {
   test("既定は表", () => {
@@ -152,4 +164,36 @@ test.each([
   const { container } = mount();
 
   expect(container.querySelector(".evaluation-bar") !== null).toBe(shown);
+});
+
+describe("読み筋の行数", () => {
+  const WRAPPED = "analysis-pane__body--pv-wrapped";
+  const stubHeight = (height: number) =>
+    vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 500, height));
+
+  test.each([
+    ["wide-board", 300, true],
+    ["wide-board", 190, false],
+    ["standard", 300, false],
+  ])("%s の配置で表の高さが %ipx の場合に、折り返すかどうかは %s", (layout, height, wraps) => {
+    saved.layout = layout;
+    stubHeight(height);
+    const { container } = mount();
+
+    const body = container.querySelector<HTMLElement>(".analysis-pane__body")!;
+    expect(body.classList.contains(WRAPPED)).toBe(wraps);
+  });
+
+  test("候補手がない間は、折り返す表示にしない", () => {
+    saved.layout = "wide-board";
+    stubHeight(300);
+    const candidates = analysis.state.candidates;
+    analysis.state.candidates = [];
+    const { container } = mount();
+    analysis.state.candidates = candidates;
+
+    expect(container.querySelector(`.${WRAPPED}`)).toBeNull();
+  });
 });

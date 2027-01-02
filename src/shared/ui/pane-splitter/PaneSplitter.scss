@@ -23,6 +23,10 @@
     outline-offset: -2px;
   }
 
+  &[data-pointer-focused] {
+    outline: none;
+  }
+
   &--right {
     top: 0;
     bottom: 0;
@@ -38,7 +42,8 @@
     }
   }
 
-  &--top {
+  &--top,
+  &--bottom {
     left: 0;
     right: 0;
     height: index.$space-2;

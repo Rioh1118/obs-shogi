@@ -1,7 +1,8 @@
 /**
  * 行が一覧の上端または下端から25%の範囲にある場合だけ、スクロールする。
  *
- * @param unit スクロールの位置を、この値の倍数にする。単位はピクセルである。一覧の末尾では、倍数にならない場合がある。
+ * @param unit スクロールの位置を、この値の倍数にする。単位はピクセルである。一覧の末尾と、
+ * 倍数にすると行が一覧の外に出る場合は、倍数にならない。
  */
 export function scrollToRowSafeZone(
   scroller: HTMLElement,
@@ -38,5 +39,6 @@ export function scrollToRowSafeZone(
 
   const max = scroller.scrollHeight - viewH;
   const snapped = Math.round(target / unit) * unit;
-  scroller.scrollTo({ top: Math.max(0, Math.min(max, snapped)), behavior });
+  const showingRow = Math.min(rowTop, Math.max(rowBottom - viewH, snapped));
+  scroller.scrollTo({ top: Math.max(0, Math.min(max, showingRow)), behavior });
 }

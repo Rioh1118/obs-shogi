@@ -3,6 +3,8 @@
 
 $wide-side-min: 36rem; // scale-exempt: 候補手の表の3列を表示できる、右の列の最小の幅
 $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の高さの合計
+$wide-dock-min-h: 21.8rem; // scale-exempt: タブ、候補手3行、統計の行の高さの合計
+$wide-kifu-min-h: 22.4rem; // scale-exempt: 棋譜ペインの見出し、コメントが2行ある指し手、通知のバーの高さの合計
 
 .workspace {
   position: relative;
@@ -28,8 +30,14 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
       100vw - var(--sidebar-w) - #{$wide-side-min} - #{index.$board-pane-pad-x}
     );
 
+    --wide-dock-h: clamp(
+      #{$wide-dock-min-h},
+      var(--wide-dock-h-set, #{$wide-dock-h}),
+      100vh - #{index.$titlebar-height} - #{$wide-kifu-min-h}
+    );
+
     grid-template:
-      "board dock" #{$wide-dock-h}
+      "board dock" var(--wide-dock-h)
       "board kifu" minmax(0, 1fr)
       / calc(var(--board-w) + #{index.$board-pane-pad-x}) minmax(0, 1fr);
   }
@@ -62,6 +70,11 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
 
   &__dock-splitter {
     top: calc(100% - var(--dock-h));
+  }
+
+  &--wide-board &__dock-splitter {
+    grid-area: dock;
+    top: 100%;
   }
 
   &__dock {
@@ -102,7 +115,8 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
     width: calc(var(--board-w) + #{index.$board-pane-pad-x});
     grid-template: "board" minmax(0, 1fr) / minmax(0, 1fr);
 
-    .workspace__dock {
+    .workspace__dock,
+    .workspace__dock-splitter {
       display: none;
     }
 
