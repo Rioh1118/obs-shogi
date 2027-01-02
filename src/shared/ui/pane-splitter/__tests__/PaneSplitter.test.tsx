@@ -49,6 +49,25 @@ describe("ドラッグ", () => {
     expect(onResize).toHaveBeenLastCalledWith(360);
   });
 
+  test("押すとフォーカスを受け取るが、隣のペインの文字の選択とスクロールを開始しない", () => {
+    const { splitter } = mount("right");
+
+    const passed = fireEvent.mouseDown(splitter, { button: 0 });
+
+    expect(passed).toBe(false);
+    expect(document.activeElement).toBe(splitter);
+  });
+
+  test("押してフォーカスした間はリングを表示しないで、キーを押すと表示する", () => {
+    const { splitter } = mount("right");
+
+    fireEvent.mouseDown(splitter, { button: 0 });
+    expect(splitter.dataset.pointerFocused).toBe("true");
+
+    fireEvent.keyDown(splitter, { key: "ArrowRight" });
+    expect(splitter.dataset.pointerFocused).toBeUndefined();
+  });
+
   test("離したら、描かれている大きさに揃える。最大を越えて引いた分を残さない", () => {
     const { splitter, onResize } = mount("right", { width: 200 });
 

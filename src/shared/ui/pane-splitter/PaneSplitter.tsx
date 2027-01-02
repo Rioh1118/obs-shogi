@@ -1,4 +1,11 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type RefObject,
+} from "react";
 import { isUnmodified } from "@/shared/lib/keyEvent";
 import "@/shared/ui/pane-splitter/PaneSplitter.scss";
 
@@ -32,6 +39,7 @@ type Props = {
 export function PaneSplitter({ edge, label, paneRef, onResize, onReset, className }: Props) {
   const drag = useRef<{ startPointer: number; startSize: number; moved: boolean } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isPointerFocused, setIsPointerFocused] = useState(false);
 
   const measure = () => {
     const rect = paneRef.current?.getBoundingClientRect();
@@ -46,6 +54,12 @@ export function PaneSplitter({ edge, label, paneRef, onResize, onReset, classNam
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { startPointer: pointerOf(e), startSize: measure(), moved: false };
     setIsDragging(true);
+  };
+
+  const focusWithoutSelectingText = (e: MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsPointerFocused(true);
+    e.currentTarget.focus({ preventScroll: true });
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -66,6 +80,7 @@ export function PaneSplitter({ edge, label, paneRef, onResize, onReset, classNam
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    setIsPointerFocused(false);
     const direction = keyDirection(edge, e.key);
     if (direction === 0 || !isUnmodified(e)) return;
     e.preventDefault();
@@ -81,7 +96,10 @@ export function PaneSplitter({ edge, label, paneRef, onResize, onReset, classNam
       aria-label={label}
       tabIndex={0}
       data-dragging={isDragging || undefined}
+      data-pointer-focused={isPointerFocused || undefined}
       onPointerDown={handlePointerDown}
+      onMouseDown={focusWithoutSelectingText}
+      onBlur={() => setIsPointerFocused(false)}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
