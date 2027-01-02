@@ -239,6 +239,18 @@ const expectRowsInside = (rows, list, least, message) => async (page) => {
   if (count < least) throw new Error(`${message}（${count}行）`);
 };
 
+const expectNoSpareWhileCut = async (page) => {
+  const spare = await page.locator('.analysis-pane__body').evaluate((body) => {
+    const lines = [...body.querySelectorAll('.candidate-table__line')];
+    if (!lines.some((el) => el.scrollHeight > el.clientHeight + 1)) return 0;
+    const rows = [...body.querySelectorAll('.candidate-table__row')];
+    const lineHeight = Number.parseFloat(getComputedStyle(lines[0]).lineHeight);
+    const room = body.getBoundingClientRect().bottom - rows.at(-1).getBoundingClientRect().bottom;
+    return Math.floor(room / (rows.length * lineHeight));
+  });
+  if (spare > 0) throw new Error(`読み筋を省略しているのに、全部の候補手をあと${spare}行増やせる高さが余っている`);
+};
+
 const growDockByKeys = (presses) => async (page) => {
   await page.getByRole('separator', { name: 'ドックの高さ' }).focus();
   for (let i = 0; i < presses; i += 1) await page.keyboard.press('ArrowDown');
@@ -384,7 +396,8 @@ export const SCENARIOS = [
   { id: 'wide-trial-rearrange', screen: 'メイン（盤を広くする）', state: '検討盤（局面を編集する・二歩）', fixture: 'normalWideBoard', url: APP, steps: rearrangeScene },
   { id: 'wide-long', screen: 'メイン（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'wide-rows', screen: 'メイン（盤を広くする）', state: '行と評価値バー', fixture: 'rowsWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
-  { id: 'wide-dock-tallest', screen: 'メイン（盤を広くする）', state: 'ドックを最大まで高くする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, dragWideDock('far'), expectRowsInside('.kifu-row--active', '.kifu__list', 1, 'ドックを最大の高さにすると、現在の手が見えない'), expectRowsInside('.candidate-table__row', '.candidate-table', 5, 'ドックを最大の高さにしても、候補手が全部見えない')) },
+  { id: 'wide-dock-tallest', screen: 'メイン（盤を広くする）', state: 'ドックを最大まで高くする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, dragWideDock('far'), expectRowsInside('.kifu-row--active', '.kifu__list', 1, 'ドックを最大の高さにすると、現在の手が見えない'), expectRowsInside('.candidate-table__row', '.candidate-table', 5, 'ドックを最大の高さにしても、候補手が全部見えない'), expectNoSpareWhileCut) },
+  { id: 'wide-dock-tallest-three', screen: 'メイン（盤を広くする）', state: '候補手が3本・ドックを最大まで高くする', fixture: 'threeCandidatesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, dragWideDock('far'), expectRowsInside('.candidate-table__row', '.candidate-table', 3, 'ドックを最大の高さにしても、候補手が全部見えない'), expectNoSpareWhileCut) },
   { id: 'wide-dock-shortest', screen: 'メイン（盤を広くする）', state: 'ドックを最小まで低くする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, dragWideDock('near'), expectRowsInside('.candidate-table__row', '.candidate-table', 3, 'ドックを最小の高さにすると、候補手が3行見えない')) },
   { id: 'wide-dock-tallest-notice', screen: 'メイン（盤を広くする）', state: '通知のバー・ドックを最大まで高くする', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), dragWideDock('far'), expectRowsInside('.kifu-row--active', '.kifu__list', 1, '通知のバーを表示すると、現在の手が見えない')) },
   { id: 'wide-dock-keys', screen: 'メイン（盤を広くする）', state: '矢印キーで、読み筋の行数が増える高さにする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, growDockByKeys(5), growDockByKeys(5)) },

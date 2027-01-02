@@ -30,6 +30,8 @@ function tableHeightInScss(lines: number, rows: number): number {
 
 describe("読み筋の行数", () => {
   test.each([
+    [1, 12],
+    [3, 9],
     [5, 2],
     [5, 3],
     [5, 6],
@@ -46,13 +48,7 @@ describe("読み筋の行数", () => {
     expect(pvLinesFor(0, 8)).toBe(1);
   });
 
-  test("高さが余っても、6行より増やさない", () => {
-    expect(pvLinesFor(5000, 5)).toBe(6);
-  });
-
-  test("候補手が5本まで増える間は、行数を変えない", () => {
-    const height = tableHeightInScss(2, 5);
-
-    expect([0, 1, 2, 3, 4, 5].map((rows) => pvLinesFor(height, rows))).toEqual([2, 2, 2, 2, 2, 2]);
+  test("候補手が0本でも、1本の場合と同じ行数にする", () => {
+    expect(pvLinesFor(500, 0)).toBe(pvLinesFor(500, 1));
   });
 });

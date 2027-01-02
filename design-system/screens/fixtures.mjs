@@ -638,6 +638,14 @@ export const FIXTURES = {
     },
   },
   rows: { ...base, config: config({ analysis_display_mode: 'rows', show_evaluation_bar: true }) },
+  threeCandidates: {
+    ...base,
+    presets: {
+      ...base.presets,
+      presets: PRESETS_NORMAL.map((p) => (p.id === 'p-main' ? { ...p, label: '研究用 3本', options: { MultiPV: '3' } } : p)),
+    },
+    candidates: Object.fromEntries(Object.entries(candidates).map(([sfen, list]) => [sfen, list.slice(0, 3)])),
+  },
   book: {
     ...base,
     candidates: Object.fromEntries(
@@ -688,7 +696,7 @@ FIXTURES.searchBroken = {
   search: { ...FIXTURES.normal.search, error: '索引を読めませんでした（権限がありません）' },
 };
 
-for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard', 'notices', 'bookTabLong']) {
+for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard', 'notices', 'bookTabLong', 'threeCandidates']) {
   const fixture = FIXTURES[name];
   FIXTURES[`${name}WideBoard`] = {
     ...fixture,

@@ -39,3 +39,17 @@ export function multiPvMax(
   if (def?.type !== "spin" || def.max == null) return MULTIPV_MAX;
   return Math.max(MULTIPV_MIN, Math.min(def.max, MULTIPV_MAX));
 }
+
+/** エンジンが返す候補手の数を、プリセットの値とエンジンの初期値から計算する。どちらもない場合は `null` を返す。 */
+export function candidateCountOf(
+  preset: Pick<
+    EnginePreset,
+    "options" | "enginePath" | "definitions" | "definitionsFor" | "reservedNames"
+  >,
+): number | null {
+  const engineDefault = engineDefaultOf(preset, MULTIPV_OPTION);
+  const count =
+    savedInt(preset.options, MULTIPV_OPTION) ??
+    (engineDefault == null ? null : Number(engineDefault));
+  return count == null ? null : Math.max(MULTIPV_MIN, Math.min(count, multiPvMax(preset)));
+}

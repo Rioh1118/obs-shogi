@@ -161,8 +161,10 @@
 
   .analysis-pane__body--pv-wrapped & {
     --line-h: #{math.round(index.$font-body * index.$line-body * 10) * 0.1};
-    --best-h: calc(var(--best-pv-lines) * var(--line-h) + 2 * #{index.$space-1});
-    --row-h: calc(var(--pv-lines) * var(--line-h) + #{index.$space-1});
+    --best-h: calc(min(var(--best-pv-lines), 6) * var(--line-h) + 2 * #{index.$space-1});
+    --row-h: calc(min(var(--pv-lines), 6) * var(--line-h) + #{index.$space-1});
+
+    height: 100%;
   }
 
   .analysis-pane__body--pv-wrapped &__row {
