@@ -14,9 +14,9 @@ macOS 13.3 以降には最初から Safari 16.4 以降がインストールさ�
 
 確認している範囲は OS ごとに異なる。
 
-- macOS: 開発と画面の確認を、開発者の macOS で実行している。CI（`.github/workflows/ci.yml`）は Apple シリコンと Intel のビルドと、Rust のテストの全部を実行する
+- macOS: 開発と画面の確認を、開発者の macOS で実行している。Rust のテストの全部も、開発者の macOS で実行する。CI（`.github/workflows/ci.yml`）には macOS のジョブがない。Apple シリコンと Intel のビルドは、リリースのワークフロー（`.github/workflows/release.yml`）が、リリースのときと、依存関係などのファイルを変更した PR で実行する
 - Windows: CI はビルドと、Rust のテストの一部を実行する。実機では確認していない
-- Linux: CI は Rust のテストの全部と、TypeScript のテストを実行する。TypeScript のテストは Node.js で実行するので、WebKitGTK での画面の動作は確認しない。Linux のアプリのビルドは、リリースのワークフロー（`.github/workflows/release.yml`）だけが実行する。CI の macOS と Windows のビルドは、インストーラーを作成しない。実機では確認していない
+- Linux: CI は Rust のテストの全部と、TypeScript のテストを実行する。TypeScript のテストは Node.js で実行するので、WebKitGTK での画面の動作は確認しない。Linux のアプリのビルドは、リリースのワークフロー（`.github/workflows/release.yml`）だけが実行する。CI の Windows のビルドは、インストーラーを作成しない。実機では確認していない
 
 ## 対応しない OS
 
@@ -84,7 +84,7 @@ Safari、Rust、glibc、WebKitGTK のバージョンの数値と、インスト�
 
 - Windows と Linux の実機での動作（アプリの起動、エンジンの起動、ワークスペースの監視、アプリの中の更新）
 - Windows での、Rust のテストの大部分。CI の Windows のジョブ（`windows-tests`）が実行するのは、`fs` クレートのテストの全部と、他のクレートのライブラリのテストのうち、名前に `windows` または `plain_spelling` を含むテストだけである。エンジンのプロセスを起動するテストは、Unix だけで実行する
-- macOS での、TypeScript のテスト。CI の macOS のジョブ（`macos-tests`）は Rust のテストだけを実行する。TypeScript のテストは CI の Ubuntu と、開発者の macOS で実行している
+- macOS での、TypeScript と Rust のテスト。開発者の macOS だけで実行している。開発者の macOS で検証しない PR（Dependabot の PR など）は、マージの前に、手元で `npm run verify:rust` を実行する
 - Windows の WebView2 と、Linux の WebKitGTK での、キーの操作（`docs/spec/features/keybindings.md`）
 - `.deb` と MSI のメタデータの、日本語の文字コードの処理は確認していない。そのため、`src-tauri/Cargo.toml` の `description` は英語で記載している
 

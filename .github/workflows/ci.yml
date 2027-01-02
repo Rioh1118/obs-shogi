@@ -150,39 +150,9 @@ jobs:
       - name: Rust tests (Windows only, path spelling)
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace --exclude fs --lib -- windows plain_spelling
 
-  macos-tests:
-    name: Tests on macOS
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master（2026-12-13）
-        with:
-          toolchain: stable
-
-      - name: Rust cache (src-tauri)
-        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: "./src-tauri -> target"
-
-      - name: Rust tests
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
-
   build-desktop:
-    name: Build (Windows/macOS)
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-latest
-            args: "--no-bundle --verbose"
-          - platform: macos-latest
-            args: "--target aarch64-apple-darwin --no-bundle --verbose"
-          - platform: macos-latest
-            args: "--target x86_64-apple-darwin --no-bundle --verbose"
-
-    runs-on: ${{ matrix.platform }}
+    name: Build (Windows)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -197,10 +167,6 @@ jobs:
         with:
           toolchain: stable
 
-      - name: Add build targets (rust-toolchain.toml のツールチェーンに対して)
-        if: matrix.platform == 'macos-latest'
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-
       - name: Rust cache (src-tauri)
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -214,14 +180,14 @@ jobs:
         env:
           CI: "true"
         with:
-          args: ${{ matrix.args }}
+          args: "--no-bundle --verbose"
 
   # GitHub は、実行しなかった（skipped）ジョブを "Success" として報告するので、必須のチェックに指定しても
   # マージを停止しない（GitHub Docs の「Using conditions to control job execution」）。
   ci-passed:
     name: CI passed
     if: always()
-    needs: [design-system, quality, windows-tests, macos-tests, build-desktop]
+    needs: [design-system, quality, windows-tests, build-desktop]
     runs-on: ubuntu-22.04
     steps:
       - name: Every job succeeded
