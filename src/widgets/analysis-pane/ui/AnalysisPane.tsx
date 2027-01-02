@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType, type ReactNode } from "react";
+import { useMemo, useRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { resolveAnalysisDisplayMode, type AnalysisDisplayMode } from "@/entities/analysis";
 import { useAppConfig, useWorkspaceLayout } from "@/entities/app-config";
 import { useGamePosition } from "@/entities/game";
@@ -9,6 +9,8 @@ import { candidateRowsOf, type CandidateRow } from "@/widgets/analysis-pane/lib/
 import { evaluationToPercentage } from "@/widgets/analysis-pane/lib/evaluation";
 import { mateOutcomeText } from "@/widgets/analysis-pane/lib/mateOutcome";
 import { candidatesAreStale } from "@/widgets/analysis-pane/lib/visibleCandidates";
+import { bestPvLinesFor } from "@/widgets/analysis-pane/lib/pvLines";
+import { usePvLines } from "@/widgets/analysis-pane/model/usePvLines";
 import { useVisibleCandidates } from "@/widgets/analysis-pane/model/useVisibleCandidates";
 import { AnalysisMeta } from "@/widgets/analysis-pane/ui/AnalysisMeta";
 import CandidatesSection from "@/widgets/analysis-pane/ui/CandidatesSection";
@@ -36,6 +38,10 @@ function AnalysisPane() {
     [candidates, currentSfen, currentTurn],
   );
 
+  const bodyRef = useRef<HTMLElement>(null);
+  const pvLines = usePvLines(bodyRef, rows.length);
+  const wrapsPv = isWideBoard && rows.length > 0 && pvLines > 1;
+
   const Candidates = CANDIDATES_VIEW[resolveAnalysisDisplayMode(config?.analysis_display_mode)];
   const meta = <AnalysisMeta candidates={candidates} />;
   const staleClass = !mate.ownsTable && candidatesAreStale(status) ? " analysis-pane--stale" : "";
@@ -56,7 +62,13 @@ function AnalysisPane() {
         </p>
       )}
 
-      <main className={`analysis-pane__body${staleClass}`}>
+      <main
+        className={`analysis-pane__body${wrapsPv ? " analysis-pane__body--pv-wrapped" : ""}${staleClass}`}
+        style={
+          { "--pv-lines": pvLines, "--best-pv-lines": bestPvLinesFor(pvLines) } as CSSProperties
+        }
+        ref={bodyRef}
+      >
         <Candidates rows={rows} meta={isWideBoard ? undefined : meta} />
       </main>
 
