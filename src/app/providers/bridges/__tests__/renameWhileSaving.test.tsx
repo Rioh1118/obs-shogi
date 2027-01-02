@@ -8,7 +8,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 
 const disk = new Map<string, string>();
-const gate = { save: Promise.resolve(), rename: Promise.resolve() };
+const gate = { save: Promise.resolve(), rename: Promise.resolve(), read: Promise.resolve() };
 const renameRefused = { current: false };
 
 function hold(step: keyof typeof gate): () => void {
@@ -87,7 +87,10 @@ vi.mock("@/entities/file-tree/api/service", async (importOriginal) => {
         ),
       );
     },
-    readKifu: async () => Ok("本文"),
+    readKifu: async () => {
+      await gate.read;
+      return Ok("本文");
+    },
     renameFile: rename,
     renameDir: rename,
     moveFile: move,
@@ -141,6 +144,7 @@ function Capture() {
 }
 
 const A = "/ws/研究/a.kif";
+const C = "/ws/研究/c.kif";
 
 const saveComment = (text: string) => game.setCommentsByCursor(game.state.cursor!, [text]);
 
@@ -164,6 +168,7 @@ beforeEach(() => {
   disk.set(A, "保存前");
   gate.save = Promise.resolve();
   gate.rename = Promise.resolve();
+  gate.read = Promise.resolve();
   renameRefused.current = false;
 });
 
@@ -204,6 +209,43 @@ describe("保存の実行中に、開いている棋譜の名前か場所を変�
       expect(game.state.loadedAbsPath).toBe(Object.keys(after)[0]);
     },
   );
+
+  test.each([
+    [
+      "フォルダの名前を変える",
+      () => tree.renameNode(folderNode("/ws/研究", []), "過去"),
+      "/ws/過去",
+    ],
+    [
+      "フォルダを移す",
+      () => tree.moveNode(folderNode("/ws/研究", []), "/ws/対局"),
+      "/ws/対局/研究",
+    ],
+  ])("%sとき、保存を待つ間に開いた棋譜の読み取りも待つ", async (_, moveFolder, folderAfter) => {
+    disk.set(C, "別の棋譜");
+    await openA();
+    const finishSave = hold("save");
+    const finishRead = hold("read");
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    await act(async () => {
+      const saved = saveComment("メモ");
+      const moved = moveFolder();
+      await settle();
+      tree.selectNode(kifuNode(C));
+      const opened = tree.openKifuNode(kifuNode(C));
+      finishSave();
+      expect((await saved).success).toBe(true);
+      await settle();
+      expect([...disk.keys()]).toEqual([A, C]);
+
+      finishRead();
+      expect([(await opened).success, (await moved).success]).toEqual([true, true]);
+    });
+
+    expect([...disk.keys()]).toEqual([`${folderAfter}/a.kif`, `${folderAfter}/c.kif`]);
+    expect(game.state.loadedAbsPath).toBe(`${folderAfter}/c.kif`);
+  });
 
   test("名前を変えている間に始めた保存は、変更後のファイルに順に書く", async () => {
     await openA();

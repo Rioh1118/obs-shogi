@@ -47,6 +47,8 @@ type Props = {
   children: ReactNode;
 };
 
+type KifuRequest = { path: string; reading: Promise<unknown> | null };
+
 function kifuParseFailure(path: string, e: unknown): FsError {
   const rawCause = e instanceof Error ? (e as { cause?: unknown }).cause : undefined;
   const cause =
@@ -105,7 +107,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   jkfDataRef.current = state.jkfData;
   const expandedNodesRef = useRef(state.expandedNodes);
   expandedNodesRef.current = state.expandedNodes;
-  const requestedKifuPathRef = useRef<string | null>(null);
+  const requestedKifuRef = useRef<KifuRequest | null>(null);
   const rootDirRef = useRef(rootDir);
   rootDirRef.current = rootDir;
   const fetchSeqRef = useRef(0);
@@ -206,6 +208,14 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     pendingRevealPathRef.current = nextPath;
   }, []);
 
+  const kifuReadSettled = useCallback(async (from: string): Promise<void> => {
+    for (;;) {
+      const request = requestedKifuRef.current;
+      if (!request?.reading || !isSameOrDescendantPath(request.path, from)) return;
+      await request.reading;
+    }
+  }, []);
+
   const discardStartedFetches = useCallback(() => {
     oldestUsableFetchSeqRef.current = fetchSeqRef.current + 1;
   }, []);
@@ -289,7 +299,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const selectNode = useCallback((node: FileTreeNode | null) => {
     pendingSelectedPathRef.current = null;
     if (!node?.isDirectory) {
-      requestedKifuPathRef.current = node?.path ?? null;
+      requestedKifuRef.current = node ? { path: node.path, reading: null } : null;
     }
     dispatch({ type: "node_selected", payload: node });
   }, []);
@@ -310,8 +320,6 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         return Err(error);
       }
 
-      requestedKifuPathRef.current = node.path;
-
       const restoreSelectionToActiveKifu = () => {
         if (selectedNodeRef.current?.path !== node.path) return;
 
@@ -321,9 +329,13 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
       dispatch({ type: "kifu_loading" });
 
-      const readRes = await api.readKifu(node);
+      const reading = api.readKifu(node);
+      const request: KifuRequest = { path: node.path, reading };
+      requestedKifuRef.current = request;
+      const readRes = await reading;
+      request.reading = null;
 
-      if (requestedKifuPathRef.current !== node.path) return Ok(undefined);
+      if (requestedKifuRef.current !== request) return Ok(undefined);
 
       if (!readRes.success) {
         restoreSelectionToActiveKifu();
@@ -333,6 +345,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
       try {
         const jkfData = parseKifu(readRes.data, fmt);
+        activeKifuPathRef.current = node.path;
         dispatch({
           type: "kifu_opened",
           payload: {
@@ -414,7 +427,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const discardRecordFile = useCallback(
     (absPath: string, returnTo: string | null): AsyncResult<void, FsError> =>
       whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
-        const requested = requestedKifuPathRef.current;
+        const requested = requestedKifuRef.current?.path ?? null;
         const onBoard =
           requested === absPath || (requested === null && activeKifuPathRef.current === absPath);
         if (onBoard) {
@@ -520,6 +533,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         const renamed = await whilePathMoves(
           node.path,
           async (movedTo): AsyncResult<void, FsError> => {
+            await kifuReadSettled(node.path);
             const res = node.isDirectory
               ? await api.renameDir(node.path, newName)
               : await api.renameFile(node.path, newName);
@@ -557,6 +571,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       discardStartedFetches,
       failOutOfConflict,
       failToNameInput,
+      kifuReadSettled,
       loadFileTree,
       reconcilePathMutation,
       setRootDir,
@@ -569,6 +584,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         const moved = await whilePathMoves(
           node.path,
           async (movedTo): AsyncResult<void, FsError> => {
+            await kifuReadSettled(node.path);
             const res = node.isDirectory
               ? await api.moveDir(node.path, destDir, newName)
               : await api.moveFile(node.path, destDir, newName);
@@ -592,7 +608,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         await loadFileTree(); // async-result-ignored: 取得の失敗は loadFileTree が state に設定する
         return Ok(undefined);
       }),
-    [failWithNotice, reconcilePathMutation, loadFileTree],
+    [failWithNotice, kifuReadSettled, reconcilePathMutation, loadFileTree],
   );
 
   const openContextMenu = useCallback((node: FileTreeNode, x: number, y: number) => {
@@ -765,8 +781,8 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   useEffect(() => {
     if (!rootDir) return;
 
-    if (!isSameOrDescendantPath(requestedKifuPathRef.current, rootDir)) {
-      requestedKifuPathRef.current = null;
+    if (!isSameOrDescendantPath(requestedKifuRef.current?.path, rootDir)) {
+      requestedKifuRef.current = null;
     }
 
     if (!state.activeKifuPath) return;

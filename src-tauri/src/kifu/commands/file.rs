@@ -1,7 +1,7 @@
 //! 棋譜を開く、作成する、インポートする、保存する Tauri コマンド。画面から受け取ったパスと名前の検査を隠蔽する。
 
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use oxshogi::Jkf;
 use serde::{Deserialize, Serialize};
@@ -20,23 +20,38 @@ use ::fs::path::{is_kifu_file, validate_new_name, writes_into_kifu_file};
 ///
 /// `validate_under_root` のエラーに加えて、存在しない場合は `NotFound`、
 /// ファイルではない場合は `InvalidType`、棋譜の拡張子ではない場合は `InvalidExtension`、
-/// 文字コードを判定できない場合は `KifuParseFailed` を返す。
+/// 文字コードを判定できない場合は `KifuParseFailed`、読み取りの処理が異常終了した場合は `Unknown` を返す。
 #[command]
-pub fn read_file<R: Runtime>(app: AppHandle<R>, file_path: String) -> Result<String, FsError> {
-    let path = PathBuf::from(&file_path);
-    validate_under_root(&app, &path)?;
+pub async fn read_file<R: Runtime>(
+    app: AppHandle<R>,
+    file_path: String,
+) -> Result<String, FsError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let check_root = |path: &Path| validate_under_root(&app, path);
+        read(check_root, &file_path)
+    })
+    .await
+    .unwrap_or_else(|e| Err(FsError::new(FsErrorCode::Unknown, e.to_string())))
+}
 
-    let refused = |code, message: &str| Err(FsError::new(code, message).with_path(&file_path));
+fn read(
+    check_root: impl Fn(&Path) -> Result<(), FsError>,
+    file_path: &str,
+) -> Result<String, FsError> {
+    let path = Path::new(file_path);
+    check_root(path)?;
+
+    let refused = |code, message: &str| Err(FsError::new(code, message).with_path(file_path));
     if !path.exists() {
         return refused(FsErrorCode::NotFound, "file does not exist");
     }
     if !path.is_file() {
         return refused(FsErrorCode::InvalidType, "path is not a file");
     }
-    if !is_kifu_file(&path) {
+    if !is_kifu_file(path) {
         return refused(FsErrorCode::InvalidExtension, "not a kifu file");
     }
-    read_text(&path)
+    read_text(path)
 }
 
 /// `parent_dir` に新しい棋譜を作成して、パスを返す。
@@ -269,6 +284,38 @@ mod tests {
             json(Err("x".into())),
             serde_json::json!({ "success": false, "error": "x" })
         );
+    }
+
+    #[test]
+    fn a_refused_read_says_why_and_never_probes_outside_the_workspace() {
+        let dir = temp_dir("read-refused");
+        let kifu = dir.join("a.kif");
+        let text = dir.join("a.txt");
+        fs::write(&kifu, "本文").expect("書けること");
+        fs::write(&text, "本文").expect("書けること");
+        let missing = dir.join("missing.kif");
+        let read_at = |check: fn(&Path) -> Result<(), FsError>, path: &Path| {
+            read(check, &path.to_string_lossy()).map_err(|e| e.code)
+        };
+
+        assert_eq!(read_at(anywhere, &kifu).expect("読めること"), "本文");
+        for (check, path, expected) in [
+            (anywhere as fn(&Path) -> _, &missing, FsErrorCode::NotFound),
+            (anywhere, &dir, FsErrorCode::InvalidType),
+            (anywhere, &text, FsErrorCode::InvalidExtension),
+            (outside, &kifu, FsErrorCode::InvalidPath),
+            (outside, &missing, FsErrorCode::InvalidPath),
+        ] {
+            let code = read_at(check, path).expect_err("読めてしまった");
+            assert_eq!(
+                format!("{code:?}"),
+                format!("{expected:?}"),
+                "{}",
+                path.display()
+            );
+        }
+
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

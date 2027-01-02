@@ -277,6 +277,36 @@ describe("開いている棋譜の移動", () => {
   });
 });
 
+describe("読み取り中の棋譜の名前の変更と移動", () => {
+  it.each([
+    { operation: "rename", run: renameFile },
+    { operation: "move", run: moveFile },
+  ])("$operation は読み取りの完了を待って、新しいパスで開く", async ({ operation, run }) => {
+    const read = deferred<unknown>();
+    readKifu.mockReturnValue(read.promise);
+    run.mockResolvedValue(ok("/ws/b.kif"));
+    render(<App />);
+    await act(async () => {});
+    await act(async () => {
+      screen.getByTestId("open").click();
+    });
+    fetchTree.mockResolvedValue(ok(NEW_TREE));
+
+    await act(async () => {
+      screen.getByTestId(operation).click();
+    });
+    expect(run).not.toHaveBeenCalled();
+
+    await act(async () => {
+      read.resolve(ok("本文"));
+    });
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(shown("active")).toBe("/ws/b.kif");
+    expect(shown("selected")).toBe("/ws/b.kif");
+  });
+});
+
 describe("ツリーから棋譜が消えたとき", () => {
   it("読み直したツリーに無い棋譜は閉じる", async () => {
     await openKifu();

@@ -30,13 +30,12 @@ const ON_THE_MAIN_THREAD: [(&str, &str); 7] = [
     ),
 ];
 
-const NOT_YET_MOVED: [&str; 10] = [
+const NOT_YET_MOVED: [&str; 9] = [
     "save_study_positions",
     "create_directory",
     "delete_file",
     "create_kifu_file",
     "import_kifu_file",
-    "read_file",
     "mv_directory",
     "mv_kifu_file",
     "rename_directory",

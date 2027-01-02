@@ -156,6 +156,24 @@ describe("続けて棋譜を開いたとき", () => {
     expect(shows("selected")).toBe(B_KIFU);
   });
 
+  it.each([
+    { order: "先の読み取りが先に完了する", resolved: [0, 1] },
+    { order: "先の読み取りが後に完了する", resolved: [1, 0] },
+  ])("同じ棋譜を2回開くと、後の読み取りの内容だけを開く: $order", async ({ resolved }) => {
+    const reads: ((result: unknown) => void)[] = [];
+    readKifu.mockImplementation(() => new Promise((resolve) => reads.push(resolve)));
+    await renderTree();
+    await click("open-a");
+    await click("open-a");
+
+    for (const index of resolved) {
+      await act(async () => reads[index](ok(`read-${index}`)));
+    }
+
+    expect(shows("active")).toBe(A_KIFU);
+    expect(parseKifu.mock.calls.map(([content]) => content)).toEqual(["read-1"]);
+  });
+
   it("先にクリックした棋譜の失敗は、後から返っても断りに出さない", async () => {
     const resolveRead = deferReadKifu();
     await renderTree();
