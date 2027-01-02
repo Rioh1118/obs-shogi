@@ -5,6 +5,7 @@ import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
 import type { AnalysisCandidate } from "@/entities/engine";
+import type { EnginePreset } from "@/entities/engine-presets";
 
 const INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
@@ -37,6 +38,8 @@ const saved = {
   bar: null as boolean | null,
   layout: null as string | null,
 };
+const engine = { preset: null as Partial<EnginePreset> | null };
+const mate = { ownsTable: false };
 const setDisplayConfig = vi.fn(async (patch: { analysis_display_mode?: string | null }) => {
   if (patch.analysis_display_mode !== undefined) saved.mode = patch.analysis_display_mode ?? null;
   return { success: true as const, data: undefined };
@@ -45,8 +48,17 @@ const setDisplayConfig = vi.fn(async (patch: { analysis_display_mode?: string | 
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
   const mocked = {
     useMateSearch: () => ({
-      state: { phase: "closed" as const },
-      ownsTable: false,
+      state: mate.ownsTable
+        ? {
+            phase: "searching" as const,
+            stopping: false,
+            sessionId: null,
+            startedAt: 0,
+            sfen: INITIAL_SFEN,
+            candidates: analysis.state.candidates,
+          }
+        : { phase: "closed" as const },
+      ownsTable: mate.ownsTable,
       availability: "unset" as const,
       toggle: async () => {},
       dismiss: () => {},
@@ -79,7 +91,10 @@ vi.mock("@/entities/game", () => {
 });
 vi.mock("@/entities/file-tree", () => ({ useFileTree: () => ({ selectedNode: { id: "f" } }) }));
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({
-  useEnginePresets: () => ({ state: { selectedPresetId: "p" } }),
+  useEnginePresets: () => ({
+    state: { selectedPresetId: "p" },
+    selectedPreset: engine.preset,
+  }),
 }));
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => ({
   useStudyPositions: () => ({ findBySfen: () => null }),
@@ -113,6 +128,8 @@ beforeEach(() => {
   saved.mode = null;
   saved.bar = null;
   saved.layout = null;
+  engine.preset = null;
+  mate.ownsTable = false;
   setDisplayConfig.mockClear();
 });
 
@@ -184,6 +201,30 @@ describe("読み筋の行数", () => {
 
     const body = container.querySelector<HTMLElement>(".analysis-pane__body")!;
     expect(body.classList.contains(WRAPPED)).toBe(wraps);
+  });
+
+  const linesShown = (height: number) => {
+    saved.layout = "wide-board";
+    stubHeight(height);
+    const body = mount().container.querySelector<HTMLElement>(".analysis-pane__body")!;
+    return Number(body.style.getPropertyValue("--pv-lines"));
+  };
+
+  test.each([
+    ["3", 9],
+    ["5", 5],
+    ["8", 3],
+  ])("候補手の数の設定が%s本の場合に、届いた候補手が2本でも%i行にする", (MultiPV, lines) => {
+    engine.preset = { label: "研究用", options: { MultiPV } };
+
+    expect(linesShown(600)).toBe(lines);
+  });
+
+  test("詰み探索の結果を表示している間は、設定ではなく、届いた候補手の数で計算する", () => {
+    engine.preset = { label: "研究用", options: { MultiPV: "8" } };
+    mate.ownsTable = true;
+
+    expect(linesShown(600)).toBe(14);
   });
 
   test("候補手がない間は、折り返す表示にしない", () => {

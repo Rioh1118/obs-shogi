@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { MULTIPV_MAX } from "@/entities/engine-presets";
 import {
+  candidateCountOf,
   engineDefaultLabel,
   engineDefaultOf,
   multiPvMax,
@@ -72,5 +73,30 @@ describe("engineDefaultOf", () => {
   test("初期値が分かれば添える", () => {
     expect(engineDefaultLabel("1024", "MB")).toBe("初期値（1024MB）");
     expect(engineDefaultLabel(null)).toBe("初期値");
+  });
+});
+
+describe("candidateCountOf", () => {
+  const withDefs = (max: number) => ({
+    enginePath: "/e/a",
+    definitions: [{ name: "MultiPV", type: "spin" as const, default: 2, min: 1, max }],
+    definitionsFor: "/e/a",
+    reservedNames: [],
+  });
+  const noDefs = {
+    enginePath: "/e/a",
+    definitions: null,
+    definitionsFor: null,
+    reservedNames: null,
+  };
+
+  test.each([
+    ["プリセットの値", { ...withDefs(500), options: { MultiPV: "3" } }, 3],
+    ["値がない場合は、エンジンの初期値", { ...withDefs(500), options: {} }, 2],
+    ["エンジンの上限を超える値は、上限", { ...withDefs(4), options: { MultiPV: "7" } }, 4],
+    ["アプリの上限を超える値は、上限", { ...noDefs, options: { MultiPV: "20" } }, MULTIPV_MAX],
+    ["値も初期値もない場合は null", { ...noDefs, options: {} }, null],
+  ])("%s", (_, preset, count) => {
+    expect(candidateCountOf(preset)).toBe(count);
   });
 });

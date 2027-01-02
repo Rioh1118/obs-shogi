@@ -1,8 +1,10 @@
 import { useMemo, useRef, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { resolveAnalysisDisplayMode, type AnalysisDisplayMode } from "@/entities/analysis";
 import { useAppConfig, useWorkspaceLayout } from "@/entities/app-config";
+import { useEnginePresets } from "@/entities/engine-presets";
 import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
+import { candidateCountOf } from "@/features/settings/lib/presetOptionValues";
 import { useEngineSfen } from "@/features/trial-board";
 import { Color } from "@/shared/lib/shogi/values";
 import { candidateRowsOf, type CandidateRow } from "@/widgets/analysis-pane/lib/candidateRows";
@@ -24,6 +26,8 @@ const CANDIDATES_VIEW: Record<
   ComponentType<{ rows: readonly CandidateRow[]; meta?: ReactNode }>
 > = { table: CandidateTable, rows: CandidatesSection };
 
+const CANDIDATE_COUNT_IF_UNKNOWN = 5;
+
 function AnalysisPane() {
   const { config } = useAppConfig();
   const { currentSfen, currentTurn } = useGamePosition();
@@ -31,6 +35,7 @@ function AnalysisPane() {
   const isWideBoard = useWorkspaceLayout() === "wide-board";
   const mate = useMateSearch();
   const { candidates, status } = useVisibleCandidates();
+  const { selectedPreset } = useEnginePresets();
 
   const rows = useMemo(
     () =>
@@ -39,7 +44,10 @@ function AnalysisPane() {
   );
 
   const bodyRef = useRef<HTMLElement>(null);
-  const pvLines = usePvLines(bodyRef, rows.length);
+  const expectedCount = mate.ownsTable
+    ? 0
+    : ((selectedPreset && candidateCountOf(selectedPreset)) ?? CANDIDATE_COUNT_IF_UNKNOWN);
+  const pvLines = usePvLines(bodyRef, Math.max(rows.length, expectedCount));
   const wrapsPv = isWideBoard && rows.length > 0 && pvLines > 1;
 
   const Candidates = CANDIDATES_VIEW[resolveAnalysisDisplayMode(config?.analysis_display_mode)];
