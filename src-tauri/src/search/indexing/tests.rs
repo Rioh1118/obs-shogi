@@ -37,6 +37,8 @@ struct Recorder {
     events: Mutex<Vec<(&'static str, Value)>>,
     emitted: Notify,
     fed: Mutex<Vec<(PathBuf, UnboundedSender<ChangedPaths>)>>,
+    /// 最初の `Ready` を発行した時点で、1回だけ呼び出す
+    on_ready: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl EventSink for Recorder {
@@ -47,6 +49,11 @@ impl EventSink for Recorder {
             SearchEvent::IndexWarn(payload) => ("warn", json!(payload)),
             other => panic!("索引の準備が発行しないイベント: {other:?}"),
         };
+        if recorded.1["state"] == "Ready" {
+            if let Some(run) = self.on_ready.lock().take() {
+                run();
+            }
+        }
         self.events.lock().push(recorded);
         self.emitted.notify_one();
     }
@@ -87,6 +94,7 @@ impl Bench {
                 events: Mutex::default(),
                 emitted: Notify::new(),
                 fed: Mutex::default(),
+                on_ready: Mutex::default(),
             }),
             indexer: Indexer::new(store.clone()),
             store,
@@ -120,9 +128,16 @@ impl Bench {
             .map_err(|e| e.to_string())
     }
 
+    /// 開いた直後の走査が完了するまで待つ。全件の構築の後は、構築と走査が、1回ずつ `Ready` を発行する。
     async fn open_until_ready(&self) -> u32 {
         let total = self.open(&self.root()).await.expect("開けない");
-        self.until_state("Ready").await;
+        self.until(|| {
+            let states = self.of("state");
+            let count = |name: &str| states.iter().filter(|s| s["state"] == name).count();
+            let expected = 1 + count("Building").min(1);
+            (count("Ready") >= expected).then_some(())
+        })
+        .await;
         total
     }
 
@@ -280,6 +295,24 @@ async fn a_restored_index_takes_in_what_changed_while_the_app_was_closed() {
     assert!(bench.store.snapshot().is_ready());
     assert_eq!(bench.hits(AFTER_76FU), ["same.kif"]);
     assert_eq!(bench.hits(AFTER_26FU), ["changed.kif", "new.kif"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kifu_changed_during_the_build_is_taken_in_without_another_change() {
+    let bench = Bench::new("open-build-change");
+    let a = bench.write("a.kif", &kif("７六歩(77)"));
+    let rewritten = format!("{}*指した\n", kif("２六歩(27)"));
+    *bench.host.on_ready.lock() = Some(Box::new(move || {
+        fs::write(a, rewritten).expect("書けない");
+    }));
+
+    bench.open_until_ready().await;
+
+    assert_eq!(bench.hits(AFTER_26FU), ["a.kif"]);
+    assert!(
+        bench.hits(AFTER_76FU).is_empty(),
+        "構築の間に変更した棋譜の、前の局面が残った"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
