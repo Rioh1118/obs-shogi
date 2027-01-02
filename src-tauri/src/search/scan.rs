@@ -155,8 +155,9 @@ pub fn scan(root: &Path) -> Result<Scan, ScanError> {
 
 fn is_ignored(entry: &DirEntry) -> bool {
     let name = entry.file_name();
-    (entry.depth() > 0 && is_os_bookkeeping(name))
-        || (entry.file_type().is_dir() && IGNORED_DIRS.iter().any(|ignored| name == *ignored))
+    entry.depth() > 0
+        && (is_os_bookkeeping(name)
+            || (entry.file_type().is_dir() && IGNORED_DIRS.iter().any(|ignored| name == *ignored)))
 }
 
 #[cfg(test)]
@@ -180,6 +181,23 @@ mod tests {
             found(&[], true).is_partial(),
             "場所の分からない失敗を見落としている"
         );
+    }
+
+    #[test]
+    fn a_workspace_named_like_an_ignored_folder_is_scanned() {
+        let dir = temp_dir("scan-root-name");
+        for ignored in IGNORED_DIRS {
+            let root = dir.join(ignored);
+            fs::create_dir_all(&root).expect("作れない");
+            fs::write(root.join("a.kif"), b"x").expect("書けない");
+
+            assert_eq!(
+                scan(&root).expect("走査できない").files.len(),
+                1,
+                "{ignored}"
+            );
+        }
+        fs::remove_dir_all(dir).ok();
     }
 
     #[test]
