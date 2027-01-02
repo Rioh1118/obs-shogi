@@ -133,6 +133,8 @@ describe("プリセットのファイルで起きたことを届ける橋", () =
 
     const req = banner();
     expect(req.title).toContain("別の場所で変更されました");
+    expect(req.body).toContain("もう一度操作してください");
+    expect(req.body).toContain("読み込んだ後も残ります");
     await act(async () => {
       await req.actions[0].run();
     });
