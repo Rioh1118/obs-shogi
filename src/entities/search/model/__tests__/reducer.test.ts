@@ -70,6 +70,16 @@ describe("索引の状態", () => {
     const payload = indexPayload({ totalFiles: 5 });
     expect(reducer(progressed, { type: "index_state", payload }).index.doneFiles).toBe(5);
   });
+
+  it("準備完了の後に更新が始まったら、処理済みの数を0から数える", () => {
+    const ready = reducer(initialState, {
+      type: "index_state",
+      payload: indexPayload({ state: "Ready", totalFiles: 1000 }),
+    });
+
+    const payload = indexPayload({ state: "Updating", dirtyCount: 1, totalFiles: 1000 });
+    expect(reducer(ready, { type: "index_state", payload }).index.doneFiles).toBe(0);
+  });
 });
 
 describe("索引の進捗", () => {
