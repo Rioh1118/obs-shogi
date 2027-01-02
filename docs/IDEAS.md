@@ -158,3 +158,5 @@
 - 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）
 - テスト `a_process_that_exits_on_its_own_is_not_waited_for`（`src-tauri/src/engine/process.rs`）が、全部のテストを並行して実行した場合に、上限の300ミリ秒を数ミリ秒超えて不合格になることがある。1つだけで実行した6回は、0.12秒から0.24秒で合格した。コンピューターの負荷に依存しない判定に変更する
 - 選択欄（`src/shared/ui/Form/Select.tsx`）の一覧を開いたまま Esc キーを押すと、一覧ではなく、選択欄を配置したモーダルまたはパネルが閉じて、入力した内容を失う。保存先の入力欄（`FolderField`）は、一覧だけを閉じる
+- 棋譜を編集した直後に別の棋譜を開いて、保存が完了する前に元の棋譜に戻ると、保存前の内容を読み込む場合がある（`src/entities/file-tree/model/provider.tsx` の `openKifuNode`）。次の編集を保存すると、前の編集が失われる。読み込みが保存の完了を待たないためである。コードを読んで確認した。再現していない
+- 棋譜を保存するコマンド `write_kifu_to_file`（`src-tauri/src/kifu/commands/file.rs`）が、`async` の関数の中で、`spawn_blocking` を使用しないでファイルに書き込む。応答しないドライブでは、非同期ランタイムのスレッドが停止する。`read_kifu_headers`、`workspace/commands/tree.rs`、`workspace/commands/entry.rs` のパスの検査も同じである

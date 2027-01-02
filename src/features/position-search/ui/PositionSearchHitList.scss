@@ -19,6 +19,7 @@
 }
 
 .pos-search__listVirtual {
+  container: pos-hits / inline-size;
   flex: 1;
   min-height: 0;
 

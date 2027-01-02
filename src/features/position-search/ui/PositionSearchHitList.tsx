@@ -1,20 +1,19 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { List, useDynamicRowHeight } from "react-window";
 import { useAppConfig } from "@/entities/app-config";
 import { useLoadedKifuPath } from "@/entities/game";
 import type { IndexHealth, PositionHit } from "@/entities/search";
 import { noHitMessage } from "@/features/position-search/lib/searchWords";
-import type { Continuation } from "@/features/position-search/model/useContinuation";
+import { KifuCache } from "@/features/position-search/model/kifuCache";
 import { useFollowActiveRow } from "@/features/position-search/model/useFollowActiveRow";
 import { PositionHitItem, type HitRowProps } from "@/features/position-search/ui/PositionHitItem";
 import "@/features/position-search/ui/PositionSearchHitList.scss";
 
-const DEFAULT_ROW_HEIGHT = 56;
+const DEFAULT_ROW_HEIGHT = 80;
 
 type HitsProps = {
   hits: PositionHit[];
   activeIndex: number;
-  continuation: Continuation;
   onActiveIndexChange: (next: number) => void;
   onAccept: (hit: PositionHit) => void;
   resolveAbsPath: (hit: PositionHit) => string | null;
@@ -23,11 +22,11 @@ type HitsProps = {
 function VirtualHits({
   hits,
   activeIndex,
-  continuation,
+  kifuCache,
   onActiveIndexChange,
   onAccept,
   resolveAbsPath,
-}: HitsProps) {
+}: HitsProps & { kifuCache: KifuCache }) {
   const { config } = useAppConfig();
   const rootDir = config?.root_dir ?? null;
   const loadedAbsPath = useLoadedKifuPath();
@@ -42,7 +41,7 @@ function VirtualHits({
       loadedAbsPath,
       rootDir,
       resolveAbsPath,
-      continuation,
+      kifuCache,
       onSelect: onActiveIndexChange,
       onAccept,
     }),
@@ -52,7 +51,7 @@ function VirtualHits({
       loadedAbsPath,
       rootDir,
       resolveAbsPath,
-      continuation,
+      kifuCache,
       onActiveIndexChange,
       onAccept,
     ],
@@ -93,7 +92,9 @@ export default function PositionSearchHitList({
   sessionStale,
   ...hitsProps
 }: Props) {
-  if (hitsProps.hits.length > 0) return <VirtualHits {...hitsProps} />;
+  const [kifuCache] = useState(() => new KifuCache());
+
+  if (hitsProps.hits.length > 0) return <VirtualHits {...hitsProps} kifuCache={kifuCache} />;
 
   const { title, detail } = noHitMessage({
     hasQuery,

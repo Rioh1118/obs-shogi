@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { RowComponentProps } from "react-window";
 import type { PositionHit } from "@/entities/search";
-import type { Continuation } from "@/features/position-search/model/useContinuation";
+import type { KifuCache } from "@/features/position-search/model/kifuCache";
 import PositionSearchContinuation from "@/features/position-search/ui/PositionSearchContinuation";
 import { getBaseName, getParentPath, toRelPath } from "@/shared/lib/path";
 import { mayTakeFocus } from "@/shared/ui/side-panel/focusInPanel";
@@ -16,8 +16,8 @@ export type HitRowProps = {
   loadedAbsPath: string | null;
   rootDir: string | null;
   resolveAbsPath: (hit: PositionHit) => string | null;
-  /** 選択しているヒットの続きの指し手 */
-  continuation: Continuation;
+  /** 続きの指し手を読み込んだ棋譜 */
+  kifuCache: KifuCache;
   onSelect: (index: number) => void;
   onAccept: (hit: PositionHit) => void;
 };
@@ -63,7 +63,7 @@ export function PositionHitItem({
   loadedAbsPath,
   rootDir,
   resolveAbsPath,
-  continuation,
+  kifuCache,
   onSelect,
   onAccept,
 }: RowComponentProps<HitRowProps>) {
@@ -110,9 +110,9 @@ export function PositionHitItem({
           <SoftBreakText text={folderOf(relPath)} />
         </span>
       )}
-      {isActive && (
+      {absPath && (
         <span className="pos-hit__next">
-          <PositionSearchContinuation continuation={continuation} />
+          <PositionSearchContinuation cache={kifuCache} hit={hit} absPath={absPath} />
         </span>
       )}
     </button>

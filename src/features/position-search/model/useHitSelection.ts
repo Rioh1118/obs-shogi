@@ -8,15 +8,12 @@ type Selection = {
   /** 利用者が選択したヒット。選択していない場合は `null` */
   hit: PositionHit | null;
   refused: { key: string; reason: RefusalReason } | null;
-  /** 直前に選択を移動した向き */
-  direction: 1 | -1;
 };
 
 const nothingSelected = (queryKey: string | null): Selection => ({
   queryKey,
   hit: null,
   refused: null,
-  direction: 1,
 });
 
 /**
@@ -31,7 +28,7 @@ export function useHitSelection(hits: PositionHit[], queryKey: string | null) {
     setSelection(nothingSelected(queryKey));
   }
 
-  const { hit: selectedHit, refused, direction } = selection;
+  const { hit: selectedHit, refused } = selection;
   const activeIndex = useMemo(
     () => (selectedHit === null ? 0 : Math.max(0, hits.indexOf(selectedHit))),
     [hits, selectedHit],
@@ -40,13 +37,9 @@ export function useHitSelection(hits: PositionHit[], queryKey: string | null) {
 
   const selectIndex = useCallback(
     (next: number) => {
-      setSelection((prev) => ({
-        ...prev,
-        hit: hits[next] ?? null,
-        direction: next === activeIndex ? prev.direction : next > activeIndex ? 1 : -1,
-      }));
+      setSelection((prev) => ({ ...prev, hit: hits[next] ?? null }));
     },
-    [hits, activeIndex],
+    [hits],
   );
 
   /** 端では停止する */
@@ -62,8 +55,6 @@ export function useHitSelection(hits: PositionHit[], queryKey: string | null) {
   return {
     activeIndex,
     activeHit,
-    /** 次に選択する可能性が高いヒット */
-    nextHit: hits[activeIndex + direction] ?? null,
     /** 選択しているヒットを開けなかった理由 */
     refusal: activeHit && refused?.key === hitKey(activeHit) ? refused.reason : null,
     selectIndex,

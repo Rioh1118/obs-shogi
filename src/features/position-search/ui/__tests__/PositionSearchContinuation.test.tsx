@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import type { PositionHit } from "@/entities/search";
 
@@ -39,25 +40,35 @@ vi.mock("@/entities/kifu/lib/advanceWithPlan", () => ({
 
 const { default: PositionSearchContinuation } =
   await import("@/features/position-search/ui/PositionSearchContinuation");
-const { useContinuation } = await import("@/features/position-search/model/useContinuation");
+const { KifuCache } = await import("@/features/position-search/model/kifuCache");
 
 function Reader({
-  activeHit,
-  prefetchAbsPath,
+  hits,
   resolveAbsPath,
 }: {
-  activeHit: PositionHit | null;
-  prefetchAbsPath: string | null;
+  hits: PositionHit[];
   resolveAbsPath: (h: PositionHit) => string | null;
 }) {
-  const abs = activeHit && resolveAbsPath(activeHit);
+  const [cache] = useState(() => new KifuCache());
+  return hits.map((hit, row) => {
+    const abs = resolveAbsPath(hit);
+    return abs && <PositionSearchContinuation key={row} cache={cache} hit={hit} absPath={abs} />;
+  });
+}
+
+function CommittedText({ hit, texts }: { hit: PositionHit; texts: string[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    texts.push(ref.current?.textContent ?? "");
+  });
   return (
-    <PositionSearchContinuation
-      continuation={useContinuation(activeHit, abs, prefetchAbsPath, 5)}
-    />
+    <div ref={ref}>
+      <Reader hits={[hit]} resolveAbsPath={absOf} />
+    </div>
   );
 }
 
+const BEFORE_DEBOUNCE_MS = 100;
 const PAST_DEBOUNCE_MS = 200;
 
 function hitAt(fileId: number): PositionHit {
@@ -71,32 +82,13 @@ const absOf = (hit: PositionHit) => `/root/${hit.occ.fileId}.kif`;
 
 const freshResolver = () => absOf;
 
-function view(
-  activeHit: PositionHit | null,
-  resolveAbsPath: (h: PositionHit) => string | null,
-  prefetchHit: PositionHit | null = null,
-) {
-  return (
-    <Reader
-      activeHit={activeHit}
-      prefetchAbsPath={prefetchHit ? absOf(prefetchHit) : null}
-      resolveAbsPath={resolveAbsPath}
-    />
-  );
+function view(hit: PositionHit | null, resolveAbsPath: (h: PositionHit) => string | null) {
+  return <Reader hits={hit ? [hit] : []} resolveAbsPath={resolveAbsPath} />;
 }
-
-const BEFORE_PREFETCH_MS = 200;
-const PAST_PREFETCH_MS = 400;
 
 async function settle() {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(PAST_DEBOUNCE_MS);
-  });
-}
-
-async function advance(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
   });
 }
 
@@ -190,7 +182,7 @@ describe("矢印で駆け抜けたとき", () => {
   });
 });
 
-describe("選択が外れたとき", () => {
+describe("行が一覧からなくなったとき", () => {
   test("読みの解決前に行き先が消えたら、その結果は画面へ出さない", async () => {
     let settleRead!: (v: unknown) => void;
     readText.mockImplementation(() => new Promise((resolve) => (settleRead = resolve)));
@@ -211,68 +203,57 @@ describe("選択が外れたとき", () => {
     });
 
     expect(buildPlayer).not.toHaveBeenCalled();
-    expect(v.container.textContent).toContain("続きの手はありません");
+    expect(v.container.textContent).toBe("");
+  });
+
+  test("待っている間になくなった行の棋譜は読まない", async () => {
+    let v!: ReturnType<typeof render>;
+    await act(async () => {
+      v = render(view(HIT, freshResolver()));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(BEFORE_DEBOUNCE_MS);
+    });
+    await act(async () => {
+      v.rerender(view(null, freshResolver()));
+    });
+    await settle();
+
+    expect(readText).not.toHaveBeenCalled();
   });
 });
 
-describe("次の1行の先読み", () => {
-  test("落ち着いたら、次に選ばれそうな1行を読んでおく", async () => {
-    await act(async () => {
-      render(view(HIT, freshResolver(), OTHER));
-    });
-
+describe("複数の行を表示しているとき", () => {
+  test("全部の行の棋譜を読んで、どの行にも続きの手を出す", async () => {
+    const v = render(<Reader hits={[HIT, OTHER, hitAt(3)]} resolveAbsPath={absOf} />);
     await settle();
-    expect(readPaths()).toEqual(["/root/1.kif"]);
 
-    await advance(PAST_PREFETCH_MS);
-
-    expect(readPaths()).toEqual(["/root/1.kif", "/root/2.kif"]);
+    expect(readPaths()).toEqual(["/root/1.kif", "/root/2.kif", "/root/3.kif"]);
+    const rows = [...v.container.querySelectorAll(".pos-search-cont")];
+    expect(rows.map((row) => row.textContent?.startsWith("☗７六歩"))).toEqual([true, true, true]);
   });
 
-  test("先読みしてあった行へ移ると、待たずに出る", async () => {
-    let v!: ReturnType<typeof render>;
-    await act(async () => {
-      v = render(view(HIT, freshResolver(), OTHER));
-    });
+  test("同じ棋譜の行が並んでいても、棋譜を読むのは1回だけ", async () => {
+    const later = { ...HIT, cursor: { tesuu: 9, forkPointers: [] } };
+    render(<Reader hits={[HIT, later]} resolveAbsPath={absOf} />);
     await settle();
-    await advance(PAST_PREFETCH_MS);
-    buildPlayer.mockReset();
-
-    await act(async () => {
-      v.rerender(view(OTHER, freshResolver(), hitAt(3)));
-    });
-    await advance(1);
-
-    expect(buildPlayer).toHaveBeenCalledTimes(1);
-  });
-
-  test("矢印で駆け抜けている間は先読みしない", async () => {
-    let v!: ReturnType<typeof render>;
-    await act(async () => {
-      v = render(view(hitAt(0), freshResolver(), hitAt(1)));
-    });
-
-    for (let i = 1; i <= 10; i++) {
-      await act(async () => {
-        v.rerender(view(hitAt(i), freshResolver(), hitAt(i + 1)));
-      });
-      await advance(33);
-    }
-
-    expect(readPaths()).toEqual([]);
-
-    await advance(PAST_PREFETCH_MS);
-    expect(readPaths()).toEqual(["/root/10.kif", "/root/11.kif"]);
-  });
-
-  test("選んでいる行より先に先読みが走らない", async () => {
-    await act(async () => {
-      render(view(HIT, freshResolver(), OTHER));
-    });
-
-    await advance(BEFORE_PREFETCH_MS);
 
     expect(readPaths()).toEqual(["/root/1.kif"]);
+    expect(buildPlayer).toHaveBeenCalledTimes(2);
+  });
+
+  test("1つの棋譜を読めなくても、他の行には続きの手を出す", async () => {
+    readText.mockImplementation(async (abs: string) =>
+      abs === "/root/1.kif"
+        ? { success: false, error: { code: "permission_denied" } }
+        : { success: true, data: "kif text" },
+    );
+    const v = render(<Reader hits={[HIT, OTHER]} resolveAbsPath={absOf} />);
+    await settle();
+
+    const rows = [...v.container.querySelectorAll(".pos-search-cont")];
+    expect(rows[0].textContent).toContain("棋譜を読み込めませんでした");
+    expect(rows[1].textContent).toContain("☗７六歩");
   });
 });
 
@@ -426,6 +407,17 @@ describe("読み込みの表示", () => {
     v.rerender(view(OTHER, absOf));
     expect(v.container.textContent).toContain("読み込み中…");
     expect(v.container.textContent).not.toContain("☗７六歩");
+  });
+
+  test("別の行へ移った直後のコミットにも、前の行の手を残さない", async () => {
+    const texts: string[] = [];
+    const v = render(<CommittedText hit={HIT} texts={texts} />);
+    await settle();
+    expect(v.container.textContent).toContain("☗７六歩");
+
+    texts.length = 0;
+    v.rerender(<CommittedText hit={OTHER} texts={texts} />);
+    expect(texts).toEqual(["読み込み中…"]);
   });
 
   test("移った後に、前の行の棋譜を読めなかったと届いても、出さない", async () => {

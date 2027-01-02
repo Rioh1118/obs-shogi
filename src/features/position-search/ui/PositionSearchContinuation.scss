@@ -1,12 +1,17 @@
 @use "@/index.scss" as index;
 
 .pos-search-cont {
-  min-height: index.$line-body;
+  $reserved-lines: 2;
+  $reserved-lines-wide: 1;
+
+  min-height: calc(#{$reserved-lines} * 1em * #{index.$line-body});
   display: flex;
   flex-wrap: wrap;
   gap: 0 index.$space-2;
-  background: index.$surface-selected;
-  color: index.$color-text-primary;
+
+  @container pos-hits (min-width: 34rem) {
+    min-height: calc(#{$reserved-lines-wide} * 1em * #{index.$line-body});
+  }
 
   > span {
     white-space: nowrap;
