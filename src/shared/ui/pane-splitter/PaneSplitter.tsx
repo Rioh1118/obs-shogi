@@ -11,10 +11,16 @@ import "@/shared/ui/pane-splitter/PaneSplitter.scss";
 
 const KEY_STEP = 16;
 
-type Edge = "right" | "top";
+type Edge = "right" | "top" | "bottom";
+
+const GROW_AND_SHRINK_KEYS: Record<Edge, readonly [grow: string, shrink: string]> = {
+  right: ["ArrowRight", "ArrowLeft"],
+  top: ["ArrowUp", "ArrowDown"],
+  bottom: ["ArrowDown", "ArrowUp"],
+};
 
 function keyDirection(edge: Edge, key: string): -1 | 0 | 1 {
-  const [grow, shrink] = edge === "right" ? ["ArrowRight", "ArrowLeft"] : ["ArrowUp", "ArrowDown"];
+  const [grow, shrink] = GROW_AND_SHRINK_KEYS[edge];
   if (key === grow) return 1;
   if (key === shrink) return -1;
   return 0;
@@ -46,7 +52,10 @@ export function PaneSplitter({ edge, label, paneRef, onResize, onReset, classNam
     if (!rect) return 0;
     return edge === "right" ? rect.width : rect.height;
   };
-  const pointerOf = (e: PointerEvent) => (edge === "right" ? e.clientX : -e.clientY);
+  const pointerOf = (e: PointerEvent) => {
+    if (edge === "right") return e.clientX;
+    return edge === "bottom" ? e.clientY : -e.clientY;
+  };
   const settleToRendered = () => onResize(measure());
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {

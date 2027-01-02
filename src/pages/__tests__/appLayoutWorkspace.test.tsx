@@ -232,5 +232,18 @@ test("盤を広くする配置では、駒台を1列にして、手の移動と�
   expect(within(boardPane).getByTestId("controls").textContent).toBe("局面の操作");
   expect(screen.getAllByTestId("controls")).toHaveLength(1);
   expect(screen.getByText("先手の駒台").dataset.form).toBe("strip");
-  expect(screen.queryByRole("separator", { name: "ドックの高さ" })).toBeNull();
+});
+
+test("盤を広くする配置では、ドックの下の境界を下へ動かすと高くなり、標準の配置の高さは変わらない", () => {
+  config.current = { workspace_layout: "wide-board" };
+  const root = mount();
+
+  const edge = screen.getByRole("separator", { name: "ドックの高さ" });
+  fireEvent.pointerDown(edge, { button: 0, pointerId: 1, clientY: 300 });
+  fireEvent.pointerMove(edge, { pointerId: 1, clientY: 390 });
+  expect(root.style.getPropertyValue("--wide-dock-h-set")).toBe("90px");
+  expect(root.style.getPropertyValue("--dock-h-set")).toBe("");
+
+  fireEvent.doubleClick(edge);
+  expect(root.style.getPropertyValue("--wide-dock-h-set")).toBe("");
 });

@@ -6,7 +6,7 @@ import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 
 afterEach(cleanup);
 
-function mount(edge: "right" | "top", { width = 200, height = 300 } = {}) {
+function mount(edge: "right" | "top" | "bottom", { width = 200, height = 300 } = {}) {
   const onResize = vi.fn();
   const onReset = vi.fn();
   const paneRef = createRef<HTMLElement>();
@@ -45,6 +45,15 @@ describe("ドラッグ", () => {
 
     fireEvent.pointerDown(splitter, { button: 0, pointerId: 1, clientY: 500 });
     fireEvent.pointerMove(splitter, { pointerId: 1, clientY: 440 });
+
+    expect(onResize).toHaveBeenLastCalledWith(360);
+  });
+
+  test("下の辺は、下へ動いた分だけ高くする", () => {
+    const { splitter, onResize } = mount("bottom", { height: 300 });
+
+    fireEvent.pointerDown(splitter, { button: 0, pointerId: 1, clientY: 500 });
+    fireEvent.pointerMove(splitter, { pointerId: 1, clientY: 560 });
 
     expect(onResize).toHaveBeenLastCalledWith(360);
   });
@@ -144,6 +153,8 @@ describe("矢印キー", () => {
     ["right", "ArrowLeft", 184],
     ["top", "ArrowUp", 316],
     ["top", "ArrowDown", 284],
+    ["bottom", "ArrowDown", 316],
+    ["bottom", "ArrowUp", 284],
   ] as const)("%s の辺で %s は %i にする", (edge, key, expected) => {
     const { splitter, onResize } = mount(edge, { width: 200, height: 300 });
 

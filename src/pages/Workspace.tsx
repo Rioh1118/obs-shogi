@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import "@/pages/Workspace.scss";
-import { useWorkspaceLayout } from "@/entities/app-config";
+import { useWorkspaceLayout, type WorkspaceLayout } from "@/entities/app-config";
 import { BoardPreviewScope, useGame } from "@/entities/game";
 import DockActions from "@/pages/DockActions";
 import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
@@ -50,15 +50,16 @@ function MoveList({ kifu, trial }: { kifu: ReactNode; trial: ReactNode }) {
  *
  * 配置を切り替えてもコンポーネントの状態を維持するために、2つの配置で同じ構造の要素を使用する。
  */
-export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
+export function Workspace({ dockHeights }: { dockHeights: Record<WorkspaceLayout, PaneLength> }) {
   const dockRef = useRef<HTMLElement>(null);
   const kifuPaneRef = useRef<HTMLElement>(null);
-  const isWideBoard = useWorkspaceLayout() === "wide-board";
+  const layout = useWorkspaceLayout();
+  const isWideBoard = layout === "wide-board";
   useNoticeAnchor(isWideBoard ? kifuPaneRef : dockRef, { kind: "workspace" });
   const handForm = isWideBoard ? "strip" : "stand";
 
   return (
-    <HoldableRegion className={`workspace workspace--${isWideBoard ? "wide-board" : "standard"}`}>
+    <HoldableRegion className={`workspace workspace--${layout}`}>
       <section className="workspace__boardPane">
         <KifuPaneBoundary label={BOUNDARY_LABELS.board}>
           <BoardPreviewScope>
@@ -84,16 +85,14 @@ export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
       <section className="workspace__dock" ref={dockRef}>
         <Dock views={DOCK_VIEWS_BINDINGS} actions={DockActions} />
       </section>
-      {!isWideBoard && (
-        <PaneSplitter
-          edge="top"
-          label="ドックの高さ"
-          paneRef={dockRef}
-          onResize={dockHeight.set}
-          onReset={dockHeight.reset}
-          className="workspace__dock-splitter"
-        />
-      )}
+      <PaneSplitter
+        edge={isWideBoard ? "bottom" : "top"}
+        label="ドックの高さ"
+        paneRef={dockRef}
+        onResize={dockHeights[layout].set}
+        onReset={dockHeights[layout].reset}
+        className="workspace__dock-splitter"
+      />
     </HoldableRegion>
   );
 }

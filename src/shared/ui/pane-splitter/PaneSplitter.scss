@@ -42,7 +42,8 @@
     }
   }
 
-  &--top {
+  &--top,
+  &--bottom {
     left: 0;
     right: 0;
     height: index.$space-2;

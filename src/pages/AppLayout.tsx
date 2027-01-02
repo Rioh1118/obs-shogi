@@ -55,7 +55,10 @@ function AppLayout() {
   const sidebarSlotRef = useRef<HTMLElement>(null);
 
   const sidebarWidth = paneLengthIn(rootRef, "--sidebar-w-set");
-  const dockHeight = paneLengthIn(rootRef, "--dock-h-set");
+  const dockHeights = {
+    standard: paneLengthIn(rootRef, "--dock-h-set"),
+    "wide-board": paneLengthIn(rootRef, "--wide-dock-h-set"),
+  };
 
   const toggleSidebar = () => setIsSidebarOpen((v) => !v);
 
@@ -89,7 +92,7 @@ function AppLayout() {
         <main className="app-layout__main">
           <KifuSwitch
             empty={<EmptyWorkspace />}
-            workspace={<Workspace dockHeight={dockHeight} />}
+            workspace={<Workspace dockHeights={dockHeights} />}
           />
           <WorkspacePanels />
         </main>

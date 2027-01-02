@@ -218,6 +218,40 @@ const dragEdges = (toward) => async (page) => {
   await settle(page);
 };
 
+const dragWideDock = (toward) => async (page) => {
+  const box = await page.getByRole('separator', { name: 'ドックの高さ' }).boundingBox();
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, toward === 'far' ? page.viewportSize().height - 2 : 2, { steps: 8 });
+  await page.mouse.up();
+  await settle(page);
+};
+
+const expectRowsInside = (rows, list, least, message) => async (page) => {
+  const count = await page.locator(list).evaluate((el, selector) => {
+    const view = el.getBoundingClientRect();
+    return [...el.querySelectorAll(selector)].filter((row) => {
+      const rect = row.getBoundingClientRect();
+      return rect.top >= view.top - 0.5 && rect.bottom <= view.bottom + 0.5;
+    }).length;
+  }, rows);
+  if (count < least) throw new Error(`${message}（${count}行）`);
+};
+
+const growDockByKeys = (presses) => async (page) => {
+  await page.getByRole('separator', { name: 'ドックの高さ' }).focus();
+  for (let i = 0; i < presses; i += 1) await page.keyboard.press('ArrowDown');
+  await settle(page);
+  if ((await page.locator('.analysis-pane__body--pv-wrapped').count()) === 0) throw new Error('ドックを高くしても、読み筋の行数が増えない');
+  await expectRowsInside('.candidate-table__row', '.candidate-table', 5, '読み筋の行数が増えると、候補手が全部見えない')(page);
+};
+
+const expectNoFocusRing = async (page) => {
+  const outline = await page.getByRole('separator', { name: 'ドックの高さ' }).evaluate((el) => getComputedStyle(el).outlineStyle);
+  if (outline !== 'none') throw new Error('ドラッグした境界に、フォーカスのリングを表示している');
+};
+
 const SELECT_SCENARIOS = [
   ['game-start-position', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-black', '対局を始める', modal('game-start'), 'normal'],
@@ -350,6 +384,12 @@ export const SCENARIOS = [
   { id: 'wide-trial-rearrange', screen: 'メイン（盤を広くする）', state: '検討盤（局面を編集する・二歩）', fixture: 'normalWideBoard', url: APP, steps: rearrangeScene },
   { id: 'wide-long', screen: 'メイン（盤を広くする）', state: '長い文字', fixture: 'longWideBoard', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'wide-rows', screen: 'メイン（盤を広くする）', state: '行と評価値バー', fixture: 'rowsWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
+  { id: 'wide-dock-tallest', screen: 'メイン（盤を広くする）', state: 'ドックを最大まで高くする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, dragWideDock('far'), expectRowsInside('.kifu-row--active', '.kifu__list', 1, 'ドックを最大の高さにすると、現在の手が見えない'), expectRowsInside('.candidate-table__row', '.candidate-table', 5, 'ドックを最大の高さにしても、候補手が全部見えない')) },
+  { id: 'wide-dock-shortest', screen: 'メイン（盤を広くする）', state: 'ドックを最小まで低くする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, dragWideDock('near'), expectRowsInside('.candidate-table__row', '.candidate-table', 3, 'ドックを最小の高さにすると、候補手が3行見えない')) },
+  { id: 'wide-dock-tallest-notice', screen: 'メイン（盤を広くする）', state: '通知のバー・ドックを最大まで高くする', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), dragWideDock('far'), expectRowsInside('.kifu-row--active', '.kifu__list', 1, '通知のバーを表示すると、現在の手が見えない')) },
+  { id: 'wide-dock-keys', screen: 'メイン（盤を広くする）', state: '矢印キーで、読み筋の行数が増える高さにする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, growDockByKeys(5), growDockByKeys(5)) },
+  { id: 'wide-dock-focus', screen: 'メイン（盤を広くする）', state: '手を移動してから境界をドラッグする', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, (page) => page.keyboard.press('ArrowRight'), dragWideDock('far'), expectNoFocusRing) },
+  { id: 'wide-dock-shortest-book', screen: 'メイン（盤を広くする）', state: '定跡のタブ・ドックを最小まで低くする', fixture: 'bookTabLongWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openRecentBook, showDockTab('定跡'), dragWideDock('near'), expectRowsInside('tbody tr', '.book-table', 1, 'ドックを最小の高さにすると、定跡の指し手が1行も見えない')) },
   { id: 'wide-clock', screen: 'メイン（盤を広くする）', state: '対局中', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO } }) },
   { id: 'wide-clock-long', screen: 'メイン（盤を広くする）', state: '対局中・1時間以上と秒読み', fixture: 'gameOnBoardWideBoard', url: APP, steps: clockScene({ black: { mainMs: 5320000, byoyomiMs: BYO }, white: { mainMs: 7200000, byoyomiMs: BYO }, run: { main: 5320000, byoyomi: BYO } }) },
   { id: 'wide-clock-elsewhere', screen: 'メイン（盤を広くする）', state: '対局中・別の棋譜を表示', fixture: 'gameOnBoardWideBoard', url: APP, steps: then(clockScene({ black: { mainMs: 5320000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 5320000, byoyomi: BYO } }), open(['角換わり.kif'], 5)) },
