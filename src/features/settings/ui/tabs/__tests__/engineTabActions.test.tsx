@@ -19,6 +19,8 @@ const world = vi.hoisted(() => ({
   createPreset: vi.fn<() => Promise<{ id: string } | null>>(async () => null),
   duplicatePreset: vi.fn(async () => null),
   deletePreset: vi.fn(async () => true),
+  /** 編集のパネルに、保存していない変更があるプリセットの名前 */
+  unsaved: null as string | null,
 }));
 
 vi.mock("@/features/settings/model/useEngineFolder", () => {
@@ -48,17 +50,18 @@ vi.mock(
     }) satisfies typeof import("@/entities/engine-presets/model/useEnginePresets"),
 );
 
-vi.mock(
-  "@/features/settings/ui/engine-preset-dialog/PresetEditPanel",
-  () =>
-    ({
-      PresetEditPanel: ({ presetId, onClose }: { presetId: string; onClose: () => void }) => (
-        <button onClick={onClose}>{`編集中:${presetId}`}</button>
-      ),
-    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel"),
-);
+vi.mock("@/features/settings/ui/engine-preset-dialog/PresetEditPanel", async () => {
+  const { useUnsavedPreset } = await import("@/features/settings/model/settingsLeave");
+  return {
+    PresetEditPanel: ({ presetId, onClose }: { presetId: string; onClose: () => void }) => {
+      useUnsavedPreset(world.unsaved);
+      return <button onClick={onClose}>{`編集中:${presetId}`}</button>;
+    },
+  } satisfies typeof import("@/features/settings/ui/engine-preset-dialog/PresetEditPanel");
+});
 
 const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
+const { SettingsLeaveProvider } = await import("@/features/settings/ui/SettingsLeaveProvider");
 
 function preset(id: string, label: string, patch: Partial<EnginePreset> = {}): EnginePreset {
   return {
@@ -93,6 +96,7 @@ beforeEach(() => {
   world.state.presets = [preset("a", "甲"), preset("b", "乙")];
   world.state.selectedPresetId = null;
   world.state.writable = true;
+  world.unsaved = null;
   world.reload.mockClear();
   world.selectPreset.mockClear();
   world.createPreset.mockClear();
@@ -191,6 +195,22 @@ describe("上の操作", () => {
 
     expect(world.createPreset).toHaveBeenCalledWith({ label: "新規プリセット" });
     expect(await screen.findByRole("button", { name: "編集中:b" })).toBeTruthy();
+  });
+
+  test("保存していない変更がある間の「追加」は、確認を1回だけ表示して、追加したプリセットを開く", async () => {
+    world.createPreset.mockResolvedValueOnce({ id: "c" });
+    world.unsaved = "甲";
+    const { container } = render(<EngineTab />, { wrapper: SettingsLeaveProvider });
+    fireEvent.click(inRow(container, "甲", "「甲」を編集"));
+
+    fireEvent.click(screen.getByRole("button", { name: "追加" }));
+    expect(world.createPreset).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "保存しないで続ける" })),
+    );
+
+    expect(screen.queryByText("変更を保存していません")).toBeNull();
+    expect(screen.getByRole("button", { name: "編集中:c" })).toBeTruthy();
   });
 
   test("作成できなければ、編集を開かない", async () => {

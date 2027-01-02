@@ -11,7 +11,7 @@ use crate::search::catalog::{Catalog, CatalogedFile};
 use crate::search::indexing::full_build::build_all;
 use crate::search::indexing::host::IndexHost;
 use crate::search::indexing::run::IndexRun;
-use crate::search::indexing::workspace::{FirstIngest, IngestTasks, Workspace};
+use crate::search::indexing::workspace::{IngestTasks, Workspace};
 use crate::search::message::ScreenMessage;
 use crate::search::scan::{scan_in_background, Scan, ScanError};
 use crate::search::status::IndexStatus;
@@ -74,9 +74,7 @@ impl Indexer {
         log::info!("[index] キャッシュから復元した（{total} 件）");
         let run = IndexRun::restored(host, self.store.clone(), contents);
         ignore_superseded(run.announce(IndexStatus::Restored { total }));
-        ignore_superseded(
-            Workspace::new(run, root, catalog).start_ingest(&self.tasks, FirstIngest::ScanNow),
-        );
+        ignore_superseded(Workspace::new(run, root, catalog).start_ingest(&self.tasks));
         total
     }
 
@@ -145,9 +143,7 @@ async fn build_then_ingest(
 ) -> Result<(), Superseded> {
     build_all(&run, files, partially_unreadable).await?;
     let workspace = Workspace::new(run, root, catalog);
-    workspace
-        .clone()
-        .start_ingest(tasks, FirstIngest::WaitForChange)?;
+    workspace.clone().start_ingest(tasks)?;
     workspace.write_checkpoint().await
 }
 

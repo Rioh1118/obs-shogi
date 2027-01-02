@@ -23,15 +23,6 @@ use crate::workspace::watch::ChangedPaths;
 #[derive(Debug, Default)]
 pub(super) struct IngestTasks(parking_lot::Mutex<JoinSet<()>>);
 
-/// ワークスペースを開いた直後の、最初の取り込みの方法。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum FirstIngest {
-    /// 変更の通知を待たないで、全件を走査する。復元した索引は、最新ではない可能性がある
-    ScanNow,
-    /// 変更の通知を待つ
-    WaitForChange,
-}
-
 /// 索引の準備が完了したワークスペース。
 pub(super) struct Workspace {
     run: IndexRun,
@@ -56,12 +47,11 @@ impl Workspace {
 
     /// ワークスペースの変更を取り込むタスクと、キャッシュを書き込むタスクを開始する。`tasks` の前のタスクは中止する。
     ///
+    /// 最初に、変更の通知を待たないで、全件を1回走査する。監視を登録する前の変更は通知されないので、復元した索引と、
+    /// 構築した索引は、どちらも最新ではない可能性がある。
+    ///
     /// 監視を登録できない場合は、ログに出力して、その後の変更を取り込まない。
-    pub(super) fn start_ingest(
-        self: Arc<Self>,
-        tasks: &IngestTasks,
-        first: FirstIngest,
-    ) -> Result<(), Superseded> {
+    pub(super) fn start_ingest(self: Arc<Self>, tasks: &IngestTasks) -> Result<(), Superseded> {
         let mut tasks = tasks.0.lock();
         self.run.snapshot()?;
         *tasks = JoinSet::new();
@@ -81,21 +71,15 @@ impl Workspace {
             .await;
         });
         tasks.spawn(async move {
-            if self.ingest(rx, first).await == Err(Superseded) {
+            if self.ingest(rx).await == Err(Superseded) {
                 log::info!("[index] 開き直されたので、変更の取り込みを終了する");
             }
         });
         Ok(())
     }
 
-    async fn ingest(
-        &self,
-        mut changes: UnboundedReceiver<ChangedPaths>,
-        first: FirstIngest,
-    ) -> Result<(), Superseded> {
-        if first == FirstIngest::ScanNow {
-            self.take_in(None).await?;
-        }
+    async fn ingest(&self, mut changes: UnboundedReceiver<ChangedPaths>) -> Result<(), Superseded> {
+        self.take_in(None).await?;
         while let Some(mut changed) = changes.recv().await {
             while let Ok(more) = changes.try_recv() {
                 changed.extend(more);
@@ -323,10 +307,7 @@ mod tests {
         let tasks = IngestTasks::default();
 
         assert_eq!(workspace.write_checkpoint().await, Err(Superseded));
-        assert_eq!(
-            workspace.start_ingest(&tasks, FirstIngest::ScanNow),
-            Err(Superseded)
-        );
+        assert_eq!(workspace.start_ingest(&tasks), Err(Superseded));
         assert!(tasks.0.lock().is_empty());
     }
 }

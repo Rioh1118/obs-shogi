@@ -53,7 +53,7 @@ export default function EngineTab() {
         {needsFolder && <FolderStart onSelect={() => folder.run("selectRoot")} />}
         <FolderNextStep next={shownNext} warnings={folder.warnings} run={folder.run} />
         {(!needsFolder || state.presets.length > 0) && (
-          <PresetSection editingId={editingId} onEdit={edit} />
+          <PresetSection editingId={editingId} onEdit={edit} onAdded={setEditingId} />
         )}
       </div>
 

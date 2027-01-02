@@ -52,7 +52,9 @@ export function reducer(state: SearchState, action: Action): SearchState {
   switch (action.type) {
     case "index_state": {
       const { payload } = action;
-      const { doneFiles, currentPath } = state.index;
+      const { currentPath } = state.index;
+      const isNewUpdate = state.index.state === "Ready" && payload.state === "Updating";
+      const doneFiles = isNewUpdate ? 0 : state.index.doneFiles;
       return {
         ...state,
         index: {
