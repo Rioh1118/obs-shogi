@@ -13,13 +13,10 @@ function shown(search: KeybindingSearch, entries: unknown[] = []) {
     defaults,
     "macos",
   );
-  const list = keybindingList(bindings, defaults, "macos");
-  const visible = visibleKeybindings(list.groups, list.fixed, search, false, "macos");
+  const groups = keybindingList(bindings, defaults, "macos");
+  const visible = visibleKeybindings(groups, search, false, "macos");
   return {
-    names: [
-      ...visible.groups.flatMap((g) => g.rows.map((r) => r.name)),
-      ...visible.fixed.map((r) => r.name),
-    ],
+    names: visible.groups.flatMap((g) => g.rows.map((r) => r.name)),
     empty: visible.empty,
   };
 }
@@ -60,6 +57,13 @@ describe("キーで絞る", () => {
 });
 
 describe("当たらないときの文", () => {
+  test("固定のキーだけの PageDown は、ふつうの文", () => {
+    expect(shown(pressed("pagedown"))).toEqual({
+      names: [],
+      empty: "当たる操作がありません。検索する語かキーを変えてください。",
+    });
+  });
+
   test("棋譜検索の操作にだけ割り当てられない J は、ふつうの文", () => {
     expect(shown(pressed("shift+j")).empty).toBe(
       "当たる操作がありません。検索する語かキーを変えてください。",

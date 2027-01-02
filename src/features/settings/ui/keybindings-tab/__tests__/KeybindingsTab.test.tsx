@@ -130,7 +130,7 @@ afterEach(() => {
 });
 
 describe("一覧（AC-K36）", () => {
-  test("受ける場所ごとに全部の操作が並び、キーか「割り当てなし」が出る。最後に固定のキー", () => {
+  test("受ける場所ごとに全部の操作が並び、キーか「割り当てなし」が出る", () => {
     open();
     expect(groupNames()).toEqual([
       "アプリ全体",
@@ -141,7 +141,6 @@ describe("一覧（AC-K36）", () => {
       "課題局面の一覧",
       "局面の保存",
       "棋譜の情報",
-      "固定のキー",
     ]);
     expect(
       within(row("次の手")).getByRole("button", { name: "「次の手」の → を変更" }),
@@ -150,7 +149,6 @@ describe("一覧（AC-K36）", () => {
     const minimize = row("ウィンドウを最小化");
     expect(within(minimize).getByRole("img", { name: "固定のキー" })).toBeTruthy();
     expect(within(minimize).queryByRole("button", { name: /を変更$/ })).toBeNull();
-    expect(row("ドックのタブ列: タブを移す（端で回る）")).toBeTruthy();
   });
 
   test("読み終える前は「読み込み中」と出し、検索と押すものを押せない（AC-K61）", () => {
@@ -173,13 +171,12 @@ describe("一覧（AC-K36）", () => {
 });
 
 describe("検索（AC-K37〜AC-K39）", () => {
-  test("文字で絞る。名前と受ける場所の名前と固定のキーに当てる。当たらなければ文を出す", () => {
+  test("文字で絞る。名前と受ける場所の名前に当てる。当たらなければ文を出す", () => {
     open();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "検索" } });
-    expect(groupNames()).toEqual(["作業画面", "棋譜検索", "局面検索", "固定のキー"]);
+    expect(groupNames()).toEqual(["作業画面", "棋譜検索", "局面検索"]);
     expect(rowNames()).toContain("棋譜検索を開く");
     expect(rowNames()).toContain("次の行へ");
-    expect(rowNames()).toContain("棋譜検索: 8行先・前、開く");
     expect(rowNames()).not.toContain("次の手");
 
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "あいうえお" } });
@@ -188,22 +185,14 @@ describe("検索（AC-K37〜AC-K39）", () => {
     ).toBeTruthy();
   });
 
-  test("「キーで検索」で → を押すと、→ を持つ行と固定のキーの行が残る。Esc で終わり、絞り込みは残る", () => {
+  test("「キーで検索」で → を押すと、→ を持つ操作の行だけが残る。Esc で終わり、絞り込みは残る", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "キーで検索" }));
     const field = screen.getByRole("textbox", { name: "押したキーで検索" });
     expect(document.activeElement).toBe(field);
 
     tap(field, { key: "ArrowRight", code: "ArrowRight" });
-    expect(rowNames()).toEqual([
-      "次の手",
-      "ドックのタブ列: タブを移す（端で回る）",
-      "サイドバーの境界: サイドバーの幅を変える",
-      "棋譜を作成のタブ: タブを移す（端で回る）",
-      "課題局面の一覧の状態・タグ・並べ替えのメニュー: 項目を移る（端で回る）、選ぶ、閉じる",
-      "対局を始めるの開始局面: 隣を選ぶ（端で回る）",
-      "課題局面の状態の欄: 隣を選ぶ（端で回る）",
-    ]);
+    expect(rowNames()).toEqual(["次の手"]);
 
     act(() => {
       field.dispatchEvent(
@@ -212,15 +201,7 @@ describe("検索（AC-K37〜AC-K39）", () => {
     });
     expect(closeSettings).not.toHaveBeenCalled();
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("→");
-    expect(rowNames()).toEqual([
-      "次の手",
-      "ドックのタブ列: タブを移す（端で回る）",
-      "サイドバーの境界: サイドバーの幅を変える",
-      "棋譜を作成のタブ: タブを移す（端で回る）",
-      "課題局面の一覧の状態・タグ・並べ替えのメニュー: 項目を移る（端で回る）、選ぶ、閉じる",
-      "対局を始めるの開始局面: 隣を選ぶ（端で回る）",
-      "課題局面の状態の欄: 隣を選ぶ（端で回る）",
-    ]);
+    expect(rowNames()).toEqual(["次の手"]);
   });
 
   test("キーで探して、どの操作にも割り当てられないキーなら理由を出す", () => {
@@ -241,7 +222,6 @@ describe("検索（AC-K37〜AC-K39）", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "変更したものだけ" }));
     expect(rowNames()).toEqual(["次の手"]);
     expect(within(row("次の手")).getByText("変更済み")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "固定のキー" })).toBeNull();
   });
 });
 

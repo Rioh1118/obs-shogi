@@ -142,7 +142,7 @@ describe("足せる知らせ", () => {
 
   test("内側の場所の「断る」固定のキー（AC-K67）", () => {
     expect(verdict("pagedown", "window.zoom")).toEqual({
-      notice: "棋譜検索の中では、固定のキーの「8行先」が優先されます。",
+      notice: "棋譜検索の中では、「8行先」が優先されます。",
       primary: "commit",
     });
   });
@@ -156,19 +156,23 @@ describe("足せる知らせ", () => {
   test("その場所で「知らせる」固定のキー", () => {
     const removedLeft = [{ command: "-kifu.previous", key: "left" }];
     expect(verdict("left", "kifu.previous", { entries: removedLeft }).notice).toBe(
-      "ドックのタブ列にフォーカスがあるときは、← は「タブを移す」になります。",
+      "ドックのタブ列にフォーカスがあるときは、← は「タブを切り替える」になります。",
     );
     expect(verdict("enter", "studyPositions.open").notice).toBe(
-      "局面検索の中では、固定のキーの「開く」が優先されます。",
+      "局面検索の中では、「開く」が優先されます。",
     );
     expect(verdict("space", "window.zoom").notice).toBe(
       "設定のプリセットの表にフォーカスがあるときは、Space は「適用する」になります。",
     );
     expect(verdict("down", "studyPositionSave.save").notice).toBe(
-      "課題局面の状態の欄にフォーカスがあるときは、↓ は「隣を選ぶ」になります。",
+      "課題局面の状態の欄にフォーカスがあるときは、↓ は「状態を選ぶ」になります。",
     );
     expect(verdict("home", "window.zoom").notice).toBe(
       "作業画面の中では「最初に戻る」が優先されます。",
+    );
+    const removedHome = [{ command: "-kifu.start", key: "home" }];
+    expect(verdict("home", "window.zoom", { entries: removedHome }).notice).toBe(
+      "設定のプリセットの表にフォーカスがあるときは、Home は「最初の行に移動する」になります。",
     );
   });
 

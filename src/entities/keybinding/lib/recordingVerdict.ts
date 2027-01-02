@@ -130,7 +130,7 @@ function innerNotice(
   const firstStroke = keyStrokeId(sequence.strokes[0]);
   for (const scope of inner) {
     const fixedTo = refusingFixedKeysIn(scope).get(firstStroke);
-    if (fixedTo) return `${SCOPE_NAMES[scope]}の中では、固定のキーの「${fixedTo}」が優先されます。`;
+    if (fixedTo) return `${SCOPE_NAMES[scope]}の中では、「${fixedTo}」が優先されます。`;
   }
   return null;
 }

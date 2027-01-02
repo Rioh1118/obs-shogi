@@ -66,18 +66,11 @@
     max-width: 92rem;
     margin: 0;
     padding: index.$space-3 index.$space-3 index.$space-1;
-    display: flex;
-    align-items: baseline;
-    gap: index.$space-2;
 
     font-size: index.$font-body;
     font-weight: index.$weight-regular;
     color: index.$color-text-primary;
     border-bottom: 1px solid index.$stroke-weak;
-  }
-
-  &__groupNote {
-    color: index.$color-text-muted;
   }
 
   &__row {
@@ -120,8 +113,7 @@
     color: index.$color-text-muted;
   }
 
-  &__none,
-  &__keysText {
+  &__none {
     font-size: index.$font-body;
     color: index.$color-text-muted;
   }

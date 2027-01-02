@@ -20,13 +20,11 @@ export type { CommandId } from "@/entities/keybinding/model/commands";
 export { canEditKeybindings, keybindingsFileNotices } from "@/entities/keybinding/lib/fileNotices";
 export type {
   CommandRow,
-  FixedRow,
   KeybindingQuery,
   ScopeGroup,
 } from "@/entities/keybinding/lib/keybindingRows";
 export {
   commandRowMatches,
-  fixedRowMatches,
   keybindingList,
   noMatchText,
 } from "@/entities/keybinding/lib/keybindingRows";
