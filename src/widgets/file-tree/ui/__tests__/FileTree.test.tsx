@@ -149,7 +149,7 @@ describe("FileTree の失敗表示", () => {
     render(<FileTree />);
 
     expect(screen.getByTestId("tree")).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("読み書きに失敗しました");
+    expect(screen.getByRole("alert").textContent).toContain("読み書きできませんでした");
   });
 
   test("失敗した対象のパスが出る", () => {
@@ -391,7 +391,7 @@ describe("再読み込みの最中", () => {
     mount();
     await startRetry();
 
-    expect(screen.getByRole("alert").textContent).toContain("読み書きに失敗しました");
+    expect(screen.getByRole("alert").textContent).toContain("読み書きできませんでした");
   });
 
   test("読み込み中はボタンがそう表示し、押せない", async () => {

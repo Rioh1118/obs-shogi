@@ -12,7 +12,7 @@ type Props = {
 
 function headingOf(failure: FileTreeFailure, isOperationCompleted: boolean): string {
   if (isOperationAlreadyCommitted(failure.error.code)) return "設定に保存できませんでした";
-  return isOperationCompleted ? "一覧を取り直せませんでした" : "ファイル操作に失敗しました";
+  return isOperationCompleted ? "一覧を取り直せませんでした" : "操作を実行できませんでした";
 }
 
 /** ファイルツリーを残したまま、失敗を表示するダイアログ。 */

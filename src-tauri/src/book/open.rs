@@ -9,7 +9,7 @@ use crate::book::error::{BookError, BookErrorCode};
 use crate::book::text::truncate_path;
 use crate::book::types::BookFormat;
 
-const PATH_RECOVERY: &str = "定跡ファイルを選択し直すこと";
+const PATH_RECOVERY: &str = "定跡ファイルを選択し直してください。";
 
 /// 形式の検査に合格したパス。空ではなく、NUL を含まない絶対パスである。
 ///
@@ -27,11 +27,11 @@ impl BookPath {
     /// 空のパス、NUL を含むパス、相対パスは `InvalidPath` を返す。
     pub(super) fn new(raw: &str) -> Result<Self, BookError> {
         let reason = if raw.trim().is_empty() {
-            "定跡のパスが空"
+            "定跡のパスが空です"
         } else if raw.contains('\0') {
-            "定跡のパスに NUL が含まれている"
+            "定跡のパスに NUL が含まれています"
         } else if !Path::new(raw).is_absolute() {
-            "定跡のパスは絶対パスで渡すこと"
+            "定跡のパスが絶対パスではありません"
         } else {
             return Ok(Self(PathBuf::from(raw)));
         };
@@ -66,7 +66,7 @@ fn open_resolved(requested: &Path) -> Result<OpenedBook, BookError> {
         BookError::new(
             BookErrorCode::UnknownExtension,
             format!(
-                "拡張子から定跡の形式を判別できない。{}を選択し直すこと",
+                "拡張子から定跡の形式を判別できません。{}を選択し直してください。",
                 BookFormat::readable_names()
             ),
         )
@@ -108,7 +108,7 @@ fn check_same_format(requested: BookFormat, resolved: &Path) -> Result<(), BookE
         return Ok(());
     }
     Err(invalid_path(&format!(
-        "リンク先 {} の形式が指定と違う（指定 {} / 実体 {}）",
+        "リンク先 {} の形式が、選択したファイルと異なります（指定 {} / 実体 {}）",
         truncate_path(&resolved.to_string_lossy()),
         requested.display_name(),
         format.map_or("判別できない形式", BookFormat::display_name)

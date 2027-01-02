@@ -115,7 +115,7 @@ export default function PositionKifuList({
     sessionStale: isStale,
   });
   const note = hasHits ? indexNote(health, isStale)?.text : null;
-  const partialError = hasHits && error ? `検索が途中で失敗しました（${error}）。` : null;
+  const partialError = hasHits && error ? `検索を完了できませんでした（${error}）。` : null;
 
   return (
     <section className="kifu-hits" aria-label="この局面がある棋譜">

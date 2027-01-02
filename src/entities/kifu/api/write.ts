@@ -3,7 +3,7 @@ import { writeKifuToFile } from "@/entities/kifu/api/tauri";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-const WRITE_FAILED = "ファイル書き込みに失敗しました";
+const WRITE_FAILED = "ファイルに書き込めませんでした";
 
 const lastWriteByPath = new Map<string, AsyncResult<void, string>>();
 

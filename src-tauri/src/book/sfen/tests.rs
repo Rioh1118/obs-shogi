@@ -12,7 +12,7 @@ fn a_broken_line_in_a_file_is_reported_as_broken_content() {
     let err = to_book_key_in_file("壊れた行").unwrap_err();
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
     assert!(
-        !err.message().contains("盤面を操作し直"),
+        !err.message().contains("局面を動かしても"),
         "message={}",
         err.message()
     );
@@ -22,7 +22,7 @@ fn a_broken_line_in_a_file_is_reported_as_broken_content() {
         err.message()
     );
     assert!(
-        err.message().contains("取得し直す"),
+        err.message().contains("ダウンロードし直す"),
         "message={}",
         err.message()
     );
@@ -36,7 +36,7 @@ fn a_position_that_is_too_long_is_rejected_before_building_the_reason() {
         let err = to_book_key(&input).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen);
         assert!(
-            err.message().contains("長すぎる"),
+            err.message().contains("長すぎます"),
             "message={}",
             err.message()
         );
@@ -56,7 +56,7 @@ fn an_unreadable_position_tells_the_user_what_to_do_next() {
         let err = to_book_key(&input).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen, "input={input:?}");
         assert!(
-            err.message().contains("盤面を操作し直") && err.message().ends_with("こと"),
+            err.message().contains("局面を動かしても") && err.message().ends_with("ください。"),
             "input={input:?} message={}",
             err.message()
         );
@@ -76,7 +76,7 @@ fn a_reason_does_not_carry_a_recovery_step() {
     for sfen in broken {
         let reason = book_key_or_reason(sfen).expect_err("読めないはず");
         assert!(
-            !reason.contains("こと"),
+            !reason.contains("ください"),
             "理由文に復帰操作が入っている: {reason}"
         );
     }
@@ -92,20 +92,20 @@ fn a_long_token_is_truncated_in_the_reason() {
     let inputs = [
         (
             format!("{BARE_BOARD} b - {long_token}"),
-            "手数の綴りが数値でない",
+            "手数が数値ではありません",
         ),
         (
             format!("{BARE_BOARD} b - {long_digits}"),
-            "手数が大きすぎる",
+            "手数が大きすぎます",
         ),
-        (format!("{BARE_BOARD} b - 1 {long_token}"), "余分なトークン"),
+        (format!("{BARE_BOARD} b - 1 {long_token}"), "余分な文字"),
         (
             format!("{BARE_BOARD} b {long_digits}P 1"),
-            "持駒の枚数が範囲外",
+            "持ち駒の枚数が範囲外です",
         ),
         (
             format!("{BARE_BOARD} b {}1P 1", "0".repeat(149)),
-            "持駒の枚数に先頭ゼロがある",
+            "持ち駒の枚数に先頭のゼロがあります",
         ),
     ];
 
@@ -218,7 +218,7 @@ fn rejects_a_position_with_moves() {
         let err = to_book_key(input).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen, "input={input:?}");
         assert!(
-            err.message().contains("指し手列"),
+            err.message().contains("指し手が続いています"),
             "message={:?} input={input:?}",
             err.message()
         );
@@ -260,7 +260,7 @@ fn rejects_spellings_that_would_unbound_the_length() {
         let err = to_book_key(&bare_with_hands(hands)).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen, "hands={hands}");
         assert!(
-            err.message().contains("先頭ゼロ"),
+            err.message().contains("先頭のゼロ"),
             "hands={hands} message={}",
             err.message()
         );
@@ -270,7 +270,7 @@ fn rejects_spellings_that_would_unbound_the_length() {
         let err = to_book_key(&format!("{BARE_BOARD} b - {ply}")).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen, "ply={ply}");
         assert!(
-            err.message().contains("綴りが数値でない"),
+            err.message().contains("手数が数値ではありません"),
             "ply={ply} message={}",
             err.message()
         );
@@ -297,7 +297,7 @@ fn a_king_cannot_be_in_hand() {
         let err = to_book_key(&format!("9/9/9/9/9/9/9/9/9 b {hands} 1")).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen, "hands={hands}");
         assert!(
-            err.message().contains("持駒にできない文字"),
+            err.message().contains("持ち駒にできない文字"),
             "hands={hands} message={}",
             err.message()
         );
@@ -307,12 +307,12 @@ fn a_king_cannot_be_in_hand() {
 #[test]
 fn rejects_a_broken_board() {
     for (last_rank, reason) in [
-        ("", "盤面が9段ではない（8段）"),
-        ("/LNSGKGSNL/9", "盤面が9段ではない（10段）"),
-        ("/LNSGKGSNLL", "9段目の列数が9ではない（10）"),
-        ("/8", "9段目の列数が9ではない（8）"),
-        ("/LNSGKGSNX", "9段目に駒でない文字 X がある"),
-        ("/LNSGKGSN+", "9段目の + の後ろに駒が無い"),
+        ("", "盤面が9段ではありません（8段）"),
+        ("/LNSGKGSNL/9", "盤面が9段ではありません（10段）"),
+        ("/LNSGKGSNLL", "9段目の列数が9ではありません（10）"),
+        ("/8", "9段目の列数が9ではありません（8）"),
+        ("/LNSGKGSNX", "9段目に駒でない文字 X があります"),
+        ("/LNSGKGSN+", "9段目の + の後ろに駒がありません"),
     ] {
         let input = format!("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1{last_rank} b - 1");
         let err = to_book_key(&input).unwrap_err();
@@ -338,24 +338,24 @@ fn gold_and_king_cannot_be_promoted() {
 fn rejects_more_pieces_than_the_set_holds() {
     let nine_ranks = |rank: &str| [rank; 9].join("/");
     for (input, reason) in [
-        (bare_with_hands("18P1P"), "P が19枚ある（多くても18枚）"),
-        (bare_with_hands("9P9P1P"), "P が19枚ある（多くても18枚）"),
-        (bare_with_hands("3R"), "R が3枚ある（多くても2枚）"),
-        (bare_with_hands("3r"), "R が3枚ある（多くても2枚）"),
-        (bare_with_hands("2R1r"), "R が3枚ある（多くても2枚）"),
-        (bare_with_hands("5G"), "G が5枚ある（多くても4枚）"),
-        (HIRATE.replace("b -", "b P"), "P が19枚ある（多くても18枚）"),
+        (bare_with_hands("18P1P"), "P が19枚あります（最大18枚）"),
+        (bare_with_hands("9P9P1P"), "P が19枚あります（最大18枚）"),
+        (bare_with_hands("3R"), "R が3枚あります（最大2枚）"),
+        (bare_with_hands("3r"), "R が3枚あります（最大2枚）"),
+        (bare_with_hands("2R1r"), "R が3枚あります（最大2枚）"),
+        (bare_with_hands("5G"), "G が5枚あります（最大4枚）"),
+        (HIRATE.replace("b -", "b P"), "P が19枚あります（最大18枚）"),
         (
             "KKKKKKKKK/9/9/9/9/9/9/9/9 b - 1".to_string(),
-            "K が9枚ある（多くても2枚）",
+            "K が9枚あります（最大2枚）",
         ),
         (
             "3kk4/9/9/9/9/9/9/9/9 b - 1".to_string(),
-            "同じ側に玉が2枚以上ある",
+            "同じ側に玉が2枚以上あります",
         ),
         (
             format!("{} b - 1", nine_ranks("PPPPPPPPP")),
-            "P が81枚ある（多くても18枚）",
+            "P が81枚あります（最大18枚）",
         ),
     ] {
         let err = to_book_key(&input).unwrap_err();
@@ -413,13 +413,13 @@ fn accepts_promoted_pieces_on_the_board() {
 #[test]
 fn rejects_input_that_is_not_a_position() {
     let cases = [
-        ("", "局面が空"),
-        ("   ", "局面が空"),
-        ("sfen", "局面が空"),
-        ("lnsgkgsnl", "手番が無い"),
-        ("sfen lnsgkgsnl", "手番が無い"),
-        ("lnsgkgsnl b", "持駒が無い"),
-        ("lnsgkgsnl x - 1", "手番が b でも w でもない"),
+        ("", "局面が空です"),
+        ("   ", "局面が空です"),
+        ("sfen", "局面が空です"),
+        ("lnsgkgsnl", "手番がありません"),
+        ("sfen lnsgkgsnl", "手番がありません"),
+        ("lnsgkgsnl b", "持ち駒がありません"),
+        ("lnsgkgsnl x - 1", "手番が b でも w でもありません"),
     ];
 
     for (input, reason) in cases {
@@ -436,9 +436,9 @@ fn rejects_input_that_is_not_a_position() {
 #[test]
 fn rejects_what_follows_the_position() {
     for (rest, reason) in [
-        ("1 2", "余分なトークン 2"),
-        ("abc", "手数の綴りが数値でない: abc"),
-        ("4294967296", "手数が大きすぎる: 4294967296"),
+        ("1 2", "余分な文字 2"),
+        ("abc", "手数が数値ではありません: abc"),
+        ("4294967296", "手数が大きすぎます: 4294967296"),
     ] {
         let err = to_book_key(&format!("{BARE_BOARD} b - {rest}")).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen, "{rest}");
@@ -448,7 +448,7 @@ fn rejects_what_follows_the_position() {
     let err = to_book_key("startpos abc").unwrap_err();
     assert_eq!(err.code(), BookErrorCode::InvalidSfen);
     assert!(
-        err.message().contains("余分なトークン abc"),
+        err.message().contains("余分な文字 abc"),
         "{}",
         err.message()
     );

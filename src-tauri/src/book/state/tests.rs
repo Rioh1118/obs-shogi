@@ -63,14 +63,14 @@ fn a_closed_handle_tells_what_to_do_for_each_operation() {
     assert_eq!(reading.code(), BookErrorCode::InvalidHandle);
     assert_eq!(
         reading.message(),
-        "この定跡は閉じられている（ハンドル 7）。開き直すこと"
+        "この定跡は閉じられています（ハンドル 7）。もう一度開いてください。"
     );
 
     let closing = failure(state.close(7));
     assert_eq!(closing.code(), BookErrorCode::InvalidHandle);
     assert_eq!(
         closing.message(),
-        "この定跡は閉じられている（ハンドル 7）。既に閉じられているので操作は要らない"
+        "この定跡は閉じられています（ハンドル 7）。操作は必要ありません。"
     );
 }
 

@@ -696,7 +696,7 @@ describe("コメントの書き込み", () => {
       const res = await game.current!.setCommentsByCursor({ tesuu: 9, forkPointers: [] }, ["x"]);
       expect(res).toEqual(
         Err(
-          "この手が棋譜の中に見つかりませんでした。棋譜が変わっている可能性があります。ノートを閉じて開き直してください",
+          "この手が棋譜の中に見つかりませんでした。棋譜が変わっている可能性があります。コメントを閉じて、もう一度開いてください。",
         ),
       );
     });

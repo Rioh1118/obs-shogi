@@ -32,8 +32,8 @@ pub(super) fn to_book_key(input: &str) -> Result<BookKey, BookError> {
         BookError::new(
             BookErrorCode::InvalidSfen,
             format!(
-                "{reason}（{}）。この局面では定跡を引けない。\
-                 盤面を操作し直しても直らなければ不具合として報告すること",
+                "{reason}（{}）。この局面では定跡を引けません。\
+                 局面を動かしても変わらない場合は、不具合として報告してください。",
                 excerpt(input)
             ),
         )
@@ -50,7 +50,7 @@ pub(super) fn to_book_key_in_file(position: &str) -> Result<BookKey, BookError> 
         BookError::new(
             BookErrorCode::InvalidContent,
             format!(
-                "定跡ファイルに読めない行がある（{reason}: {}）。取得し直すか、別の定跡を開くこと",
+                "定跡ファイルに読み込めない行があります（{reason}: {}）。ダウンロードし直すか、別の定跡を開いてください。",
                 excerpt(position)
             ),
         )
@@ -59,13 +59,15 @@ pub(super) fn to_book_key_in_file(position: &str) -> Result<BookKey, BookError> 
 
 fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
     check(input).map_err(|reason| truncate(&reason))?;
-    input.parse().map_err(|_| "局面として読めない".to_string())
+    input
+        .parse()
+        .map_err(|_| "局面として読み込めません".to_string())
 }
 
 /// `BookKey` より厳しく検査する。`BookKey` は、`abc1` のような手数と、`01P` のような持ち駒も受け付ける。
 fn check(input: &str) -> Result<(), String> {
     if measured_len(input) > MAX_INPUT_CHARS {
-        return Err("局面として長すぎる".to_string());
+        return Err("局面として長すぎます".to_string());
     }
 
     let mut tokens = input.split_whitespace().peekable();
@@ -75,11 +77,11 @@ fn check(input: &str) -> Result<(), String> {
     }
     tokens.next_if_eq(&"sfen");
 
-    let board = tokens.next().ok_or("局面が空")?;
-    let side = tokens.next().ok_or("手番が無い")?;
-    let hands = tokens.next().ok_or("持駒が無い")?;
+    let board = tokens.next().ok_or("局面が空です")?;
+    let side = tokens.next().ok_or("手番がありません")?;
+    let hands = tokens.next().ok_or("持ち駒がありません")?;
     if !matches!(side, "b" | "w") {
-        return Err("手番が b でも w でもない".to_string());
+        return Err("手番が b でも w でもありません".to_string());
     }
     if let Some(ply) = tokens.next_if(|token| *token != "moves") {
         check_ply(ply)?;
@@ -102,19 +104,19 @@ fn measured_len(input: &str) -> usize {
 fn reject_rest<'a>(mut tokens: impl Iterator<Item = &'a str>) -> Result<(), String> {
     match tokens.next() {
         None => Ok(()),
-        Some("moves") => Err("局面の後ろに指し手列が付いている".to_string()),
-        Some(extra) => Err(format!("局面の後ろに余分なトークン {extra} がある")),
+        Some("moves") => Err("局面の後ろに指し手が続いています".to_string()),
+        Some(extra) => Err(format!("局面の後ろに余分な文字 {extra} があります")),
     }
 }
 
 fn check_ply(ply: &str) -> Result<(), String> {
     let is_decimal = ply.bytes().all(|byte| byte.is_ascii_digit());
     if !is_decimal || has_leading_zero(ply) {
-        return Err(format!("手数の綴りが数値でない: {ply}"));
+        return Err(format!("手数が数値ではありません: {ply}"));
     }
     match ply.parse::<u32>() {
         Ok(_) => Ok(()),
-        Err(_) => Err(format!("手数が大きすぎる: {ply}")),
+        Err(_) => Err(format!("手数が大きすぎます: {ply}")),
     }
 }
 
@@ -125,12 +127,12 @@ fn has_leading_zero(digits: &str) -> bool {
 fn check_board(board: &str, pieces: &mut PieceCounts) -> Result<(), String> {
     let ranks = board.split('/').count();
     if ranks != 9 {
-        return Err(format!("盤面が9段ではない（{ranks}段）"));
+        return Err(format!("盤面が9段ではありません（{ranks}段）"));
     }
     for (rank, number) in board.split('/').zip(1..) {
         let files = count_files(rank, pieces).map_err(|reason| format!("{number}段目{reason}"))?;
         if files != 9 {
-            return Err(format!("{number}段目の列数が9ではない（{files}）"));
+            return Err(format!("{number}段目の列数が9ではありません（{files}）"));
         }
     }
     Ok(())
@@ -147,16 +149,16 @@ fn count_files(rank: &str, pieces: &mut PieceCounts) -> Result<u32, String> {
                 continue;
             }
             '+' => {
-                let promoted = chars.next().ok_or("の + の後ろに駒が無い")?;
+                let promoted = chars.next().ok_or("の + の後ろに駒がありません")?;
                 if matches!(promoted.to_ascii_uppercase(), 'G' | 'K') {
-                    return Err(format!("に成れない駒 +{promoted} がある"));
+                    return Err(format!("に成れない駒 +{promoted} があります"));
                 }
                 promoted
             }
             piece => piece,
         };
         if !pieces.add(piece, 1) {
-            return Err(format!("に駒でない文字 {piece} がある"));
+            return Err(format!("に駒でない文字 {piece} があります"));
         }
         files += 1;
     }
@@ -178,9 +180,9 @@ fn check_hands(hands: &str, pieces: &mut PieceCounts) -> Result<(), String> {
         let mut chars = after.chars();
         let piece = chars
             .next()
-            .ok_or_else(|| format!("持駒の枚数 {digits} に駒が続いていない"))?;
+            .ok_or_else(|| format!("持ち駒の枚数 {digits} に駒が続いていません"))?;
         if matches!(piece, 'K' | 'k') || !pieces.add(piece, count) {
-            return Err(format!("持駒にできない文字 {piece} がある"));
+            return Err(format!("持ち駒にできない文字 {piece} があります"));
         }
         rest = chars.as_str();
     }
@@ -189,14 +191,14 @@ fn check_hands(hands: &str, pieces: &mut PieceCounts) -> Result<(), String> {
 
 fn hand_count(digits: &str) -> Result<u32, String> {
     if has_leading_zero(digits) {
-        return Err(format!("持駒の枚数に先頭ゼロがある（{digits}）"));
+        return Err(format!("持ち駒の枚数に先頭のゼロがあります（{digits}）"));
     }
     if digits.is_empty() {
         return Ok(1);
     }
     match digits.parse() {
         Ok(count @ 1..=18) => Ok(count),
-        _ => Err(format!("持駒の枚数が範囲外（{digits}）")),
+        _ => Err(format!("持ち駒の枚数が範囲外です（{digits}）")),
     }
 }
 
@@ -232,10 +234,10 @@ impl PieceCounts {
         {
             let total = black + white;
             if total > *limit {
-                return Err(format!("{kind} が{total}枚ある（多くても{limit}枚）"));
+                return Err(format!("{kind} が{total}枚あります（最大{limit}枚）"));
             }
             if *kind == 'K' && *black.max(white) > 1 {
-                return Err("同じ側に玉が2枚以上ある".to_string());
+                return Err("同じ側に玉が2枚以上あります".to_string());
             }
         }
         Ok(())

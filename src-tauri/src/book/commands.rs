@@ -86,7 +86,7 @@ async fn open(state: &BookState, input: OpenBookInput) -> Result<BookInfo, BookE
 
     let opened = spawn_blocking(move || open_at(&path))
         .await
-        .map_err(|err| crashed(&err, "もう一度開き直すこと").with_path(&input.path))?;
+        .map_err(|err| crashed(&err, "もう一度開いてください。").with_path(&input.path))?;
     Ok(state.register(opened?))
 }
 
@@ -124,15 +124,15 @@ async fn with_book<T: Send + 'static>(
     let book = state.get(handle)?;
     let path = book.info.path.clone();
 
-    spawn_blocking(move || job(&book))
-        .await
-        .map_err(|err| crashed(&err, "この定跡を閉じてから開き直すこと").with_path(path))?
+    spawn_blocking(move || job(&book)).await.map_err(|err| {
+        crashed(&err, "この定跡を閉じてから、もう一度開いてください。").with_path(path)
+    })?
 }
 
 fn crashed(cause: &tauri::Error, recovery: &str) -> BookError {
     BookError::new(
         BookErrorCode::Unknown,
-        format!("定跡の処理が異常終了した（{cause}）。{recovery}"),
+        format!("定跡の処理が異常終了しました（{cause}）。{recovery}"),
     )
 }
 

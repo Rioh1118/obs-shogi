@@ -86,7 +86,7 @@ fn text_that_is_not_a_move_is_rejected() {
         assert_eq!(err.code(), BookErrorCode::InvalidContent, "{garbage:.20}");
         let message = err.message();
         assert!(message.contains("4行目"), "{message}");
-        assert!(message.contains("指し手として読めない"), "{message}");
+        assert!(message.contains("指し手として読み込めません"), "{message}");
         assert!(message.chars().count() < 300, "{message:.120}");
     }
 }
@@ -103,7 +103,11 @@ fn a_truncated_file_is_caught_by_its_own_declared_count() {
 
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
     assert!(err.message().contains("1250000"), "{}", err.message());
-    assert!(err.message().contains("取得し直す"), "{}", err.message());
+    assert!(
+        err.message().contains("ダウンロードし直す"),
+        "{}",
+        err.message()
+    );
 }
 
 #[test]
@@ -114,7 +118,7 @@ fn a_book_one_position_short_of_its_declared_count_is_rejected() {
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
     let message = err.message();
     assert!(message.contains('2') && message.contains('1'), "{message}");
-    assert!(message.contains("取得し直す"), "{message}");
+    assert!(message.contains("ダウンロードし直す"), "{message}");
 }
 
 #[test]
@@ -123,8 +127,8 @@ fn a_book_without_positions_does_not_tell_the_user_to_download_it_again() {
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
     let message = err.message();
     assert!(message.contains("局面が1つも"), "{message}");
-    assert!(!message.contains("取得し直す"), "{message}");
-    assert!(message.ends_with("こと"), "{message}");
+    assert!(!message.contains("ダウンロードし直す"), "{message}");
+    assert!(message.ends_with("ください。"), "{message}");
 }
 
 #[test]
@@ -186,8 +190,14 @@ fn a_line_before_the_first_position_is_explained_by_its_shape() {
     for (line, expected) in [
         ("7g7f none 50 32 1", "局面より先に指し手"),
         ("resign none 0 0 1", "局面より先に指し手"),
-        ("ここに別のテキスト", "やねうら王テキスト定跡として読めない"),
-        ("<!DOCTYPE html>", "やねうら王テキスト定跡として読めない"),
+        (
+            "ここに別のテキスト",
+            "やねうら王テキスト定跡として読み込めません",
+        ),
+        (
+            "<!DOCTYPE html>",
+            "やねうら王テキスト定跡として読み込めません",
+        ),
     ] {
         let text = format!("#YANEURAOU-DB2016 1.00\n{line}\n");
         let err = parsed(&text).unwrap_err();
@@ -225,7 +235,7 @@ fn an_unreadable_byte_outside_a_note_is_reported_with_its_line_number() {
     let message = err.message();
     assert!(message.contains("4行目"), "{message}");
     assert!(message.contains("別の形式"), "{message}");
-    assert!(message.contains("こと"), "{message}");
+    assert!(message.contains("ください"), "{message}");
 }
 
 #[test]
@@ -234,7 +244,7 @@ fn an_invisible_character_in_the_excerpt_is_shown() {
     let err = parsed(&text).unwrap_err();
     let message = err.message();
 
-    assert!(message.contains("指し手として読めない"), "{message}");
+    assert!(message.contains("指し手として読み込めません"), "{message}");
     assert!(
         !message.contains('\t'),
         "タブがそのまま出ている（壊れて見えない）: {message}"
@@ -254,7 +264,7 @@ fn every_failure_ends_with_something_the_user_can_do() {
         ("定跡ではない", "これは定跡ではない\n".to_string()),
         ("局面より先に指し手", "7g7f 3c3d 50 32 1\n".to_string()),
         (
-            "指し手として読めない",
+            "指し手として読み込めません",
             format!("sfen {HIRATE}\n{long_move}\n"),
         ),
         ("申告との不一致", format!("# NOE:2\nsfen {HIRATE}\n7g7f\n")),
@@ -265,7 +275,7 @@ fn every_failure_ends_with_something_the_user_can_do() {
         let err = parsed(&text).unwrap_err();
         let message = err.message();
         assert!(
-            message.ends_with("こと"),
+            message.ends_with("ください。"),
             "{name}: 次に何をすればよいかで終わっていない: {message}"
         );
     }
@@ -299,9 +309,9 @@ fn a_line_longer_than_the_limit_is_rejected() {
     let err = parsed(&text).unwrap_err();
 
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
-    assert!(err.message().contains("長すぎる"), "{}", err.message());
+    assert!(err.message().contains("長すぎます"), "{}", err.message());
     assert!(err.message().contains("4.1KB"), "{}", err.message());
-    assert!(err.message().contains("こと"), "{}", err.message());
+    assert!(err.message().contains("ください"), "{}", err.message());
 }
 
 #[test]
@@ -315,7 +325,7 @@ fn a_book_that_expands_past_the_limit_is_refused() {
     .expect_err("上限を超えている");
 
     assert_eq!(err.code(), BookErrorCode::TooLarge);
-    assert!(err.message().contains("こと"), "{}", err.message());
+    assert!(err.message().contains("ください"), "{}", err.message());
 }
 
 #[test]
@@ -333,7 +343,7 @@ fn the_limit_message_names_how_far_it_got_not_the_limit() {
     let err = parsed_up_to(&text, 1000, 20_000_000).expect_err("上限を超えている");
 
     let message = err.message();
-    assert!(message.contains("メモリに収まらない"), "{message}");
+    assert!(message.contains("メモリに収まりません"), "{message}");
     assert!(
         message.contains("20.0MB"),
         "ファイルの大きさが無い: {message}"
@@ -349,7 +359,7 @@ fn the_limit_message_names_how_far_it_got_not_the_limit() {
 fn rejects_a_file_that_is_not_a_yaneuraou_book() {
     let err = parsed("これは定跡ではない\n7g7f\n").unwrap_err();
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
-    assert!(err.message().contains("こと"), "{}", err.message());
+    assert!(err.message().contains("ください"), "{}", err.message());
 }
 
 #[test]
@@ -383,7 +393,7 @@ fn a_declared_count_without_positions_depends_on_the_header() {
         let message = parsed(&text).unwrap_err().message().to_string();
         if truncated {
             assert!(
-                message.contains("3 局面と書かれているが 0 局面"),
+                message.contains("3 局面と記載されていますが、0 局面"),
                 "text={text:.40?} {message}"
             );
         } else {
@@ -409,12 +419,12 @@ fn a_broken_position_line_is_reported_as_broken_content() {
 
     assert_eq!(err.code(), BookErrorCode::InvalidContent);
     assert!(
-        err.message().contains("取得し直す"),
+        err.message().contains("ダウンロードし直す"),
         "取得し直す導線が無い: {}",
         err.message()
     );
     assert!(
-        !err.message().contains("盤面を操作し直"),
+        !err.message().contains("局面を動かしても"),
         "利用者の操作の誤りとして案内している: {}",
         err.message()
     );
@@ -427,8 +437,8 @@ fn a_broken_position_line_is_explained_like_a_position_from_the_screen() {
 
     assert_eq!(
         err.message(),
-        "3行目: 定跡ファイルに読めない行がある（盤面が9段ではない（3段）: \
-         4k4/9/4K4 b - 1）。取得し直すか、別の定跡を開くこと"
+        "3行目: 定跡ファイルに読み込めない行があります（盤面が9段ではありません（3段）: \
+         4k4/9/4K4 b - 1）。ダウンロードし直すか、別の定跡を開いてください。"
     );
 }
 

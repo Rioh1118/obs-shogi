@@ -104,7 +104,7 @@ export default function OpenedGameStart() {
       panelRef={panelRef}
     >
       <div className="game-start">
-        {failure && <StartNotice tone="danger" title="対局を開始できませんでした" text={failure} />}
+        {failure && <StartNotice tone="danger" title="対局を始められませんでした" text={failure} />}
         {notice && !failure && (
           <StartNotice tone={notice.tier} title={notice.title} text={notice.text} />
         )}

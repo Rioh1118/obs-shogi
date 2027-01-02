@@ -35,7 +35,7 @@ fn explain(err: oxshogi_book::BookError) -> BookError {
         oxshogi_book::BookError::InvalidKey(reason) => BookError::new(
             BookErrorCode::Unknown,
             format!(
-                "定跡を辿り始める局面を読めなかった（{}）。不具合として報告すること",
+                "定跡を辿り始める局面を読み込めませんでした（{}）。不具合として報告してください。",
                 excerpt(&reason.to_string())
             ),
         ),

@@ -181,7 +181,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
       } catch (e) {
         dispatch({
           type: "error",
-          payload: `presets の読み込みに失敗しました: ${String(e)}`,
+          payload: `プリセットを読み込めませんでした: ${String(e)}`,
         });
       }
     });
@@ -212,7 +212,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
         } catch (e) {
           dispatch({
             type: "error",
-            payload: `presets の再読み込みに失敗しました: ${String(e)}`,
+            payload: `プリセットを読み込めませんでした: ${String(e)}`,
           });
         }
       }),

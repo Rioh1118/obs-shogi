@@ -47,7 +47,7 @@ export default function PositionSearchNotes({
       {error && !hasBoardMoved && (
         <div className="pos-search-notes__row">
           <span className="pos-search-notes__error">
-            {hasHits && `検索が途中で失敗しました。全部の棋譜を検索できていません（${error}）。`}
+            {hasHits && `検索を完了できませんでした。全部の棋譜を検索できていません（${error}）。`}
           </span>
           <Button size="sm" onClick={onRetry}>
             もう一度検索

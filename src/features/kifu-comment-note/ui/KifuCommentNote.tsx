@@ -14,9 +14,9 @@ function NoteTitle({ tesuu }: { tesuu: number }) {
     <div className="kifu-comment-note__titlebar">
       <span className="kifu-comment-note__label">
         <MessageSquareText size={13} aria-hidden="true" />
-        comment
+        コメント
       </span>
-      <span className="kifu-comment-note__meta">{tesuu === 0 ? "開始" : `${tesuu}手`}</span>
+      <span className="kifu-comment-note__meta">{tesuu === 0 ? "開始局面" : `${tesuu}手目`}</span>
     </div>
   );
 }

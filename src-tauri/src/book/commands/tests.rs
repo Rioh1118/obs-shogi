@@ -94,7 +94,8 @@ fn a_crash_of_the_job_comes_back_as_a_failure_and_the_book_stays_open() {
     assert_eq!(err.code(), BookErrorCode::Unknown);
     assert_eq!(err.path(), Some(info.path.as_str()));
     assert!(
-        err.message().ends_with("この定跡を閉じてから開き直すこと"),
+        err.message()
+            .ends_with("この定跡を閉じてから、もう一度開いてください。"),
         "{}",
         err.message()
     );

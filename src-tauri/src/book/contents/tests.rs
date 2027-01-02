@@ -16,7 +16,7 @@ fn reports_a_directory_as_a_wrong_kind() {
     let books = Books::new("a-directory");
     let err = failure(BookContents::open(&books.path(""), BookFormat::YaneuraouDb));
     assert_eq!(err.code(), BookErrorCode::InvalidType);
-    assert!(err.message().ends_with("こと"), "{}", err.message());
+    assert!(err.message().ends_with("ください。"), "{}", err.message());
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn an_unsupported_format_tells_the_user_what_to_expect() {
         for shown in [format.display_name(), &BookFormat::readable_names()] {
             assert!(err.message().contains(shown), "{}", err.message());
         }
-        assert!(err.message().ends_with("こと"), "{}", err.message());
+        assert!(err.message().ends_with("ください。"), "{}", err.message());
     }
 }
 
@@ -77,10 +77,10 @@ fn an_over_sized_file_is_refused_without_reading_it() {
     let message = err.message();
     assert!(message.contains("2.1GB"), "{message}");
     assert!(
-        message.contains("定跡ファイルでないかもしれない"),
+        message.contains("定跡ファイルではない可能性があります"),
         "{message}"
     );
-    assert!(message.ends_with("こと"), "{message}");
+    assert!(message.ends_with("ください。"), "{message}");
 }
 
 #[test]

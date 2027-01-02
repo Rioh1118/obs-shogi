@@ -14,7 +14,7 @@ export type KeybindingScope = (typeof KEYBINDING_SCOPES)[number];
 export const SCOPE_NAMES: Record<KeybindingScope, string> = {
   app: "アプリ全体",
   workspace: "作業画面",
-  commentNote: "コメントの付箋",
+  commentNote: "コメント",
   fileSearch: "棋譜検索",
   kifuHeader: "棋譜の情報",
   positionSearch: "局面検索",
@@ -75,7 +75,7 @@ export const COMMANDS = {
   "trial.passTurn": { name: "手番を渡す", scope: "workspace", repeats: false },
   "trial.rearrange": { name: "局面を編集", scope: "workspace", repeats: false },
   "trial.exit": { name: "棋譜盤に戻る", scope: "workspace", repeats: false },
-  "commentNote.close": { name: "付箋を閉じる", scope: "commentNote", repeats: false },
+  "commentNote.close": { name: "コメントを閉じる", scope: "commentNote", repeats: false },
   "fileSearch.selectNext": { name: "次の行へ", scope: "fileSearch", repeats: true },
   "fileSearch.selectPrevious": { name: "前の行へ", scope: "fileSearch", repeats: true },
   "positionSearch.nextHit": { name: "次のヒットへ", scope: "positionSearch", repeats: true },

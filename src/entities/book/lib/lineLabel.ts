@@ -20,7 +20,7 @@ export function bookLineLabel(line: BookRowLine, baseTesuu: number): BookLineLab
       return {
         text: "—",
         continues: false,
-        hint: "この局面の先を辿れませんでした。局面を動かすと引き直します",
+        hint: "この局面の先を辿れませんでした。局面を動かすと、もう一度辿ります。",
       };
     case "walked":
       return walkedLabel(line.line, baseTesuu);
@@ -34,13 +34,13 @@ function walkedLabel({ stopped, plies }: BookLine, baseTesuu: number): BookLineL
       return {
         text: "読めない手",
         continues: false,
-        hint: "定跡に書かれている手をこの局面に当てられない。ファイルが壊れているか、別の初期配置に向けて作成された定跡",
+        hint: "定跡の手を、この局面で指せません。ファイルが壊れているか、別の開始局面から作成された定跡の可能性があります。",
       };
     case "depthCap":
       return {
         text: `${lastTesuu}手目以降`,
         continues: true,
-        hint: "辿る手数の上限に当たった。定跡はまだ続いている可能性がある",
+        hint: "辿る手数の上限に達しました。定跡はまだ続いている可能性があります。",
       };
     case "outOfBook":
       return plies <= 1

@@ -75,7 +75,7 @@ impl BookState {
             .open
             .get(&handle)
             .cloned()
-            .ok_or_else(|| closed(handle, "開き直すこと"))
+            .ok_or_else(|| closed(handle, "もう一度開いてください。"))
     }
 
     /// 登録を解除して、定跡を返す。非同期の処理では、返した値を `spawn_blocking` の中で破棄する。
@@ -89,7 +89,7 @@ impl BookState {
             .lock()
             .open
             .remove(&handle)
-            .ok_or_else(|| closed(handle, "既に閉じられているので操作は要らない"))
+            .ok_or_else(|| closed(handle, "操作は必要ありません。"))
     }
 
     /// 開いている全部の定跡の情報を、ハンドルの昇順に返す。
@@ -102,7 +102,7 @@ impl BookState {
 fn closed(handle: BookHandle, recovery: &str) -> BookError {
     BookError::new(
         BookErrorCode::InvalidHandle,
-        format!("この定跡は閉じられている（ハンドル {handle}）。{recovery}"),
+        format!("この定跡は閉じられています（ハンドル {handle}）。{recovery}"),
     )
 }
 
