@@ -13,9 +13,11 @@ type Props = {
   /** 編集しているプリセット。編集していない場合は `null` */
   editingId: PresetId | null;
   onEdit: (id: PresetId) => void;
+  /** 追加したプリセットの編集を開く。保存していない変更の確認は、追加する前に完了している */
+  onAdded: (id: PresetId) => void;
 };
 
-export function PresetSection({ editingId, onEdit }: Props) {
+export function PresetSection({ editingId, onEdit, onAdded }: Props) {
   const { state, reload, createPreset } = useEnginePresets();
   const { presets, writable } = state;
   const isLoading = state.status === "loading";
@@ -25,7 +27,7 @@ export function PresetSection({ editingId, onEdit }: Props) {
 
   const add = async () => {
     const created = await createPreset({ label: "新規プリセット" });
-    if (created) onEdit(created.id);
+    if (created) onAdded(created.id);
   };
 
   return (
