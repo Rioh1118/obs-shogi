@@ -1,6 +1,6 @@
 import type { CommandId, RecordingTarget } from "@/entities/keybinding";
 import type { VisibleKeybindings } from "@/features/settings/lib/keybindingFilter";
-import { CommandLine, FixedLine } from "@/features/settings/ui/keybindings-tab/KeybindingLine";
+import { CommandLine } from "@/features/settings/ui/keybindings-tab/KeybindingLine";
 import { Fragment, type ReactNode } from "react";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 import type { Platform } from "@/shared/lib/platform";
@@ -54,18 +54,6 @@ export function KeybindingList({
           ))}
         </section>
       ))}
-
-      {visible && visible.fixed.length > 0 && (
-        <section aria-label="固定のキー">
-          <h3 className="kbTab__group">
-            固定のキー
-            <span className="kbTab__groupNote">アプリの標準の動きなので変更できません。</span>
-          </h3>
-          {visible.fixed.map((row) => (
-            <FixedLine key={row.name} row={row} />
-          ))}
-        </section>
-      )}
     </div>
   );
 }

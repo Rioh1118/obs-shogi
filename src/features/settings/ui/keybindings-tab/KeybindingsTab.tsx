@@ -44,15 +44,15 @@ export default function KeybindingsTab() {
     onSettled: (command) => focusAfter({ kind: "row", command }),
   });
 
-  const list = useMemo(
+  const groups = useMemo(
     () => resolved && keybindingList(resolved.bindings, defaultKeybindingsFor(platform), platform),
     [resolved, platform],
   );
-  const loading = list === null;
+  const loading = groups === null;
   const editable = resolved !== null && canEditKeybindings(resolved.file);
   const notices = resolved ? keybindingsFileNotices(resolved.file) : [];
   const noticeActions = { openLocation: openFolder, removeRetired: removeRetiredKeybindings };
-  const changedCount = list?.groups.flatMap((g) => g.rows).filter((r) => r.changed).length ?? 0;
+  const changedCount = groups?.flatMap((g) => g.rows).filter((r) => r.changed).length ?? 0;
 
   const openerRef = useRef<HTMLElement | null>(null);
   const openRecording = (next: RecordingTarget) => {
@@ -110,7 +110,7 @@ export default function KeybindingsTab() {
       </KeybindingTools>
 
       <KeybindingList
-        visible={list && visibleKeybindings(list.groups, list.fixed, search, changedOnly, platform)}
+        visible={groups && visibleKeybindings(groups, search, changedOnly, platform)}
         editable={editable}
         platform={platform}
         onRecord={openRecording}

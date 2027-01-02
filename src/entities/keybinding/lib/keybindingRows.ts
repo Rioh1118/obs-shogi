@@ -9,7 +9,6 @@ import {
   type Keybinding,
 } from "@/entities/keybinding/model/defaultKeybindings";
 import { changedCommands } from "@/entities/keybinding/lib/fileEdit";
-import { FIXED_KEY_ROWS, fixedStroke } from "@/entities/keybinding/lib/fixedKeys";
 import type { RecordedKeys } from "@/entities/keybinding/lib/keyRecorder";
 import { keyLabel, keyStrokeLabel } from "@/entities/keybinding/lib/keyLabel";
 import {
@@ -39,15 +38,6 @@ export type CommandRow = {
 
 export type ScopeGroup = { scope: KeybindingScope; name: string; rows: CommandRow[] };
 
-export type FixedRow = {
-  name: string;
-  keys: { label: string; stroke: KeyStroke }[];
-  /** `keys` で示せないキーの説明の文。ない場合は `null` */
-  keysText: string | null;
-};
-
-export type KeybindingList = { groups: ScopeGroup[]; fixed: FixedRow[] };
-
 function lockedKeysOf(command: CommandId, platform: Platform) {
   const locked: LockedKey[] = fixedKeysOfCommand(command).map((stroke) => ({
     label: keyStrokeLabel(stroke, platform),
@@ -67,7 +57,7 @@ export function keybindingList(
   bindings: readonly Keybinding[],
   defaults: readonly Keybinding[],
   platform: Platform,
-): KeybindingList {
+): ScopeGroup[] {
   const changed = changedCommands(bindings, defaults);
   const groups: ScopeGroup[] = [];
   for (const command of Object.keys(COMMANDS) as CommandId[]) {
@@ -85,15 +75,7 @@ export function keybindingList(
       changed: changed.has(command),
     });
   }
-  const fixed = FIXED_KEY_ROWS.map((row) => ({
-    name: `${row.place}: ${row.action}`,
-    keys: (row.keys ?? []).map((text) => {
-      const stroke = fixedStroke(text);
-      return { label: keyStrokeLabel(stroke, platform), stroke };
-    }),
-    keysText: row.keysText ?? null,
-  }));
-  return { groups, fixed };
+  return groups;
 }
 
 /**
@@ -138,14 +120,6 @@ export function commandRowMatches(
   const labels = row.keys.map((b) => keyLabel(b.sequence, platform));
   return includesText(
     [row.name, groupName, ...labels, ...row.locked.map((k) => k.label)],
-    query.text,
-  );
-}
-
-export function fixedRowMatches(row: FixedRow, query: KeybindingQuery): boolean {
-  if (query.kind === "key") return row.keys.some((k) => sameStroke(k.stroke, query.sequence));
-  return includesText(
-    [row.name, ...row.keys.map((k) => k.label), ...(row.keysText ? [row.keysText] : [])],
     query.text,
   );
 }
