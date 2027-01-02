@@ -92,7 +92,7 @@
 - リリースビルドの `src-tauri/src/main.rs` は Windows の subsystem を指定する。エンジンを起動するコード（`src-tauri/src/engine/process.rs`）は `CREATE_NO_WINDOW` を設定する。設定しないと、配布したアプリの起動とエンジンの起動のたびに、コンソールのウィンドウが表示される（`src/__tests__/windowsConsole.test.ts`）
 - CI の Windows のジョブは、Rust のテストの一部だけを実行する。対象は、`fs` のクレートの全部のテストと、他のクレートの、名前に `windows` または `plain_spelling` を含むテストである。全部のテストには Unix だけで合格するテストがあり、Windows で失敗しても修正する対象にならないためである
 - `fs` 以外のクレートの、Windows だけでコンパイルするテストは、名前に `windows` を含むモジュールまたは関数に配置する（`src/__tests__/windowsTests.test.ts` が検査する）
-- CI の macOS のジョブは、Rust の全部のテストを実行する。APFS のファイル名の扱い、FSEvents、`/private/var` のパスは、macOS だけで確認できるためである
+- CI には macOS のジョブがない。GitHub の macOS の実行環境が不足して、ジョブが開始しないまま失敗することが続いたためである。APFS のファイル名の扱い、FSEvents、`/private/var` のパスは macOS だけで確認できるので、手元の macOS で `npm run verify:rust` を実行する
 
 ## マクロ
 
