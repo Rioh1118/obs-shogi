@@ -42,6 +42,19 @@ describe("scrollToRowSafeZone", () => {
     expect(s.scrollTo).toHaveBeenCalledWith({ top: 1000, behavior: "auto" });
   });
 
+  test.each([500, 505, 513, 520])(
+    "一覧が低い場合は、刻みに揃えるより、行の全体（%i から）を見せる方を優先する",
+    (rowTop) => {
+      const s = { ...scroller(1000), clientHeight: 71 };
+      const tallRow = { offsetTop: rowTop, offsetHeight: 50 } as HTMLElement;
+      scrollToRowSafeZone(s as unknown as HTMLElement, tallRow, "auto", 26);
+
+      const top = s.scrollTo.mock.calls[0][0].top!;
+      expect(top).toBeLessThanOrEqual(rowTop);
+      expect(top + 71).toBeGreaterThanOrEqual(rowTop + 50);
+    },
+  );
+
   test("刻みに揃えても、一覧の端を越えない", () => {
     const s = scroller(1500, 1810);
     scrollToRowSafeZone(s as unknown as HTMLElement, row(1800), "auto", 20);
