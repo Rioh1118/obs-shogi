@@ -83,7 +83,7 @@ describe("saveKifuToFile", () => {
   it("理由のない失敗にも、表示する文を付ける", async () => {
     const write = saveKifuToFile(jkfLabeled("失敗"), "/w/y.kif", "kif");
     calls[0].reply({ success: false });
-    expect(await write).toEqual({ success: false, error: "ファイル書き込みに失敗しました" });
+    expect(await write).toEqual({ success: false, error: "ファイルに書き込めませんでした" });
   });
 
   it("別のファイルへの書き込みは待たない", async () => {

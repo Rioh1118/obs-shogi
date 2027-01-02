@@ -104,21 +104,21 @@ impl From<io::Error> for BookError {
         let (code, cause, recovery) = match err.kind() {
             io::ErrorKind::NotFound => (
                 BookErrorCode::NotFound,
-                "定跡ファイルが見つからない",
-                "外付けなら接続を確認し、移動したなら選択し直すこと",
+                "定跡ファイルが見つかりません",
+                "外付けのドライブにある場合は接続を確認してください。移動した場合は選択し直してください",
             ),
             io::ErrorKind::PermissionDenied => (
                 BookErrorCode::PermissionDenied,
-                "定跡ファイルを読む権限が無い",
-                "システム設定でこのアプリにアクセスを許可するか、別の場所にコピーすること",
+                "定跡ファイルを読み込む権限がありません",
+                "システム設定でこのアプリにアクセスを許可するか、別の場所にコピーしてください",
             ),
             _ => (
                 BookErrorCode::Io,
-                "定跡ファイルを読めない",
-                "開き直しても直らなければ、定跡を取得し直すこと",
+                "定跡ファイルを読み込めませんでした",
+                "もう一度開いても読み込めない場合は、定跡をダウンロードし直してください",
             ),
         };
-        Self::new(code, format!("{cause}（{err}）。{recovery}"))
+        Self::new(code, format!("{cause}（{err}）。{recovery}。"))
     }
 }
 
@@ -141,7 +141,7 @@ mod tests {
 
             assert_eq!(err.code(), code, "{kind:?}");
             assert!(err.message().contains("os の原文"), "{}", err.message());
-            assert!(err.message().ends_with("こと"), "{}", err.message());
+            assert!(err.message().ends_with("ください。"), "{}", err.message());
         }
     }
 

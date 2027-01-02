@@ -40,7 +40,7 @@ export function BookStatus({ view, info }: Props) {
       {dropped && (
         <span
           className="book-controls__dropped"
-          title="欄がずれている行がある。表の「—」は、もともと無いのか読み損ねたのかを区別できない"
+          title="読み込めない値がある行があります。表の「—」は、値がない場合と、読み込めなかった場合の両方を示します。"
         >
           {dropped}
         </span>

@@ -407,7 +407,7 @@ describe("エンジンのフォルダの走査", () => {
     fireEvent.click(button("フォルダを作成"));
     await tick();
 
-    expect(screen.getByText("engines/ の作成に失敗しました: EACCES")).toBeTruthy();
+    expect(screen.getByText(/^engines\/ を作成できませんでした。.*（EACCES）$/)).toBeTruthy();
     expect(button("フォルダを作成").disabled).toBe(false);
     expect(engineSelect().options[0].textContent).toBe("エンジンを読み込めませんでした");
   });
@@ -426,7 +426,7 @@ describe("エンジンのフォルダの走査", () => {
     fireEvent.click(button("フォルダを作成"));
     await tick();
 
-    expect(screen.queryByText(/engines\/ の作成に失敗しました/)).toBeNull();
+    expect(screen.queryByText(/engines\/ を作成できませんでした/)).toBeNull();
   });
 
   test("作成の途中でルートが変わったら、作り終えても前のルートを探し直さない", async () => {

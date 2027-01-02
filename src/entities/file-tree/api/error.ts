@@ -110,7 +110,7 @@ export const FS_ERRORS = {
   io: {
     tier: "warning",
     shownIn: "notice",
-    sentence: "読み書きに失敗しました",
+    sentence: "読み書きできませんでした",
   },
   kifu_format_unknown: {
     tier: "danger",

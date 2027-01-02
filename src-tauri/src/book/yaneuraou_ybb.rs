@@ -49,22 +49,22 @@ pub(super) fn explain(err: oxshogi_book::BookError) -> BookError {
     let reason = match err {
         oxshogi_book::BookError::Io(err) => return err.into(),
         oxshogi_book::BookError::InvalidYbb(reason) => match reason {
-            InvalidYbbError::ShortHeader => "頭が足りない".to_string(),
-            InvalidYbbError::Magic => "先頭の印が違う".to_string(),
-            InvalidYbbError::UnknownFlags(_) => "知らないフラグがある".to_string(),
-            InvalidYbbError::IndexOutOfFile => "索引がファイルに収まらない".to_string(),
-            InvalidYbbError::Truncated => "途中で切れている".to_string(),
-            InvalidYbbError::MovesOutOfFile => "指し手の位置がファイルの外".to_string(),
-            InvalidYbbError::InvalidMove(_) => "読めない指し手がある".to_string(),
+            InvalidYbbError::ShortHeader => "ファイルの先頭の情報が足りません".to_string(),
+            InvalidYbbError::Magic => "ファイルの先頭の識別子が異なります".to_string(),
+            InvalidYbbError::UnknownFlags(_) => "対応していないフラグがあります".to_string(),
+            InvalidYbbError::IndexOutOfFile => "索引がファイルに収まりません".to_string(),
+            InvalidYbbError::Truncated => "ファイルが途中で切れています".to_string(),
+            InvalidYbbError::MovesOutOfFile => "指し手の位置がファイルの外です".to_string(),
+            InvalidYbbError::InvalidMove(_) => "読み込めない指し手があります".to_string(),
             other => other.to_string(),
         },
-        oxshogi_book::BookError::NotSorted { .. } => "索引が並んでいない".to_string(),
+        oxshogi_book::BookError::NotSorted { .. } => "索引が順番に並んでいません".to_string(),
         other => other.to_string(),
     };
     BookError::new(
         BookErrorCode::InvalidContent,
         format!(
-            "やねうら王バイナリ定跡として読めない（{reason}）。取得し直すか、別の定跡を開くこと"
+            "やねうら王バイナリ定跡として読み込めません（{reason}）。ダウンロードし直すか、別の定跡を開いてください。"
         ),
     )
 }

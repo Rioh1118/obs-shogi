@@ -711,7 +711,7 @@ describe("PositionSearchPanel の検索の状態と後始末", () => {
 
     expect(
       screen.getByText(
-        "検索が途中で失敗しました。全部の棋譜を検索できていません（索引を読めない）。",
+        "検索を完了できませんでした。全部の棋譜を検索できていません（索引を読めない）。",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "もう一度検索" })).toBeTruthy();

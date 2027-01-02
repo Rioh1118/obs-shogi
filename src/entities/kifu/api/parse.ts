@@ -74,7 +74,9 @@ export function detectAndParseKifu(raw: string): DetectedKifu {
       jkf: importAs("jkf", text, "JKF(JSON)を読み込めませんでした。"),
     };
   }
-  const detected = orParseError("棋譜形式の判定に失敗しました。", () => detectRecordFormat(text));
+  const detected = orParseError("棋譜の形式を判定できませんでした。", () =>
+    detectRecordFormat(text),
+  );
   const detectedFormat = KIFU_FORMAT_OF[detected];
   return {
     detectedFormat,

@@ -141,7 +141,7 @@ describe("KifuImportForm", () => {
     test("開発者向けの手掛かりは画面に出さず、このタブの直し方を足す", () => {
       vi.spyOn(parse, "readKifuText").mockReturnValue({
         readable: false,
-        message: "棋譜形式の判定に失敗しました。",
+        message: "棋譜の形式を判定できませんでした。",
         cause: "RangeError: Maximum call stack size exceeded",
       });
       render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
@@ -149,7 +149,7 @@ describe("KifuImportForm", () => {
       typeInto("棋譜のテキスト", KIF_TEXT);
 
       const notice = screen.getByText("棋譜として読み取れませんでした").closest("[role=status]");
-      expect(notice?.textContent).toContain("棋譜形式の判定に失敗しました。");
+      expect(notice?.textContent).toContain("棋譜の形式を判定できませんでした。");
       expect(notice?.textContent).not.toContain("Maximum call stack");
       expect(notice?.textContent).toContain("貼り付けてください");
     });
@@ -390,7 +390,7 @@ describe("棋譜のテキスト", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.spyOn(parse, "readKifuText").mockReturnValue({
       readable: false,
-      message: "棋譜形式の判定に失敗しました。",
+      message: "棋譜の形式を判定できませんでした。",
       cause: "RangeError",
     });
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);

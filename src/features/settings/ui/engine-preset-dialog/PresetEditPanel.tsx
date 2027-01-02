@@ -31,7 +31,8 @@ const SCAN_FAILURE_TEXT: Record<ScanFailureKind, (reason: string) => string> = {
     `エンジンのフォルダを読み込めませんでした。フォルダがあるか（外付けならつながっているか）を確認して、「もう一度読み込む」を押してください（${reason}）`,
   select: (reason) =>
     `エンジンのフォルダを選択できませんでした。もう一度選択してください（${reason}）`,
-  create: (reason) => `engines/ の作成に失敗しました: ${reason}`,
+  create: (reason) =>
+    `engines/ を作成できませんでした。「もう一度読み込む」でフォルダの状態を読み直してから、もう一度作成してください（${reason}）`,
 };
 
 function scanFailureText({ kind, reason }: ScanFailure): string {

@@ -69,6 +69,9 @@ const SPELLINGS: Record<string, RegExp> = {
   ルート: /ルート/,
   ルートディレクトリ: /ルートディレクトリ/,
   // 「候補手の数」「手数」は使用する語である。
+  付箋: /付箋/,
+  // 「リリースノート」は別の語である。
+  ノート: /(?<!リリース)ノート/,
   数: /数(を|で)入力/,
   数字: /数字/,
   プロセス: /プロセス/,
@@ -98,7 +101,7 @@ const SPELLINGS: Record<string, RegExp> = {
 const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why: string }> = [
   ...["engineNotices.ts:のパスに", "EngineOptionInput.tsx:欄にパスを", "RowMenu.tsx:パスをコピー"]
     .concat(["WorkspaceRootSection.tsx:パスをコピー", "FolderActions.tsx:パスをコピー"])
-    .concat(["open.rs:定跡のパスが空", "open.rs:定跡のパスに", "open.rs:定跡のパスは"])
+    .concat(["open.rs:定跡のパスが空", "open.rs:定跡のパスに", "open.rs:定跡のパスが絶対パス"])
     .map((spot) => {
       const [file, text] = spot.split(":");
       return { word: "パス", file, text, why: "場所でなく文字そのものを指す。表が許す使い方" };
@@ -307,6 +310,32 @@ describe("画面の文字列に使わない語を書かない", () => {
       found,
       "`design-system/design_system/content/glossary.md` の表の左の語へ揃えること",
     ).toEqual([]);
+  });
+
+  it("失敗の文に「失敗しました」を使わない", () => {
+    const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
+    const texts = [
+      ...files.flatMap((f) => tsScreenStrings(f).map((text) => [f, text])),
+      ...rustFiles().flatMap((f) =>
+        rustScreenStrings(readFileSync(f, "utf8")).map((text) => [f, text]),
+      ),
+    ];
+    expect(texts.length).toBeGreaterThan(1000);
+    const found = texts
+      .filter(([, text]) => text.includes("失敗しました"))
+      .map(([f, text]) => `${relative(REPO_ROOT, f)}: ${text}`);
+    expect(found, "「〜できませんでした」と記載すること").toEqual([]);
+  });
+
+  it("Rust の画面の文を「〜すること」で終えない", () => {
+    const texts = rustFiles().flatMap((f) =>
+      rustScreenStrings(readFileSync(f, "utf8")).map((text) => [f, text]),
+    );
+    expect(texts.length).toBeGreaterThan(100);
+    const found = texts
+      .filter(([, text]) => /こと。?$/.test(text))
+      .map(([f, text]) => `${relative(REPO_ROOT, f)}: ${text}`);
+    expect(found, "「〜してください。」と記載すること").toEqual([]);
   });
 
   it("ボタンの語に「〜する」を付けない", () => {

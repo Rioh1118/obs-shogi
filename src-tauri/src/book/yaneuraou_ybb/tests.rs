@@ -54,10 +54,10 @@ fn a_broken_file_is_reported_as_broken_content() {
     let mut too_many = good.clone();
     too_many[16..24].copy_from_slice(&1000u64.to_le_bytes());
     for (name, bytes, what) in [
-        ("short", good[..10].to_vec(), "頭が足りない"),
-        ("magic", bad_magic, "先頭の印が違う"),
-        ("flag", unknown_flag, "知らないフラグがある"),
-        ("index", too_many, "索引がファイルに収まらない"),
+        ("short", good[..10].to_vec(), "先頭の情報が足りません"),
+        ("magic", bad_magic, "先頭の識別子が異なります"),
+        ("flag", unknown_flag, "対応していないフラグがあります"),
+        ("index", too_many, "索引がファイルに収まりません"),
     ] {
         let (dir, reader) = opened(&format!("ybb-broken-{name}"), &bytes);
         let _ = std::fs::remove_dir_all(&dir);
@@ -66,7 +66,11 @@ fn a_broken_file_is_reported_as_broken_content() {
         };
         assert_eq!(err.code(), BookErrorCode::InvalidContent, "{name}");
         assert!(err.message().contains(what), "{name}: {}", err.message());
-        assert!(err.message().ends_with("こと"), "{name}: {}", err.message());
+        assert!(
+            err.message().ends_with("ください。"),
+            "{name}: {}",
+            err.message()
+        );
     }
 
     let offset_at = 32 + 32;
@@ -87,12 +91,12 @@ fn a_broken_file_is_reported_as_broken_content() {
         (
             "cut",
             good[..good.len() - 2].to_vec(),
-            "指し手の位置がファイルの外",
+            "指し手の位置がファイルの外です",
         ),
-        ("square", bad_square, "読めない指し手がある"),
-        ("far", far, "指し手の位置がファイルの外"),
-        ("farthest", farthest, "指し手の位置がファイルの外"),
-        ("unsorted", unsorted, "索引が並んでいない"),
+        ("square", bad_square, "読み込めない指し手があります"),
+        ("far", far, "指し手の位置がファイルの外です"),
+        ("farthest", farthest, "指し手の位置がファイルの外です"),
+        ("unsorted", unsorted, "索引が順番に並んでいません"),
     ] {
         let (dir, reader) = opened(&format!("ybb-broken-moves-{name}"), &bytes);
         let err = found(&reader.expect("頭は読める")).expect_err("壊れている");

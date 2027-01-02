@@ -59,7 +59,7 @@ fn a_path_that_cannot_point_at_a_file_is_refused_with_what_to_do_next() {
         assert_eq!(err.code(), BookErrorCode::InvalidPath, "{raw:?}");
         assert!(err.message().contains(reason), "{raw:?}: {}", err.message());
         assert!(
-            err.message().ends_with("選択し直すこと"),
+            err.message().ends_with("選択し直してください。"),
             "{}",
             err.message()
         );
@@ -85,7 +85,7 @@ fn an_unknown_extension_names_only_the_formats_that_open() {
             err.message()
         );
     }
-    assert!(err.message().ends_with("こと"), "{}", err.message());
+    assert!(err.message().ends_with("ください。"), "{}", err.message());
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn a_failure_through_a_link_names_both_paths() {
         "{}",
         err.message()
     );
-    assert!(err.message().ends_with("こと"), "{}", err.message());
+    assert!(err.message().ends_with("ください。"), "{}", err.message());
 }
 
 #[cfg(unix)]

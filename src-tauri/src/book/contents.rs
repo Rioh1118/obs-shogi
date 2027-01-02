@@ -36,8 +36,8 @@ impl BookContents {
         if !meta.is_file() {
             return Err(BookError::new(
                 BookErrorCode::InvalidType,
-                "フォルダなど、定跡ファイルでないものが指定されている。\
-                 中の定跡ファイルを選択し直すこと",
+                "定跡ファイルではなく、フォルダなどが選択されています。\
+                 中の定跡ファイルを選択し直してください。",
             ));
         }
         match format {
@@ -49,7 +49,7 @@ impl BookContents {
             BookFormat::AperyBin | BookFormat::ShogiGuiSbk => Err(BookError::new(
                 BookErrorCode::UnsupportedFormat,
                 format!(
-                    "{}はまだ開けない。{}を選択し直すこと",
+                    "{}にはまだ対応していません。{}を選択し直してください。",
                     format.display_name(),
                     BookFormat::readable_names()
                 ),
@@ -121,9 +121,9 @@ fn check_file_size(size: u64, limit: u64) -> Result<(), BookError> {
     Err(BookError::new(
         BookErrorCode::TooLarge,
         format!(
-            "このファイルはこのアプリで開ける大きさを超えている（{} / 上限 {}）。\
-             定跡ファイルでないかもしれない。\
-             別のファイルを選択し直すか、より小さい定跡を開くこと",
+            "このファイルはこのアプリで開ける大きさを超えています（{} / 上限 {}）。\
+             定跡ファイルではない可能性があります。\
+             別のファイルを選択し直すか、より小さい定跡を開いてください。",
             format_size(size),
             format_size(limit)
         ),

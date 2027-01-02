@@ -24,12 +24,12 @@ impl<R: BufRead + Seek> DbSource<R> {
             Read::Io(err) => err.into(),
             Read::InvalidDbLine { line, reason } => self.explain_line(line, reason),
             Read::NoPositions => invalid(
-                "この定跡には局面が1つも入っていない\
-                 （まだ何も記録されていないか、途中で切れている）。別の定跡を開くこと",
+                "この定跡には局面が1つもありません\
+                 （まだ何も記録されていないか、途中で切れています）。別の定跡を開いてください。",
             ),
             Read::Truncated { declared, read } => invalid(format!(
-                "定跡ファイルに {declared} 局面と書かれているが {read} 局面しか読めない。\
-                 途中で切れているかもしれない。取得し直すか、別の定跡を開くこと"
+                "定跡ファイルに {declared} 局面と記載されていますが、{read} 局面しか読み込めません。\
+                 ファイルが途中で切れている可能性があります。ダウンロードし直すか、別の定跡を開いてください。"
             )),
             Read::TooLarge { read_bytes } => self.too_large_to_expand(read_bytes),
             // `oxshogi_book::BookError` は `#[non_exhaustive]` なので、全部の種類を列挙できない。
@@ -42,30 +42,30 @@ impl<R: BufRead + Seek> DbSource<R> {
 
         match reason {
             Line::TooLong => invalid(format!(
-                "{line}行目が長すぎる（{} を超えている）。定跡ファイルでは\
-                 ないかもしれない。別のファイルを選択し直すこと",
+                "{line}行目が長すぎます（{} を超えています）。定跡ファイルでは\
+                 ない可能性があります。別のファイルを選択し直してください。",
                 format_size(self.max_line_bytes as u64)
             )),
             Line::NotUtf8 => invalid(format!(
-                "やねうら王テキスト定跡 (.db) として読めない\
-                 （{line}行目に文字として読めないバイトがある）。\
-                 別の形式のファイルかもしれない。取得し直すか、別の定跡を開くこと"
+                "やねうら王テキスト定跡 (.db) として読み込めません\
+                 （{line}行目に文字として読み込めないバイトがあります）。\
+                 別の形式のファイルの可能性があります。ダウンロードし直すか、別の定跡を開いてください。"
             )),
             Line::MoveBeforePosition(quoted) => invalid(format!(
-                "局面より先に指し手が書かれている（{line}行目: {}）。\
-                 途中で切れたファイルかもしれない。取得し直すか、別の定跡を開くこと",
+                "局面より先に指し手が記載されています（{line}行目: {}）。\
+                 途中で切れたファイルの可能性があります。ダウンロードし直すか、別の定跡を開いてください。",
                 excerpt(&self.line(line).unwrap_or(quoted))
             )),
             Line::NotABookLine(quoted) => invalid(format!(
-                "やねうら王テキスト定跡として読めない（{line}行目: {}）。\
-                 別の形式のファイルかもしれない。取得し直すか、別の定跡を開くこと",
+                "やねうら王テキスト定跡として読み込めません（{line}行目: {}）。\
+                 別の形式のファイルの可能性があります。ダウンロードし直すか、別の定跡を開いてください。",
                 excerpt(&self.line(line).unwrap_or(quoted))
             )),
             Line::NotAMove(quoted) => {
                 let text = self.line(line).unwrap_or(quoted);
                 invalid(format!(
-                    "{line}行目が指し手として読めない（{}）。別のファイルが連結されて\
-                     いるかもしれない。取得し直すか、別の定跡を開くこと",
+                    "{line}行目が指し手として読み込めません（{}）。別のファイルが連結されて\
+                     いる可能性があります。ダウンロードし直すか、別の定跡を開いてください。",
                     excerpt(text.split(' ').next().unwrap_or(&text))
                 ))
             }
@@ -73,7 +73,7 @@ impl<R: BufRead + Seek> DbSource<R> {
                 .explain_position(line)
                 .unwrap_or_else(|| {
                     invalid(format!(
-                        "定跡ファイルに読めない行がある（{}）。取得し直すか、別の定跡を開くこと",
+                        "定跡ファイルに読み込めない行があります（{}）。ダウンロードし直すか、別の定跡を開いてください。",
                         excerpt(&reason.to_string())
                     ))
                 })
@@ -94,8 +94,8 @@ impl<R: BufRead + Seek> DbSource<R> {
         BookError::new(
             BookErrorCode::TooLarge,
             format!(
-                "この定跡は展開するとメモリに収まらない（{} のうち先頭 {read} を読んだ\
-                 ところで上限）。この形の定跡なら {read} 程度までにすること",
+                "この定跡は展開するとメモリに収まりません（{} のうち、先頭の {read} を読み込んだ\
+                 ところで上限に達しました）。この形式では、{read} 程度までの定跡を開いてください。",
                 format_size(self.file_size)
             ),
         )
@@ -137,7 +137,7 @@ fn invalid(message: impl Into<String>) -> BookError {
 
 fn unexpected(reason: &str) -> BookError {
     invalid(format!(
-        "やねうら王テキスト定跡 (.db) として読めない（{}）。取得し直すか、別の定跡を開くこと",
+        "やねうら王テキスト定跡 (.db) として読み込めません（{}）。ダウンロードし直すか、別の定跡を開いてください。",
         excerpt(reason)
     ))
 }
